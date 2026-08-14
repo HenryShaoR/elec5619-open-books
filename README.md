@@ -16,6 +16,7 @@ The overall goal of this project is to build an online web platform for selling 
 - User can view their own profile and make modification to it
 - User can view the available books in the store, which can be sorted based on author, book title, genre, rating and recommendations
 - User can search for a book by a specific ISBN, name of the author, name of the book
+- User can use AI chatbot to find a book based on prompt
 - User can comment and give a rating to a book that they have purchased/borrowed
 - User can view the rating of a book and its comments from other readers
 - User can sell a book by setting a price and uploading the book, the ISBN will be automatically allocated
