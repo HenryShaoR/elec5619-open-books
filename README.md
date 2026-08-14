@@ -20,6 +20,8 @@ The overall goal of this project is to build an online web platform for selling 
 - User can view the rating of a book and its comments from other readers
 - User can sell a book by setting a price and uploading the book, the ISBN will be automatically allocated
 - [OPTIONAL] User can borrow a book
+- [OPTIONAL] Publisher can create an account with the books they are selling, user can also search for a named publisher and the books they are published.
+- [OPTIONAL] Loyalty discount for certain books after meeting certain conditions, to be further decided
 - User can add book to a shopping cart, which they view, delete, add item and change how they would like to get a book (buy/borrow)
 - User can see the history of his purchase
 - User can purchase a book using Stripe, PayPal, [OPTIONAL ApplePay]
