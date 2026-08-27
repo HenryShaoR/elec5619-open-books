@@ -1,1 +1,38 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+
+  /* Folio brand palette */
+  --color-folio-50: #f4faf0;
+  --color-folio-100: #eaf4e2;
+  --color-folio-200: #d3e8bd;
+  --color-folio-300: #b9d99c;
+  --color-folio-400: #8ab86a;
+  --color-folio-500: #5f9243;
+  --color-folio-600: #41692f;
+  --color-folio-700: #345524;
+  --color-folio-800: #24401a;
+  --color-folio-900: #12300f;
+
+  --color-folio-line: #dceacd;
+  --color-folio-badge: #e2673b;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background-color: #ffffff;
+  color: var(--color-folio-900);
+  font-family: var(--font-sans);
+}
+
+/* Keep the native select arrow out of the way of our custom chevron */
+select {
+  appearance: none;
+}
