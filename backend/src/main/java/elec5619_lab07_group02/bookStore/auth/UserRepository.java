@@ -1,0 +1,23 @@
+package elec5619_lab07_group02.bookStore.auth;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+
+	/**
+	 * Case-insensitive lookup, matching the ux_users_email_lower index.
+	 *
+	 * <p>Written as lower(email) rather than a derived findByEmail so the
+	 * functional index is actually used and Alice@x.com resolves the same
+	 * account as alice@x.com.
+	 */
+	@Query("SELECT u FROM User u WHERE lower(u.email) = lower(:email)")
+	Optional<User> findByEmailIgnoringCase(@Param("email") String email);
+
+	@Query("SELECT count(u) > 0 FROM User u WHERE lower(u.email) = lower(:email)")
+	boolean existsByEmailIgnoringCase(@Param("email") String email);
+}

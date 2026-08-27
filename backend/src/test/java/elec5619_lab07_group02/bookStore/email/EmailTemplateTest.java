@@ -39,6 +39,15 @@ class EmailTemplateTest {
 	}
 
 	@Test
+	void rendersTheVerificationCodeInBothRepresentations() {
+		EmailContent content = EmailTemplate.renderCode(
+				"Verify your email", "Hello Alice,", "Enter this code.", "482915", "Expires soon.");
+
+		assertThat(content.html()).contains("482915").doesNotContain("<a href");
+		assertThat(content.plainText()).contains("Your code: 482915");
+	}
+
+	@Test
 	void escapesHtmlInDisplayNameSuppliedAtRegistration() {
 		EmailContent content = render("Hello <script>alert('xss')</script>,");
 

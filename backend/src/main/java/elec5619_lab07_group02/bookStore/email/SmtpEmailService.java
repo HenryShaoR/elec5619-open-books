@@ -39,30 +39,28 @@ public class SmtpEmailService implements EmailService {
 
 	@Async
 	@Override
-	public void sendVerificationEmail(String to, String displayName, String token) {
-		String link = buildLink("/verify-email", token);
-		String expiry = humanise(properties.mail().verificationTokenTtl());
+	public void sendVerificationCode(String to, String username, String code) {
+		String expiry = humanise(properties.registration().codeTtl());
 
-		send(to, "Verify your Folio account", EmailTemplate.render(
+		send(to, "Your Folio verification code", EmailTemplate.renderCode(
 				"Verify your email",
-				greeting(displayName),
-				"Thanks for joining Folio. Confirm this address to activate your account "
-						+ "and start buying, selling, and reviewing books.",
-				"Verify email",
-				link,
-				"This link expires in " + expiry + ". If you didn't create a Folio account, "
-						+ "you can ignore this email."));
+				greeting(username),
+				"Enter this code to finish creating your Folio account and start "
+						+ "buying, selling, and reviewing books.",
+				code,
+				"This code expires in " + expiry + ". If you didn't try to create a Folio "
+						+ "account, you can ignore this email."));
 	}
 
 	@Async
 	@Override
-	public void sendPasswordResetEmail(String to, String displayName, String token) {
+	public void sendPasswordResetEmail(String to, String username, String token) {
 		String link = buildLink("/reset-password", token);
 		String expiry = humanise(properties.mail().passwordResetTokenTtl());
 
 		send(to, "Reset your Folio password", EmailTemplate.render(
 				"Reset your password",
-				greeting(displayName),
+				greeting(username),
 				"We received a request to reset the password on your Folio account. "
 						+ "Choose a new one using the button below.",
 				"Reset password",
@@ -105,8 +103,8 @@ public class SmtpEmailService implements EmailService {
 				.toUriString();
 	}
 
-	private static String greeting(String displayName) {
-		return (displayName == null || displayName.isBlank()) ? "Hello," : "Hello " + displayName + ",";
+	private static String greeting(String username) {
+		return (username == null || username.isBlank()) ? "Hello," : "Hello " + username + ",";
 	}
 
 	/** Renders a Duration as "24 hours" / "1 hour" / "30 minutes". */

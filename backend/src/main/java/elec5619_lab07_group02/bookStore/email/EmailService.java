@@ -10,21 +10,20 @@ package elec5619_lab07_group02.bookStore.email;
 public interface EmailService {
 
 	/**
-	 * Emails a link that confirms the address given at registration.
+	 * Emails the short code that confirms the address given at registration.
 	 *
-	 * @param to          recipient address
-	 * @param displayName name to greet the recipient by
-	 * @param token       raw (unhashed) token — only the hash is stored in the
-	 *                    database, so this is the one chance to send it
+	 * @param to       recipient address
+	 * @param username name to greet the recipient by; may be null or blank
+	 * @param code     the code, held in Redis only until it expires
 	 */
-	void sendVerificationEmail(String to, String displayName, String token);
+	void sendVerificationCode(String to, String username, String code);
 
 	/**
 	 * Emails a link that lets the recipient choose a new password.
 	 *
 	 * @param to          recipient address
-	 * @param displayName name to greet the recipient by
-	 * @param token       raw (unhashed) token, as above
+	 * @param username name to greet the recipient by
+	 * @param token    raw (unhashed) token — only its hash is stored
 	 */
-	void sendPasswordResetEmail(String to, String displayName, String token);
+	void sendPasswordResetEmail(String to, String username, String token);
 }
