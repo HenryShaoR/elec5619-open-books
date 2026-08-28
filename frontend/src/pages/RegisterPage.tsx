@@ -130,11 +130,11 @@ export default function RegisterPage() {
     <div className="flex min-h-screen flex-col items-center bg-white px-6 py-10">
       <Logo className="justify-center" />
 
-      <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-folio-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-folio-900">
+      <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
+        <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
           Create your account
         </h1>
-        <p className="mt-2 text-[15px] text-folio-500">Join Folio and start collecting books</p>
+        <p className="mt-2 text-[15px] text-openbook-500">Join OpenBooks and start collecting books</p>
 
         <form className="mt-7" onSubmit={handleSubmit} noValidate>
           <Field label="EMAIL" htmlFor="email" error={errors.email}>
@@ -164,7 +164,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={handleSendCode}
                 disabled={sendingCode || cooldown > 0}
-                className="shrink-0 cursor-pointer rounded-lg border border-folio-600 px-4 text-[13px] font-semibold text-folio-600 transition-colors hover:bg-folio-100 disabled:cursor-not-allowed disabled:border-folio-line disabled:text-folio-400"
+                className="shrink-0 cursor-pointer rounded-lg border border-openbook-600 px-4 text-[13px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100 disabled:cursor-not-allowed disabled:border-openbook-line disabled:text-openbook-400"
               >
                 {codeButtonLabel}
               </button>
@@ -196,7 +196,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-folio-500 hover:text-folio-600"
+                className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
               >
                 <svg
                   width="19"
@@ -216,24 +216,24 @@ export default function RegisterPage() {
               </button>
             </div>
             {!errors.password && (
-              <p className="mt-1.5 text-xs leading-relaxed text-folio-500">{PASSWORD_HINT}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-openbook-500">{PASSWORD_HINT}</p>
             )}
           </Field>
 
-          {formError && <p className="mt-5 text-sm font-medium text-folio-badge">{formError}</p>}
+          {formError && <p className="mt-5 text-sm font-medium text-openbook-badge">{formError}</p>}
 
           <button
             type="submit"
             disabled={submitting}
-            className="mt-7 w-full cursor-pointer rounded-lg bg-folio-600 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-folio-700 disabled:cursor-not-allowed disabled:bg-folio-400"
+            className="mt-7 w-full cursor-pointer rounded-lg bg-openbook-600 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-400"
           >
             {submitting ? "Creating account…" : "Create account"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-folio-500">
+        <p className="mt-6 text-center text-sm text-openbook-500">
           Already have an account?{" "}
-          <Link to="/signin" className="font-bold text-folio-900 hover:underline">
+          <Link to="/signin" className="font-bold text-openbook-900 hover:underline">
             Sign in
           </Link>
         </p>
@@ -243,10 +243,10 @@ export default function RegisterPage() {
 }
 
 function inputClass(error?: string) {
-  return `w-full rounded-lg border bg-folio-50 px-4 py-2.5 text-[15px] text-folio-900 focus:ring-2 focus:outline-none ${
+  return `w-full rounded-lg border bg-openbook-50 px-4 py-2.5 text-[15px] text-openbook-900 focus:ring-2 focus:outline-none ${
     error
-      ? "border-folio-badge focus:border-folio-badge focus:ring-folio-badge/30"
-      : "border-folio-line focus:border-folio-500 focus:ring-folio-400/40"
+      ? "border-openbook-badge focus:border-openbook-badge focus:ring-openbook-badge/30"
+      : "border-openbook-line focus:border-openbook-500 focus:ring-openbook-400/40"
   }`;
 }
 
@@ -265,11 +265,11 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="block text-xs font-semibold tracking-wider text-folio-600">
+      <label htmlFor={htmlFor} className="block text-xs font-semibold tracking-wider text-openbook-600">
         {label}
       </label>
       <div className="mt-2">{children}</div>
-      {error && <p className="mt-1.5 text-xs font-medium text-folio-badge">{error}</p>}
+      {error && <p className="mt-1.5 text-xs font-medium text-openbook-badge">{error}</p>}
     </div>
   );
 }

@@ -42,13 +42,13 @@ public class SmtpEmailService implements EmailService {
 	public void sendVerificationCode(String to, String username, String code) {
 		String expiry = humanise(properties.registration().codeTtl());
 
-		send(to, "Your Folio verification code", EmailTemplate.renderCode(
+		send(to, "Your OpenBooks verification code", EmailTemplate.renderCode(
 				"Verify your email",
 				greeting(username),
-				"Enter this code to finish creating your Folio account and start "
+				"Enter this code to finish creating your OpenBooks account and start "
 						+ "buying, selling, and reviewing books.",
 				code,
-				"This code expires in " + expiry + ". If you didn't try to create a Folio "
+				"This code expires in " + expiry + ". If you didn't try to create an OpenBooks "
 						+ "account, you can ignore this email."));
 	}
 
@@ -58,10 +58,10 @@ public class SmtpEmailService implements EmailService {
 		String link = buildLink("/reset-password", token);
 		String expiry = humanise(properties.mail().passwordResetTokenTtl());
 
-		send(to, "Reset your Folio password", EmailTemplate.render(
+		send(to, "Reset your OpenBooks password", EmailTemplate.render(
 				"Reset your password",
 				greeting(username),
-				"We received a request to reset the password on your Folio account. "
+				"We received a request to reset the password on your OpenBooks account. "
 						+ "Choose a new one using the button below.",
 				"Reset password",
 				link,
