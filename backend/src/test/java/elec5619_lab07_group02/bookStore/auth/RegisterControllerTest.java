@@ -33,6 +33,11 @@ class RegisterControllerTest {
 	@MockitoBean
 	private RegisterService registerService;
 
+	// Not used here, but SessionInterceptor is part of every MVC slice and
+	// will not start without it.
+	@MockitoBean
+	private SessionStore sessions;
+
 	private static String json(String email, String password, String code, String username) {
 		return """
 				{"email":"%s","password":"%s","code":"%s","username":"%s"}

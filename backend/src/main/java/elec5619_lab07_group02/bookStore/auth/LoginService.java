@@ -76,4 +76,15 @@ public class LoginService {
 		log.info("Signed in account {}", user.getId());
 		return user;
 	}
+
+	/**
+	 * The account a live session points at.
+	 *
+	 * <p>A session outliving the row it names means the account was deleted
+	 * mid-session, which reads as signed out rather than as a server error.
+	 */
+	@Transactional(readOnly = true)
+	public User requireAccount(long userId) {
+		return users.findById(userId).orElseThrow(LoginException::notSignedIn);
+	}
 }

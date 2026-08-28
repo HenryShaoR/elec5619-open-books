@@ -25,6 +25,11 @@ public class LoginException extends RuntimeException {
 		return new LoginException(HttpStatus.UNAUTHORIZED, "That email or password is incorrect.");
 	}
 
+	/** No session cookie, or one that has since expired or been signed out. */
+	public static LoginException notSignedIn() {
+		return new LoginException(HttpStatus.UNAUTHORIZED, "You are not signed in.");
+	}
+
 	public static LoginException accountSuspended() {
 		return new LoginException(
 				HttpStatus.FORBIDDEN, "This account has been suspended. Please contact support.");

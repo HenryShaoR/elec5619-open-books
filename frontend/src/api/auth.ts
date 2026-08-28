@@ -34,13 +34,15 @@ export interface UserResponse {
   createdAt: string;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      // The session lives in an HttpOnly cookie, so every call has to carry it.
+      credentials: "include",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     // fetch only rejects when the request never got an answer.
@@ -64,6 +66,10 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
+function post<T>(path: string, body?: unknown): Promise<T> {
+  return send<T>("POST", path, body);
+}
+
 /** Step 1 — ask the API to email a verification code. */
 export function sendVerificationCode(email: string): Promise<void> {
   return post<void>("/api/auth/register/code", { email });
@@ -82,4 +88,20 @@ export function register(payload: RegisterPayload): Promise<UserResponse> {
  */
 export function login(payload: LoginPayload): Promise<UserResponse> {
   return post<UserResponse>("/api/auth/login", payload);
+}
+
+/**
+ * The account behind the session cookie.
+ *
+ * The cookie is HttpOnly, so this is the only way to find out who is signed
+ * in after a reload — and the only way to learn that the hour ran out.
+ * Rejects with a 401 ApiError when there is no live session.
+ */
+export function me(): Promise<UserResponse> {
+  return send<UserResponse>("GET", "/api/auth/me");
+}
+
+/** Ends the session server-side; the cookie comes back cleared. */
+export function logout(): Promise<void> {
+  return post<void>("/api/auth/logout");
 }

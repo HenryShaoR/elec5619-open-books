@@ -11,13 +11,23 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                        point here, and the SPA then calls the API.
  * @param mail            sender identity and token lifetimes.
  * @param registration    sign-up verification-code rules.
+ * @param session         how long a signed-in session survives idle.
  */
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(String frontendBaseUrl, Mail mail, Registration registration) {
+public record AppProperties(
+		String frontendBaseUrl, Mail mail, Registration registration, Session session) {
 
 	public record Mail(String from, String fromName, Duration passwordResetTokenTtl) {
 	}
 
 	public record Registration(Duration codeTtl, int codeLength) {
+	}
+
+	/**
+	 * @param ttl          idle lifetime; every authenticated request pushes it
+	 *                     back out to the full value.
+	 * @param cookieSecure false only for local http development.
+	 */
+	public record Session(Duration ttl, boolean cookieSecure) {
 	}
 }

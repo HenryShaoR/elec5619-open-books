@@ -103,7 +103,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
                       role="menuitem"
                       onClick={() => {
                         setMenuOpen(false);
-                        signOut();
+                        void signOut();
                       }}
                       className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[15px] font-medium text-folio-900 transition-colors hover:bg-folio-100"
                     >

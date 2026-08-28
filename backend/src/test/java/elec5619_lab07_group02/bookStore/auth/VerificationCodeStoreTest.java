@@ -38,7 +38,7 @@ class VerificationCodeStoreTest {
 	@BeforeEach
 	void setUp() {
 		store = new VerificationCodeStore(
-				redis, new AppProperties(null, null, new AppProperties.Registration(TTL, 6)));
+				redis, new AppProperties(null, null, new AppProperties.Registration(TTL, 6), null));
 		email = "user-" + UUID.randomUUID() + "@example.test";
 	}
 
