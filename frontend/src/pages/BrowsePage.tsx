@@ -52,7 +52,7 @@ export default function BrowsePage() {
         />
 
         {books.length === 0 ? (
-          <p className="mt-20 text-center text-lg text-folio-500">
+          <p className="mt-20 text-center text-lg text-openbook-500">
             No books match your search. Try another title or author.
           </p>
         ) : (

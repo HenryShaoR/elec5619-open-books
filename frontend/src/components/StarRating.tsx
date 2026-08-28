@@ -13,7 +13,7 @@ export function StarRating({ rating, size = 14 }: { rating: number; size?: numbe
           height={size}
           viewBox="0 0 24 24"
           aria-hidden="true"
-          className={star <= rounded ? "fill-folio-500" : "fill-folio-200"}
+          className={star <= rounded ? "fill-openbook-500" : "fill-openbook-200"}
         >
           <path d={STAR_PATH} />
         </svg>

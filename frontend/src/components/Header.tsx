@@ -37,7 +37,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-folio-300/60 bg-folio-200">
+    <header className="sticky top-0 z-20 border-b border-openbook-300/60 bg-openbook-200">
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
         <Logo />
 
@@ -45,7 +45,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
           <label className="relative block">
             <span className="sr-only">Search books</span>
             <svg
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 stroke-folio-500"
+              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 stroke-openbook-500"
               width="20"
               height="20"
               viewBox="0 0 24 24"
@@ -62,7 +62,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               placeholder="Search books..."
-              className="w-full rounded-full border border-folio-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-folio-900 placeholder:text-folio-500/70 focus:border-folio-500 focus:ring-2 focus:ring-folio-400/40 focus:outline-none"
+              className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
             />
           </label>
         </div>
@@ -79,7 +79,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   aria-label={`Account menu for ${user.username}`}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-folio-600 font-serif text-[17px] font-bold text-white uppercase transition-colors hover:bg-folio-700"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-openbook-600 font-serif text-[17px] font-bold text-white uppercase transition-colors hover:bg-openbook-700"
                 >
                   {initial(user.username)}
                 </button>
@@ -87,16 +87,16 @@ export function Header({ query, onQueryChange }: HeaderProps) {
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute top-12 right-0 z-30 w-56 rounded-xl border border-folio-line bg-white p-1.5 shadow-[0_8px_28px_rgba(24,54,16,0.12)]"
+                    className="absolute top-12 right-0 z-30 w-56 rounded-xl border border-openbook-line bg-white p-1.5 shadow-[0_8px_28px_rgba(24,54,16,0.12)]"
                   >
                     <div className="px-3 py-2">
-                      <p className="truncate text-[15px] font-semibold text-folio-900">
+                      <p className="truncate text-[15px] font-semibold text-openbook-900">
                         {user.username}
                       </p>
-                      <p className="truncate text-xs text-folio-500">{user.email}</p>
+                      <p className="truncate text-xs text-openbook-500">{user.email}</p>
                     </div>
 
-                    <span className="mx-1 block h-px bg-folio-line" />
+                    <span className="mx-1 block h-px bg-openbook-line" />
 
                     <button
                       type="button"
@@ -105,7 +105,7 @@ export function Header({ query, onQueryChange }: HeaderProps) {
                         setMenuOpen(false);
                         void signOut();
                       }}
-                      className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[15px] font-medium text-folio-900 transition-colors hover:bg-folio-100"
+                      className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[15px] font-medium text-openbook-900 transition-colors hover:bg-openbook-100"
                     >
                       Sign out
                     </button>
@@ -117,14 +117,14 @@ export function Header({ query, onQueryChange }: HeaderProps) {
             <>
               <Link
                 to="/signin"
-                className="rounded-lg border border-folio-600 px-5 py-2.5 text-[15px] font-semibold text-folio-600 transition-colors hover:bg-folio-100"
+                className="rounded-lg border border-openbook-600 px-5 py-2.5 text-[15px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100"
               >
                 Sign In
               </Link>
 
               <Link
                 to="/register"
-                className="rounded-lg bg-folio-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-folio-700"
+                className="rounded-lg bg-openbook-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700"
               >
                 Sign Up
               </Link>
@@ -142,7 +142,7 @@ function CartButton({ count }: { count: number }) {
   return (
     <button
       type="button"
-      className="flex h-10 w-10 cursor-pointer items-center justify-center text-folio-900 transition-colors hover:text-folio-600"
+      className="flex h-10 w-10 cursor-pointer items-center justify-center text-openbook-900 transition-colors hover:text-openbook-600"
       aria-label={`Shopping cart, ${count} items`}
     >
       <span className="relative flex">
@@ -161,7 +161,7 @@ function CartButton({ count }: { count: number }) {
           <path d="M9 10V6a3 3 0 0 1 6 0v4" />
         </svg>
         {count > 0 && (
-          <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-folio-badge px-1 text-[11px] font-bold text-white">
+          <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-openbook-badge px-1 text-[11px] font-bold text-white">
             {count}
           </span>
         )}

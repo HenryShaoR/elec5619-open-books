@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { AuthContext, type AuthValue } from "./authContext";
 import { logout, me, type UserResponse } from "../api/auth";
 
-const STORAGE_KEY = "folio.user";
+const STORAGE_KEY = "openbook.user";
 
 /**
  * Remembers who signed in, so a page reload does not drop them back out.

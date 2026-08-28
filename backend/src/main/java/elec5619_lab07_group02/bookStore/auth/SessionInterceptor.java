@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SessionInterceptor implements HandlerInterceptor {
 
 	/** Request attribute holding the signed-in user's id, absent when nobody is. */
-	public static final String USER_ID_ATTRIBUTE = "folio.session.userId";
+	public static final String USER_ID_ATTRIBUTE = "openbook.session.userId";
 
 	private final SessionStore sessions;
 

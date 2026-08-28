@@ -30,7 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @Component
 public class SessionStore {
 
-	static final String COOKIE_NAME = "folio_session";
+	static final String COOKIE_NAME = "openbook_session";
 	private static final String KEY_PREFIX = "session:";
 
 	/** 256 bits from SecureRandom: the token is the only thing guarding an account. */

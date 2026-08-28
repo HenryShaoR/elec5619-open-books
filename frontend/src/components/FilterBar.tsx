@@ -24,8 +24,8 @@ export function FilterBar({ category, onCategoryChange, sort, onSortChange }: Fi
               onClick={() => onCategoryChange(option)}
               className={`cursor-pointer rounded-full border px-5 py-2 text-[15px] font-medium transition-colors ${
                 active
-                  ? "border-folio-600 bg-folio-600 text-white"
-                  : "border-folio-line bg-white text-folio-900 hover:border-folio-400"
+                  ? "border-openbook-600 bg-openbook-600 text-white"
+                  : "border-openbook-line bg-white text-openbook-900 hover:border-openbook-400"
               }`}
             >
               {option}
@@ -39,7 +39,7 @@ export function FilterBar({ category, onCategoryChange, sort, onSortChange }: Fi
         <select
           value={sort}
           onChange={(event) => onSortChange(event.target.value as SortKey)}
-          className="cursor-pointer rounded-full border border-folio-line bg-white py-2.5 pr-11 pl-5 text-[15px] text-folio-900 focus:border-folio-500 focus:outline-none"
+          className="cursor-pointer rounded-full border border-openbook-line bg-white py-2.5 pr-11 pl-5 text-[15px] text-openbook-900 focus:border-openbook-500 focus:outline-none"
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -48,7 +48,7 @@ export function FilterBar({ category, onCategoryChange, sort, onSortChange }: Fi
           ))}
         </select>
         <svg
-          className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 stroke-folio-900"
+          className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 stroke-openbook-900"
           width="16"
           height="16"
           viewBox="0 0 24 24"

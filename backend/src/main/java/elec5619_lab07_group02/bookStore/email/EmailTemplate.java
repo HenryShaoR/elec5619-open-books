@@ -1,7 +1,7 @@
 package elec5619_lab07_group02.bookStore.email;
 
 /**
- * Renders the Folio-branded shell shared by every transactional email.
+ * Renders the OpenBooks-branded shell shared by every transactional email.
  *
  * <p>Layout uses tables and inline styles on purpose — email clients strip
  * {@code <style>} blocks and have patchy flexbox support, so the modern CSS
@@ -58,8 +58,7 @@ final class EmailTemplate {
 				      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"
 				             style="max-width:560px;background-color:#ffffff;border:1px solid #dceacd;border-radius:16px;">
 				        <tr><td style="padding:36px 40px 0;">
-				          <span style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:bold;color:#12300f;">Folio</span>
-				          <span style="font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:bold;letter-spacing:2px;color:#41692f;">BOOKS</span>
+				          <span style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:bold;color:#12300f;">Open<span style="color:#41692f;">Books</span></span>
 				        </td></tr>
 				        <tr><td style="padding:28px 40px 0;font-family:Helvetica,Arial,sans-serif;">
 				          <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;color:#12300f;">%s</h1>
