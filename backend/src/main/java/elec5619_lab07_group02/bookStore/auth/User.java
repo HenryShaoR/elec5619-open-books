@@ -120,6 +120,11 @@ public class User {
 		return lastLoginAt;
 	}
 
+	/** Stamped by LoginService once credentials check out. */
+	public void markLoggedInAt(Instant instant) {
+		this.lastLoginAt = instant;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

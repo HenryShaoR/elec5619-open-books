@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import BrowsePage from "./pages/BrowsePage";
+import RegisterPage from "./pages/RegisterPage";
 import SignInPage from "./pages/SignInPage";
 
 export default function App() {
@@ -7,6 +8,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<BrowsePage />} />
       <Route path="/signin" element={<SignInPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

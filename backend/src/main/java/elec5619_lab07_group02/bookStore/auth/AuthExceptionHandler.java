@@ -12,12 +12,17 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Turns registration failures into JSON the React app can render. */
-@RestControllerAdvice(assignableTypes = RegisterController.class)
+/** Turns registration and sign-in failures into JSON the React app can render. */
+@RestControllerAdvice(assignableTypes = { RegisterController.class, LoginController.class })
 public class AuthExceptionHandler {
 
 	@ExceptionHandler(RegistrationException.class)
 	public ResponseEntity<Map<String, Object>> handleRegistration(RegistrationException e) {
+		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
+	}
+
+	@ExceptionHandler(LoginException.class)
+	public ResponseEntity<Map<String, Object>> handleLogin(LoginException e) {
 		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
 	}
 
