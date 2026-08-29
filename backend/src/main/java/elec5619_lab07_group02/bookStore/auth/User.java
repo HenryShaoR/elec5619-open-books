@@ -64,11 +64,6 @@ public class User {
 	@Column(name = "created_at", insertable = false, updatable = false)
 	private Instant createdAt;
 
-	/** Maintained by the tr_users_updated_at trigger, never written here. */
-	@Generated(event = { EventType.INSERT, EventType.UPDATE })
-	@Column(name = "updated_at", insertable = false, updatable = false)
-	private Instant updatedAt;
-
 	protected User() {
 		// required by JPA
 	}
@@ -127,9 +122,5 @@ public class User {
 
 	public Instant getCreatedAt() {
 		return createdAt;
-	}
-
-	public Instant getUpdatedAt() {
-		return updatedAt;
 	}
 }
