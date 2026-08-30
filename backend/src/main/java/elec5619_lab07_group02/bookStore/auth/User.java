@@ -115,6 +115,18 @@ public class User {
 		return lastLoginAt;
 	}
 
+	/**
+	 * Replaces the stored password.
+	 *
+	 * <p>Hash and salt move together on purpose: a salt left over from the
+	 * previous password would make the new hash unverifiable, so there is no
+	 * setter for either one on its own.
+	 */
+	public void changePassword(String passwordHash, String passwordSalt) {
+		this.passwordHash = passwordHash;
+		this.passwordSalt = passwordSalt;
+	}
+
 	/** Stamped by LoginService once credentials check out. */
 	public void markLoggedInAt(Instant instant) {
 		this.lastLoginAt = instant;

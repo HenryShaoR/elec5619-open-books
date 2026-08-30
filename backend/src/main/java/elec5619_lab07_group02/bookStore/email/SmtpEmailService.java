@@ -11,7 +11,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
 import jakarta.mail.MessagingException;
@@ -40,7 +39,7 @@ public class SmtpEmailService implements EmailService {
 	@Async
 	@Override
 	public void sendVerificationCode(String to, String username, String code) {
-		String expiry = humanise(properties.registration().codeTtl());
+		String expiry = humanise(properties.verification().codeTtl());
 
 		send(to, "Your OpenBooks verification code", EmailTemplate.renderCode(
 				"Verify your email",
@@ -54,19 +53,16 @@ public class SmtpEmailService implements EmailService {
 
 	@Async
 	@Override
-	public void sendPasswordResetEmail(String to, String username, String token) {
-		String link = buildLink("/reset-password", token);
-		String expiry = humanise(properties.mail().passwordResetTokenTtl());
+	public void sendPasswordResetCode(String to, String username, String code) {
+		String expiry = humanise(properties.verification().codeTtl());
 
-		send(to, "Reset your OpenBooks password", EmailTemplate.render(
+		send(to, "Reset your OpenBooks password", EmailTemplate.renderCode(
 				"Reset your password",
 				greeting(username),
-				"We received a request to reset the password on your OpenBooks account. "
-						+ "Choose a new one using the button below.",
-				"Reset password",
-				link,
-				"This link expires in " + expiry + ". If you didn't request a reset, "
-						+ "your password is unchanged and no action is needed."));
+				"Enter this code to choose a new password for your OpenBooks account.",
+				code,
+				"This code expires in " + expiry + ". If you didn't ask to reset your "
+						+ "password, it is unchanged and you can ignore this email."));
 	}
 
 	/**
@@ -93,14 +89,6 @@ public class SmtpEmailService implements EmailService {
 		} catch (MessagingException | UnsupportedEncodingException | MailException e) {
 			log.error("Failed to send \"{}\" to {}: {}", subject, to, e.getMessage(), e);
 		}
-	}
-
-	private String buildLink(String path, String token) {
-		return UriComponentsBuilder.fromUriString(properties.frontendBaseUrl())
-				.path(path)
-				.queryParam("token", token)
-				.build()
-				.toUriString();
 	}
 
 	private static String greeting(String username) {

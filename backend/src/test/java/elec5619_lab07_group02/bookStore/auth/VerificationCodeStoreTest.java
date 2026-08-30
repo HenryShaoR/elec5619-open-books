@@ -21,6 +21,7 @@ class VerificationCodeStoreTest {
 
 	private static final Duration TTL = Duration.ofMinutes(5);
 	private static final String EMAIL = "alice@example.test";
+	private static final CodePurpose PURPOSE = CodePurpose.REGISTRATION;
 
 	private FakeExpiringStore redis;
 	private VerificationCodeStore store;
@@ -29,102 +30,102 @@ class VerificationCodeStoreTest {
 	void setUp() {
 		redis = new FakeExpiringStore();
 		store = new VerificationCodeStore(
-				redis, new AppProperties(null, null, new AppProperties.Registration(TTL, 6), null));
+				redis, new AppProperties(null, null, new AppProperties.Verification(TTL, 6), null));
 	}
 
 	@Test
 	void issuesACodeOfTheConfiguredLength() {
-		assertThat(store.issue(EMAIL)).hasSize(6).containsOnlyDigits();
+		assertThat(store.issue(PURPOSE, EMAIL)).hasSize(6).containsOnlyDigits();
 	}
 
 	@Test
 	void acceptsTheIssuedCode() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
-		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isTrue();
 	}
 
 	@Test
 	void rejectsAWrongCode() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 		String wrong = code.equals("000000") ? "111111" : "000000";
 
-		assertThat(store.verifyAndConsume(EMAIL, wrong)).isFalse();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, wrong)).isFalse();
 	}
 
 	@Test
 	void rejectsAnyCodeWhenNoneWasIssued() {
-		assertThat(store.verifyAndConsume(EMAIL, "123456")).isFalse();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, "123456")).isFalse();
 	}
 
 	@Test
 	void acceptsACodeOnlyOnce() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
-		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isTrue();
 		// A code lifted from the inbox must not work a second time.
-		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isFalse();
 	}
 
 	@Test
 	void leavesNothingBehindOnceConsumed() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
-		store.verifyAndConsume(EMAIL, code);
+		store.verifyAndConsume(PURPOSE, EMAIL, code);
 
 		assertThat(redis.liveKeys()).isEmpty();
 	}
 
 	@Test
 	void appliesTheConfiguredExpiry() {
-		store.issue(EMAIL);
+		store.issue(PURPOSE, EMAIL);
 
 		assertThat(redis.timeToLive("register:code:" + EMAIL)).hasValue(TTL);
 	}
 
 	@Test
 	void refusesACodeOlderThanTheTtl() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
 		redis.advance(TTL.plusSeconds(1));
 
-		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isFalse();
 	}
 
 	@Test
 	void stillAcceptsACodeAMomentBeforeItExpires() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
 		redis.advance(TTL.minusSeconds(1));
 
-		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isTrue();
 	}
 
 	@Test
 	void reissuingInvalidatesThePreviousCode() {
-		String first = store.issue(EMAIL);
-		String second = store.issue(EMAIL);
+		String first = store.issue(PURPOSE, EMAIL);
+		String second = store.issue(PURPOSE, EMAIL);
 
 		if (!first.equals(second)) {
-			assertThat(store.verifyAndConsume(EMAIL, first)).isFalse();
+			assertThat(store.verifyAndConsume(PURPOSE, EMAIL, first)).isFalse();
 		}
-		assertThat(store.verifyAndConsume(EMAIL, second)).isTrue();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, second)).isTrue();
 	}
 
 	@Test
 	void treatsAddressCaseInsensitively() {
-		String code = store.issue("Alice@Example.Test");
+		String code = store.issue(PURPOSE, "Alice@Example.Test");
 
 		// Same account, so the code issued for one spelling must verify the other.
-		assertThat(store.verifyAndConsume("alice@example.test", code)).isTrue();
+		assertThat(store.verifyAndConsume(PURPOSE, "alice@example.test", code)).isTrue();
 	}
 
 	@Test
 	void discardRemovesAnOutstandingCode() {
-		String code = store.issue(EMAIL);
+		String code = store.issue(PURPOSE, EMAIL);
 
-		store.discard(EMAIL);
+		store.discard(PURPOSE, EMAIL);
 
-		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
+		assertThat(store.verifyAndConsume(PURPOSE, EMAIL, code)).isFalse();
 	}
 }

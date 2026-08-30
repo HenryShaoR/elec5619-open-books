@@ -50,7 +50,7 @@ public class RegisterService {
 			throw RegistrationException.emailAlreadyRegistered();
 		}
 
-		String code = codes.issue(email);
+		String code = codes.issue(CodePurpose.REGISTRATION, email);
 		emailService.sendVerificationCode(email, null, code);
 		log.info("Issued registration code for {}", email);
 	}
@@ -62,7 +62,7 @@ public class RegisterService {
 	 */
 	@Transactional
 	public User register(RegisterRequest request) {
-		if (!codes.verifyAndConsume(request.email(), request.code())) {
+		if (!codes.verifyAndConsume(CodePurpose.REGISTRATION, request.email(), request.code())) {
 			throw RegistrationException.invalidCode();
 		}
 

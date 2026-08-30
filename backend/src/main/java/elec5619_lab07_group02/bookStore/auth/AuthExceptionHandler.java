@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Turns registration and sign-in failures into JSON the React app can render. */
-@RestControllerAdvice(assignableTypes = { RegisterController.class, SessionController.class })
+@RestControllerAdvice(assignableTypes = {
+		RegisterController.class, SessionController.class, PasswordResetController.class })
 public class AuthExceptionHandler {
 
 	@ExceptionHandler(RegistrationException.class)
@@ -23,6 +24,11 @@ public class AuthExceptionHandler {
 
 	@ExceptionHandler(LoginException.class)
 	public ResponseEntity<Map<String, Object>> handleLogin(LoginException e) {
+		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
+	}
+
+	@ExceptionHandler(PasswordResetException.class)
+	public ResponseEntity<Map<String, Object>> handlePasswordReset(PasswordResetException e) {
 		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
 	}
 
