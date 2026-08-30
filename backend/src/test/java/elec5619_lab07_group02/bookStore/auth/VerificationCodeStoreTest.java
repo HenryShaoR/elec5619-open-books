@@ -3,102 +3,112 @@ package elec5619_lab07_group02.bookStore.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.util.UUID;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.redis.test.autoconfigure.DataRedisTest;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.test.context.ActiveProfiles;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
+import elec5619_lab07_group02.bookStore.util.FakeExpiringStore;
 
 /**
- * Runs against the Redis from docker-compose rather than a mock — the TTL and
- * the delete-on-use behaviour are the whole point of this class, and a mock
- * would assert nothing about either.
+ * Runs against {@link FakeExpiringStore} rather than a Redis on localhost, so
+ * the suite needs nothing installed and passes the same everywhere.
  *
- * <p>{@code @DataRedisTest} keeps the datasource out of the context, so this
- * needs no database.
+ * <p>The TTL is still under test — the fake's clock is what makes "five
+ * minutes later" something a test can state exactly.
  */
-@DataRedisTest
-@ActiveProfiles("test")
 class VerificationCodeStoreTest {
 
 	private static final Duration TTL = Duration.ofMinutes(5);
+	private static final String EMAIL = "alice@example.test";
 
-	@Autowired
-	private StringRedisTemplate redis;
-
+	private FakeExpiringStore redis;
 	private VerificationCodeStore store;
-	private String email;
 
 	@BeforeEach
 	void setUp() {
+		redis = new FakeExpiringStore();
 		store = new VerificationCodeStore(
 				redis, new AppProperties(null, null, new AppProperties.Registration(TTL, 6), null));
-		email = "user-" + UUID.randomUUID() + "@example.test";
-	}
-
-	@AfterEach
-	void tearDown() {
-		store.discard(email);
 	}
 
 	@Test
 	void issuesACodeOfTheConfiguredLength() {
-		assertThat(store.issue(email)).hasSize(6).containsOnlyDigits();
+		assertThat(store.issue(EMAIL)).hasSize(6).containsOnlyDigits();
 	}
 
 	@Test
 	void acceptsTheIssuedCode() {
-		String code = store.issue(email);
+		String code = store.issue(EMAIL);
 
-		assertThat(store.verifyAndConsume(email, code)).isTrue();
+		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
 	}
 
 	@Test
 	void rejectsAWrongCode() {
-		String code = store.issue(email);
+		String code = store.issue(EMAIL);
 		String wrong = code.equals("000000") ? "111111" : "000000";
 
-		assertThat(store.verifyAndConsume(email, wrong)).isFalse();
+		assertThat(store.verifyAndConsume(EMAIL, wrong)).isFalse();
 	}
 
 	@Test
 	void rejectsAnyCodeWhenNoneWasIssued() {
-		assertThat(store.verifyAndConsume(email, "123456")).isFalse();
+		assertThat(store.verifyAndConsume(EMAIL, "123456")).isFalse();
 	}
 
 	@Test
 	void acceptsACodeOnlyOnce() {
-		String code = store.issue(email);
+		String code = store.issue(EMAIL);
 
-		assertThat(store.verifyAndConsume(email, code)).isTrue();
+		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
 		// A code lifted from the inbox must not work a second time.
-		assertThat(store.verifyAndConsume(email, code)).isFalse();
+		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
+	}
+
+	@Test
+	void leavesNothingBehindOnceConsumed() {
+		String code = store.issue(EMAIL);
+
+		store.verifyAndConsume(EMAIL, code);
+
+		assertThat(redis.liveKeys()).isEmpty();
 	}
 
 	@Test
 	void appliesTheConfiguredExpiry() {
-		store.issue(email);
+		store.issue(EMAIL);
 
-		Long ttlSeconds = redis.getExpire("register:code:" + email);
+		assertThat(redis.timeToLive("register:code:" + EMAIL)).hasValue(TTL);
+	}
 
-		assertThat(ttlSeconds).isNotNull().isPositive().isLessThanOrEqualTo(TTL.toSeconds());
+	@Test
+	void refusesACodeOlderThanTheTtl() {
+		String code = store.issue(EMAIL);
+
+		redis.advance(TTL.plusSeconds(1));
+
+		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
+	}
+
+	@Test
+	void stillAcceptsACodeAMomentBeforeItExpires() {
+		String code = store.issue(EMAIL);
+
+		redis.advance(TTL.minusSeconds(1));
+
+		assertThat(store.verifyAndConsume(EMAIL, code)).isTrue();
 	}
 
 	@Test
 	void reissuingInvalidatesThePreviousCode() {
-		String first = store.issue(email);
-		String second = store.issue(email);
+		String first = store.issue(EMAIL);
+		String second = store.issue(EMAIL);
 
 		if (!first.equals(second)) {
-			assertThat(store.verifyAndConsume(email, first)).isFalse();
+			assertThat(store.verifyAndConsume(EMAIL, first)).isFalse();
 		}
-		assertThat(store.verifyAndConsume(email, second)).isTrue();
+		assertThat(store.verifyAndConsume(EMAIL, second)).isTrue();
 	}
 
 	@Test
@@ -111,10 +121,10 @@ class VerificationCodeStoreTest {
 
 	@Test
 	void discardRemovesAnOutstandingCode() {
-		String code = store.issue(email);
+		String code = store.issue(EMAIL);
 
-		store.discard(email);
+		store.discard(EMAIL);
 
-		assertThat(store.verifyAndConsume(email, code)).isFalse();
+		assertThat(store.verifyAndConsume(EMAIL, code)).isFalse();
 	}
 }

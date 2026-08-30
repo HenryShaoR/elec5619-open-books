@@ -5,11 +5,11 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
+import elec5619_lab07_group02.bookStore.util.ExpiringStore;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -39,11 +39,11 @@ public class SessionStore {
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
 
-	private final StringRedisTemplate redis;
+	private final ExpiringStore store;
 	private final AppProperties properties;
 
-	public SessionStore(StringRedisTemplate redis, AppProperties properties) {
-		this.redis = redis;
+	public SessionStore(ExpiringStore store, AppProperties properties) {
+		this.store = store;
 		this.properties = properties;
 	}
 
@@ -53,7 +53,7 @@ public class SessionStore {
 		RANDOM.nextBytes(bytes);
 		String token = ENCODER.encodeToString(bytes);
 
-		redis.opsForValue().set(key(token), Long.toString(userId), ttl());
+		store.put(key(token), Long.toString(userId), ttl());
 		return token;
 	}
 
@@ -72,14 +72,13 @@ public class SessionStore {
 			return Optional.empty();
 		}
 
-		String userId = redis.opsForValue().getAndExpire(key(token), ttl());
-		return userId == null ? Optional.empty() : Optional.of(Long.valueOf(userId));
+		return store.getAndRefresh(key(token), ttl()).map(Long::valueOf);
 	}
 
 	/** Ends the session now — sign-out has to hold even if the cookie survives. */
 	public void destroy(String token) {
 		if (token != null && !token.isBlank()) {
-			redis.delete(key(token));
+			store.delete(key(token));
 		}
 	}
 

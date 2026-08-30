@@ -3,10 +3,10 @@ package elec5619_lab07_group02.bookStore.auth;
 import java.security.SecureRandom;
 import java.util.Locale;
 
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
+import elec5619_lab07_group02.bookStore.util.ExpiringStore;
 
 /**
  * Registration codes, held in Redis for their short lifetime.
@@ -21,11 +21,11 @@ public class VerificationCodeStore {
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final String KEY_PREFIX = "register:code:";
 
-	private final StringRedisTemplate redis;
+	private final ExpiringStore store;
 	private final AppProperties properties;
 
-	public VerificationCodeStore(StringRedisTemplate redis, AppProperties properties) {
-		this.redis = redis;
+	public VerificationCodeStore(ExpiringStore store, AppProperties properties) {
+		this.store = store;
 		this.properties = properties;
 	}
 
@@ -37,7 +37,7 @@ public class VerificationCodeStore {
 	 */
 	public String issue(String email) {
 		String code = randomDigits(properties.registration().codeLength());
-		redis.opsForValue().set(key(email), code, properties.registration().codeTtl());
+		store.put(key(email), code, properties.registration().codeTtl());
 		return code;
 	}
 
@@ -48,17 +48,17 @@ public class VerificationCodeStore {
 	 * captured from the user's inbox does not work a second time.
 	 */
 	public boolean verifyAndConsume(String email, String code) {
-		String stored = redis.opsForValue().get(key(email));
+		String stored = store.get(key(email)).orElse(null);
 		if (stored == null || !stored.equals(code)) {
 			return false;
 		}
-		redis.delete(key(email));
+		store.delete(key(email));
 		return true;
 	}
 
 	/** Discards any outstanding code, e.g. once the account exists. */
 	public void discard(String email) {
-		redis.delete(key(email));
+		store.delete(key(email));
 	}
 
 	/** Normalised so Alice@x.com and alice@x.com share one code. */

@@ -3,88 +3,88 @@ package elec5619_lab07_group02.bookStore.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
-import java.util.Optional;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.redis.test.autoconfigure.DataRedisTest;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseCookie;
-import org.springframework.test.context.ActiveProfiles;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
+import elec5619_lab07_group02.bookStore.util.FakeExpiringStore;
 
 /**
- * Runs against the Redis from docker-compose rather than a mock: the sliding
- * TTL is the whole point of this class, and a mock would assert nothing about
- * it.
+ * Runs against {@link FakeExpiringStore} rather than a Redis on localhost.
+ *
+ * <p>The sliding expiry is the whole point of this class, and the fake's
+ * clock is what lets a test say "fifty-nine minutes of use, then an hour
+ * idle" without either sleeping or shrinking the TTL until the test is no
+ * longer about the configured one.
  */
-@DataRedisTest
-@ActiveProfiles("test")
 class SessionStoreTest {
 
 	private static final Duration TTL = Duration.ofHours(1);
 	private static final long USER_ID = 42L;
 
-	@Autowired
-	private StringRedisTemplate redis;
-
+	private FakeExpiringStore redis;
 	private SessionStore store;
-	private String token;
 
 	@BeforeEach
 	void setUp() {
+		redis = new FakeExpiringStore();
 		store = new SessionStore(
 				redis, new AppProperties(null, null, null, new AppProperties.Session(TTL, false)));
-		token = null;
-	}
-
-	@AfterEach
-	void tearDown() {
-		if (token != null) {
-			store.destroy(token);
-		}
-	}
-
-	private Long expiry() {
-		return redis.getExpire("session:" + token);
 	}
 
 	@Test
 	void resolvesANewSessionToItsUser() {
-		token = store.create(USER_ID);
+		String token = store.create(USER_ID);
 
 		assertThat(store.touch(token)).contains(USER_ID);
 	}
 
 	@Test
 	void issuesADifferentTokenEachTime() {
-		token = store.create(USER_ID);
-		String other = store.create(USER_ID);
-
-		assertThat(other).isNotEqualTo(token);
-		store.destroy(other);
+		assertThat(store.create(USER_ID)).isNotEqualTo(store.create(USER_ID));
 	}
 
 	@Test
 	void appliesTheConfiguredExpiry() {
-		token = store.create(USER_ID);
+		String token = store.create(USER_ID);
 
-		assertThat(expiry()).isNotNull().isPositive().isLessThanOrEqualTo(TTL.toSeconds());
+		assertThat(redis.timeToLive("session:" + token)).hasValue(TTL);
+	}
+
+	@Test
+	void endsASessionLeftIdleForLongerThanTheTtl() {
+		String token = store.create(USER_ID);
+
+		redis.advance(TTL.plusSeconds(1));
+
+		assertThat(store.touch(token)).isEmpty();
+	}
+
+	@Test
+	void keepsASessionAliveIndefinitelyWhileItIsBeingUsed() {
+		String token = store.create(USER_ID);
+
+		// Four hours of activity, touched just before each hour runs out. An
+		// absolute expiry would have ended this session three hours ago.
+		for (int hour = 0; hour < 4; hour++) {
+			redis.advance(TTL.minusMinutes(1));
+			assertThat(store.touch(token)).contains(USER_ID);
+		}
+
+		assertThat(store.touch(token)).contains(USER_ID);
 	}
 
 	@Test
 	void pushesTheExpiryBackOutOnEveryTouch() {
-		token = store.create(USER_ID);
-		// Stand in for an hour nearly running out, without waiting for one.
-		redis.expire("session:" + token, Duration.ofSeconds(5));
-		assertThat(expiry()).isLessThanOrEqualTo(5);
+		String token = store.create(USER_ID);
+		redis.advance(TTL.minusMinutes(5));
+		assertThat(redis.timeToLive("session:" + token)).hasValue(Duration.ofMinutes(5));
 
 		store.touch(token);
 
-		assertThat(expiry()).isGreaterThan(TTL.toSeconds() - 60);
+		assertThat(redis.timeToLive("session:" + token)).hasValue(TTL);
 	}
 
 	@Test
@@ -100,12 +100,23 @@ class SessionStoreTest {
 
 	@Test
 	void endsTheSessionOnDestroy() {
-		String created = store.create(USER_ID);
+		String token = store.create(USER_ID);
 
-		store.destroy(created);
+		store.destroy(token);
 
 		// Sign-out has to hold server-side, not merely ask the browser to forget.
-		assertThat(store.touch(created)).isEqualTo(Optional.empty());
+		assertThat(store.touch(token)).isEmpty();
+		assertThat(redis.liveKeys()).isEmpty();
+	}
+
+	@Test
+	void leavesOtherSessionsAloneOnDestroy() {
+		String mine = store.create(USER_ID);
+		String theirs = store.create(7L);
+
+		store.destroy(mine);
+
+		assertThat(store.touch(theirs)).contains(7L);
 	}
 
 	@Test
@@ -117,7 +128,7 @@ class SessionStoreTest {
 		assertThat(cookie.isHttpOnly()).isTrue();
 		assertThat(cookie.getSameSite()).isEqualTo("Lax");
 		assertThat(cookie.getPath()).isEqualTo("/");
-		// Max-Age tracks the Redis TTL, so the two cannot drift apart.
+		// Max-Age tracks the TTL, so cookie and key cannot drift apart.
 		assertThat(cookie.getMaxAge()).isEqualTo(TTL);
 	}
 
