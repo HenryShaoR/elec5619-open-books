@@ -53,7 +53,7 @@ class RegisterServiceTest {
 	@Test
 	void emailsTheIssuedCode() {
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(false);
-		when(codes.issue(EMAIL)).thenReturn("482915");
+		when(codes.issue(CodePurpose.REGISTRATION, EMAIL)).thenReturn("482915");
 
 		service.sendCode(EMAIL);
 
@@ -75,7 +75,7 @@ class RegisterServiceTest {
 
 	@Test
 	void createsAccountWhenCodeMatches() {
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(true);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(true);
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(false);
 		when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -90,7 +90,7 @@ class RegisterServiceTest {
 
 	@Test
 	void neverStoresThePasswordInClear() {
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(true);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(true);
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(false);
 		when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -108,7 +108,7 @@ class RegisterServiceTest {
 
 	@Test
 	void trimsSurroundingWhitespaceFromUsername() {
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(true);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(true);
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(false);
 		when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -123,7 +123,7 @@ class RegisterServiceTest {
 
 	@Test
 	void rejectsWrongOrExpiredCodeWithoutTouchingTheDatabase() {
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(false);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(false);
 
 		assertThatThrownBy(() -> service.register(request("Alice")))
 				.isInstanceOf(RegistrationException.class)
@@ -135,7 +135,7 @@ class RegisterServiceTest {
 
 	@Test
 	void rejectsAddressClaimedBetweenCodeIssueAndSubmit() {
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(true);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(true);
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(true);
 
 		assertThatThrownBy(() -> service.register(request("Alice")))
@@ -149,7 +149,7 @@ class RegisterServiceTest {
 	@Test
 	void translatesUniqueIndexViolationFromAConcurrentRegistration() {
 		// Both requests pass the exists check, then the database decides.
-		when(codes.verifyAndConsume(EMAIL, "123456")).thenReturn(true);
+		when(codes.verifyAndConsume(CodePurpose.REGISTRATION, EMAIL, "123456")).thenReturn(true);
 		when(users.existsByEmailIgnoringCase(EMAIL)).thenReturn(false);
 		when(users.saveAndFlush(any(User.class)))
 				.thenThrow(new DataIntegrityViolationException("ux_users_email_lower"));
@@ -162,7 +162,7 @@ class RegisterServiceTest {
 
 	@Test
 	void consumesTheCodeBeforeAnyAccountIsCreated() {
-		when(codes.verifyAndConsume(eq(EMAIL), anyString())).thenReturn(false);
+		when(codes.verifyAndConsume(eq(CodePurpose.REGISTRATION), eq(EMAIL), anyString())).thenReturn(false);
 
 		assertThatThrownBy(() -> service.register(request("Alice")))
 				.isInstanceOf(RegistrationException.class);

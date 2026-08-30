@@ -10,17 +10,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param frontendBaseUrl root URL of the React app; links emailed to users
  *                        point here, and the SPA then calls the API.
  * @param mail            sender identity and token lifetimes.
- * @param registration    sign-up verification-code rules.
+ * @param verification    emailed-code rules, shared by sign-up and reset.
  * @param session         how long a signed-in session survives idle.
  */
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
-		String frontendBaseUrl, Mail mail, Registration registration, Session session) {
+		String frontendBaseUrl, Mail mail, Verification verification, Session session) {
 
-	public record Mail(String from, String fromName, Duration passwordResetTokenTtl) {
+	public record Mail(String from, String fromName) {
 	}
 
-	public record Registration(Duration codeTtl, int codeLength) {
+	/** One TTL and one length for every emailed code, whatever it is for. */
+	public record Verification(Duration codeTtl, int codeLength) {
 	}
 
 	/**

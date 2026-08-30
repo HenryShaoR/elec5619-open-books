@@ -2,16 +2,13 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { ApiError, register, sendVerificationCode } from "../api/auth";
+import {
+  isValidEmail,
+  PASSWORD_HINT,
+  validateEmail,
+  validatePassword,
+} from "../api/validation";
 
-/**
- * One of each character class, over printable ASCII only (so no spaces and
- * nothing non-ASCII). Mirrors the @Pattern on the server's RegisterRequest,
- * so the form rejects exactly what the API would.
- */
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!-/:-@[-`{-~])[!-~]+$/;
-const PASSWORD_HINT =
-  "At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.";
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_SECONDS = 60;
 
 type Fields = { username: string; email: string; code: string; password: string };
@@ -48,26 +45,21 @@ export default function RegisterPage() {
     else if (username.length < 2) next.username = "Use at least 2 characters";
     else if (username.length > 100) next.username = "Use at most 100 characters";
 
-    if (!form.email.trim()) next.email = "Email is required";
-    else if (!EMAIL_PATTERN.test(form.email.trim())) next.email = "Enter a valid email address";
+    const email = validateEmail(form.email);
+    if (email) next.email = email;
 
     if (!form.code.trim()) next.code = "Enter the code we emailed you";
     else if (!/^\d{6}$/.test(form.code.trim())) next.code = "The code is 6 digits";
 
-    if (!form.password) {
-      next.password = "Password is required";
-    } else if (form.password.length < 8) {
-      next.password = "Use at least 8 characters";
-    } else if (!PASSWORD_PATTERN.test(form.password)) {
-      next.password = "Needs an uppercase letter, a lowercase letter, a number and a symbol";
-    }
+    const password = validatePassword(form.password);
+    if (password) next.password = password;
 
     return next;
   }
 
   async function handleSendCode() {
     const email = form.email.trim();
-    if (!email || !EMAIL_PATTERN.test(email)) {
+    if (!isValidEmail(email)) {
       setErrors((current) => ({ ...current, email: "Enter a valid email address first" }));
       return;
     }

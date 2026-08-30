@@ -10,13 +10,8 @@ public record RegisterRequest(
 		@NotBlank @Email @Size(max = 320) String email,
 
 		@NotBlank
-		@Size(min = 8, max = 128)
-		// Four lookaheads require one of each character class, then the body
-		// restricts the alphabet to printable ASCII (so no spaces and nothing
-		// outside it). RegisterPage checks the same five rules client-side.
-		@Pattern(
-				regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!-/:-@\\[-`{-~])[!-~]+$",
-				message = "Needs an uppercase letter, a lowercase letter, a number and a symbol")
+		@Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH)
+		@Pattern(regexp = PasswordRules.PATTERN, message = PasswordRules.MESSAGE)
 		String password,
 
 		@NotBlank String code,

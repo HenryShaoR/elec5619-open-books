@@ -101,6 +101,27 @@ export function me(): Promise<UserResponse> {
   return send<UserResponse>("GET", "/api/auth/me");
 }
 
+export interface ResetPasswordPayload {
+  email: string;
+  code: string;
+  password: string;
+}
+
+/**
+ * Step 1 of a reset — ask the API to email a code.
+ *
+ * Resolves the same way whether or not the address has an account: the API
+ * will not say, so this cannot either.
+ */
+export function sendPasswordResetCode(email: string): Promise<void> {
+  return post<void>("/api/auth/password/code", { email });
+}
+
+/** Step 2 — submit the code with the new password. */
+export function resetPassword(payload: ResetPasswordPayload): Promise<void> {
+  return post<void>("/api/auth/password/reset", payload);
+}
+
 /** Ends the session server-side; the cookie comes back cleared. */
 export function logout(): Promise<void> {
   return post<void>("/api/auth/logout");

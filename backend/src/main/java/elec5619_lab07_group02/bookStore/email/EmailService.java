@@ -19,11 +19,15 @@ public interface EmailService {
 	void sendVerificationCode(String to, String username, String code);
 
 	/**
-	 * Emails a link that lets the recipient choose a new password.
+	 * Emails the short code that authorises choosing a new password.
 	 *
-	 * @param to          recipient address
-	 * @param username name to greet the recipient by
-	 * @param token    raw (unhashed) token — only its hash is stored
+	 * <p>A code rather than a link, so reset has the same shape as sign-up:
+	 * nothing is kept but a Redis entry that expires on its own, and there is
+	 * no token table to store or sweep.
+	 *
+	 * @param to       recipient address
+	 * @param username name to greet the recipient by; may be null or blank
+	 * @param code     the code, held in Redis only until it expires
 	 */
-	void sendPasswordResetEmail(String to, String username, String token);
+	void sendPasswordResetCode(String to, String username, String code);
 }
