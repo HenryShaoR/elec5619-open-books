@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import elec5619_lab07_group02.bookStore.auth.SessionInterceptor;
+import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
