@@ -8,7 +8,6 @@ import SignInPage from "./pages/SignInPage";
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/gallery" replace />} />
       <Route path="/gallery" element={<BrowsePage />} />
       <Route path="/shopping-cart" element={<ShoppingCartPage />} />
       <Route path="/signin" element={<SignInPage />} />

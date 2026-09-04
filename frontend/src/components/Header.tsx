@@ -5,8 +5,8 @@ import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
 
 interface HeaderProps {
-  query?: string;
-  onQueryChange?: (value: string) => void;
+  query: string;
+  onQueryChange: (value: string) => void;
 }
 
 export function Header({ query, onQueryChange }: HeaderProps) {
