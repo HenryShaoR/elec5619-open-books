@@ -2,3 +2,6 @@
 .npm-installed
 .backend-built
 *.log
+
+.idea
+.vscode

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <Link to="/" aria-label="OpenBooks home" className={`flex items-center gap-1 ${className}`}>
+    <Link to="/gallery" aria-label="OpenBooks home" className={`flex items-center gap-1 ${className}`}>
       {/*
         items-center lines the mark's box up with the text's line box, which is
         not the same thing as lining it up with the word: 'Open' hangs a
