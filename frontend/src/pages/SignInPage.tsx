@@ -30,7 +30,10 @@ export default function SignInPage() {
     try {
       const user = await login({ email: email.trim(), password });
       signIn(user);
-      navigate("/", { replace: true });
+      // Staff signing in here land in the console rather than the shop —
+      // there is one set of credentials, so this door has to route by role
+      // too, not just the one at /admin/login.
+      navigate(user.role === "ADMIN" ? "/admin" : "/", { replace: true });
     } catch (failure) {
       if (failure instanceof ApiError) {
         // 401 is deliberately vague about which half was wrong, so show the

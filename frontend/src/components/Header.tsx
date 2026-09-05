@@ -98,6 +98,17 @@ export function Header({ query, onQueryChange }: HeaderProps) {
 
                     <span className="mx-1 block h-px bg-openbook-line" />
 
+                    {user.role === "ADMIN" && (
+                      <Link
+                        to="/admin"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 block rounded-lg px-3 py-2 text-[15px] font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                      >
+                        Admin console
+                      </Link>
+                    )}
+
                     <button
                       type="button"
                       role="menuitem"

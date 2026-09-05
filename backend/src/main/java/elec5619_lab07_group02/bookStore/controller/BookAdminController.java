@@ -1,0 +1,58 @@
+package elec5619_lab07_group02.bookStore.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
+import elec5619_lab07_group02.bookStore.security.AdminAccess;
+import elec5619_lab07_group02.bookStore.service.BookAdminService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+
+/** Admin console: the catalogue screen. */
+@RestController
+@RequestMapping("/api/admin/books")
+public class BookAdminController {
+
+	private final BookAdminService bookAdminService;
+	private final AdminAccess adminAccess;
+
+	public BookAdminController(BookAdminService bookAdminService, AdminAccess adminAccess) {
+		this.bookAdminService = bookAdminService;
+		this.adminAccess = adminAccess;
+	}
+
+	@GetMapping
+	public ResponseEntity<List<BookResponse>> list(HttpServletRequest request) {
+		adminAccess.require(request);
+
+		return ResponseEntity.ok(bookAdminService.list().stream().map(BookResponse::from).toList());
+	}
+
+	@PostMapping
+	public ResponseEntity<BookResponse> add(
+			@Valid @RequestBody BookRequest book, HttpServletRequest request) {
+		adminAccess.require(request);
+
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(BookResponse.from(bookAdminService.add(book)));
+	}
+
+	@DeleteMapping("/{id}")
+	public ResponseEntity<Void> remove(@PathVariable long id, HttpServletRequest request) {
+		adminAccess.require(request);
+
+		bookAdminService.remove(id);
+		return ResponseEntity.noContent().build();
+	}
+}
