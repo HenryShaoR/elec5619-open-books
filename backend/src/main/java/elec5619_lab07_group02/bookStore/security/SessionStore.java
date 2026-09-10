@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
@@ -33,6 +34,15 @@ public class SessionStore {
 	public static final String COOKIE_NAME = "openbook_session";
 	private static final String KEY_PREFIX = "session:";
 
+	/**
+	 * Secondary index (user_id -> set of active tokens).
+	 *
+	 * <p>Lets us revoke every session belonging to an account in one go — when
+	 * an account is suspended or a password is reset, allowing existing cookies
+	 * to keep working until they idle out would defeat the purpose.
+	 */
+	private static final String INDEX_PREFIX = "auth:session:user:";
+
 	/** 256 bits from SecureRandom: the token is the only thing guarding an account. */
 	private static final int TOKEN_BYTES = 32;
 
@@ -54,6 +64,7 @@ public class SessionStore {
 		String token = ENCODER.encodeToString(bytes);
 
 		store.put(key(token), Long.toString(userId), ttl());
+		store.addToSet(indexKey(userId), token, ttl());
 		return token;
 	}
 
@@ -72,14 +83,41 @@ public class SessionStore {
 			return Optional.empty();
 		}
 
-		return store.getAndRefresh(key(token), ttl()).map(Long::valueOf);
+		Optional<Long> userId = store.getAndRefresh(key(token), ttl()).map(Long::valueOf);
+		// The index has to outlive the sessions it lists, so its expiry moves
+		// with theirs rather than counting down from sign-in.
+		userId.ifPresent(id -> store.addToSet(indexKey(id), token, ttl()));
+		return userId;
 	}
 
 	/** Ends the session now — sign-out has to hold even if the cookie survives. */
 	public void destroy(String token) {
-		if (token != null && !token.isBlank()) {
-			store.delete(key(token));
+		if (token == null || token.isBlank()) {
+			return;
 		}
+
+		// Read the owner first so the token can be taken out of their index;
+		// left behind, dead tokens would pile up there for the whole TTL.
+		store.get(key(token))
+				.ifPresent(userId -> store.removeFromSet(indexKey(Long.valueOf(userId)), token));
+		store.delete(key(token));
+	}
+
+	/**
+	 * Ends every session this account has, everywhere.
+	 *
+	 * <p>What makes suspending an account and resetting a password bite now
+	 * rather than whenever each cookie happens to idle out. Both are things
+	 * you do because access needs to stop, and a session that outlives them by
+	 * an hour is the session you were worried about.
+	 *
+	 * @return how many sessions were ended
+	 */
+	public int destroyAllFor(long userId) {
+		Set<String> tokens = store.members(indexKey(userId));
+		tokens.forEach(token -> store.delete(key(token)));
+		store.delete(indexKey(userId));
+		return tokens.size();
 	}
 
 	/** The session cookie, with a Max-Age renewed in step with the Redis key. */
@@ -124,5 +162,9 @@ public class SessionStore {
 
 	private static String key(String token) {
 		return KEY_PREFIX + token;
+	}
+
+	private static String indexKey(long userId) {
+		return INDEX_PREFIX + userId;
 	}
 }

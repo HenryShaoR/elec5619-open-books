@@ -12,13 +12,16 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.exception.LoginException;
 import elec5619_lab07_group02.bookStore.exception.PasswordResetException;
 import elec5619_lab07_group02.bookStore.exception.RegistrationException;
+import elec5619_lab07_group02.bookStore.exception.UserAdminException;
 
 /** Turns registration and sign-in failures into JSON the React app can render. */
 @RestControllerAdvice(assignableTypes = {
-		RegisterController.class, SessionController.class, PasswordResetController.class })
+		RegisterController.class, SessionController.class, PasswordResetController.class,
+		UserAdminController.class, BookAdminController.class })
 public class AuthExceptionHandler {
 
 	@ExceptionHandler(RegistrationException.class)
@@ -33,6 +36,16 @@ public class AuthExceptionHandler {
 
 	@ExceptionHandler(PasswordResetException.class)
 	public ResponseEntity<Map<String, Object>> handlePasswordReset(PasswordResetException e) {
+		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
+	}
+
+	@ExceptionHandler(UserAdminException.class)
+	public ResponseEntity<Map<String, Object>> handleUserAdmin(UserAdminException e) {
+		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
+	}
+
+	@ExceptionHandler(BookAdminException.class)
+	public ResponseEntity<Map<String, Object>> handleBookAdmin(BookAdminException e) {
 		return ResponseEntity.status(e.getStatus()).body(body(e.getStatus(), e.getMessage()));
 	}
 

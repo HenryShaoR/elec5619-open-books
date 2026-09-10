@@ -34,7 +34,7 @@ export interface UserResponse {
   createdAt: string;
 }
 
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -66,7 +66,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return payload as T;
 }
 
-function post<T>(path: string, body?: unknown): Promise<T> {
+export function post<T>(path: string, body?: unknown): Promise<T> {
   return send<T>("POST", path, body);
 }
 

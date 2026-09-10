@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,13 +20,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import elec5619_lab07_group02.bookStore.config.AppProperties;
 import elec5619_lab07_group02.bookStore.dto.request.ResetPasswordRequest;
 import elec5619_lab07_group02.bookStore.exception.PasswordResetException;
 import elec5619_lab07_group02.bookStore.model.CodePurpose;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 import elec5619_lab07_group02.bookStore.security.PasswordHasher;
+import elec5619_lab07_group02.bookStore.security.SessionStore;
 import elec5619_lab07_group02.bookStore.security.VerificationCodeStore;
+import elec5619_lab07_group02.bookStore.util.FakeExpiringStore;
 
 @ExtendWith(MockitoExtension.class)
 class PasswordResetServiceTest {
@@ -45,15 +49,26 @@ class PasswordResetServiceTest {
 	private EmailService emailService;
 
 	private PasswordResetService service;
+	private SessionStore sessions;
 
 	@BeforeEach
 	void setUp() {
-		service = new PasswordResetService(users, codes, new PasswordHasher(), emailService);
+		// A real SessionStore over a fake Redis, so "the reset ends their
+		// sessions" is something this test can actually watch happen.
+		sessions = new SessionStore(
+				new FakeExpiringStore(), new AppProperties(null, null, null,
+						new AppProperties.Session(Duration.ofHours(1), false)));
+		service = new PasswordResetService(
+				users, codes, new PasswordHasher(), emailService, sessions);
 	}
 
 	private static User account() {
 		PasswordHasher.Hashed hashed = new PasswordHasher().hash(OLD_PASSWORD);
-		return new User(EMAIL, hashed.hash(), hashed.salt(), "Alice");
+		User user = new User(EMAIL, hashed.hash(), hashed.salt(), "Alice");
+		// Assigned on insert in real life; the reset needs it to find the
+		// account's sessions.
+		ReflectionTestUtils.setField(user, "id", 7L);
+		return user;
 	}
 
 	private static void setStatus(User user, User.Status status) {
@@ -151,6 +166,34 @@ class PasswordResetServiceTest {
 		// unverifiable, and every reset would lock the account.
 		assertThat(user.getPasswordSalt()).isNotEqualTo(oldSalt).hasSize(32);
 		assertThat(user.getPasswordHash()).isNotEqualTo(NEW_PASSWORD).hasSize(64);
+	}
+
+	@Test
+	void endsEveryLiveSessionTheAccountHad() {
+		User user = account();
+		String phone = sessions.create(7L);
+		String laptop = sessions.create(7L);
+		when(codes.verifyAndConsume(CodePurpose.PASSWORD_RESET, EMAIL, CODE)).thenReturn(true);
+		when(users.findByEmailIgnoringCase(EMAIL)).thenReturn(Optional.of(user));
+
+		service.reset(request());
+
+		assertThat(sessions.touch(phone)).isEmpty();
+		assertThat(sessions.touch(laptop)).isEmpty();
+	}
+
+	@Test
+	void leavesOtherPeoplesSessionsAlone() {
+		User user = account();
+		String mine = sessions.create(7L);
+		String someoneElse = sessions.create(99L);
+		when(codes.verifyAndConsume(CodePurpose.PASSWORD_RESET, EMAIL, CODE)).thenReturn(true);
+		when(users.findByEmailIgnoringCase(EMAIL)).thenReturn(Optional.of(user));
+
+		service.reset(request());
+
+		assertThat(sessions.touch(mine)).isEmpty();
+		assertThat(sessions.touch(someoneElse)).contains(99L);
 	}
 
 	@Test

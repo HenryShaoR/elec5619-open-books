@@ -136,4 +136,18 @@ class SessionStoreTest {
 	void buildsAnExpiredCookieToClearASession() {
 		assertThat(store.clearCookie().getMaxAge()).isZero();
 	}
+
+	@Test
+	void destroysEverySessionForAUser() {
+		String session1 = store.create(10L);
+		String session2 = store.create(10L);
+		String otherUserSession = store.create(20L);
+
+		int destroyed = store.destroyAllFor(10L);
+
+		assertThat(destroyed).isEqualTo(2);
+		assertThat(store.touch(session1)).isEmpty();
+		assertThat(store.touch(session2)).isEmpty();
+		assertThat(store.touch(otherUserSession)).contains(20L);
+	}
 }

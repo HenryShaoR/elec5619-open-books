@@ -132,6 +132,14 @@ public class User {
 		this.lastLoginAt = instant;
 	}
 
+	public void suspend() {
+		this.status = Status.SUSPENDED;
+	}
+
+	public void activate() {
+		this.status = Status.ACTIVE;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

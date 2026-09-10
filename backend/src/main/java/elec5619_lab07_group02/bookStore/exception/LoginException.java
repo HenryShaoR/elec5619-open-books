@@ -30,6 +30,11 @@ public class LoginException extends RuntimeException {
 		return new LoginException(HttpStatus.UNAUTHORIZED, "You are not signed in.");
 	}
 
+	/** Signed in, but this account is not allowed in the admin area. */
+	public static LoginException adminOnly() {
+		return new LoginException(HttpStatus.FORBIDDEN, "This area is for administrators.");
+	}
+
 	public static LoginException accountSuspended() {
 		return new LoginException(
 				HttpStatus.FORBIDDEN, "This account has been suspended. Please contact support.");

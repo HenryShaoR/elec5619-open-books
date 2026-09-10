@@ -2,6 +2,7 @@ package elec5619_lab07_group02.bookStore.util;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The slice of Redis this application actually uses: string values that go
@@ -34,4 +35,21 @@ public interface ExpiringStore {
 
 	/** Forgets the key now, ahead of its expiry. */
 	void delete(String key);
+
+	/**
+	 * Adds {@code member} to the set at {@code key} and refreshes the set's own
+	 * expiry to {@code ttl}.
+	 *
+	 * <p>A set rather than one string holding a joined list: adding is a single
+	 * atomic operation, so two sessions opening at the same moment cannot read
+	 * the same list and each write back a copy missing the other's token. A
+	 * token lost that way would be a session that survives being revoked.
+	 */
+	void addToSet(String key, String member, Duration ttl);
+
+	/** Drops one member, leaving the rest of the set alone. */
+	void removeFromSet(String key, String member);
+
+	/** The set's live members, empty when the key is unknown or expired. */
+	Set<String> members(String key);
 }

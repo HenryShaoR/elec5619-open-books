@@ -89,6 +89,14 @@ public class LoginService {
 	 */
 	@Transactional(readOnly = true)
 	public User requireAccount(long userId) {
-		return users.findById(userId).orElseThrow(LoginException::notSignedIn);
+		User user = users.findById(userId).orElseThrow(LoginException::notSignedIn);
+
+		// Re-checked here, not just at sign-in: suspending somebody who is
+		// already signed in has to take effect now, and their cookie would
+		// otherwise keep working until it idled out an hour later.
+		if (user.getStatus() != User.Status.ACTIVE) {
+			throw LoginException.accountSuspended();
+		}
+		return user;
 	}
 }

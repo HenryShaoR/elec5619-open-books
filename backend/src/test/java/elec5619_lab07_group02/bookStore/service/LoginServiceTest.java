@@ -139,6 +139,28 @@ class LoginServiceTest {
 	}
 
 	@Test
+	void cutsOffASessionOnceItsAccountIsSuspended() {
+		User user = account();
+		setStatus(user, User.Status.SUSPENDED);
+		when(users.findById(7L)).thenReturn(Optional.of(user));
+
+		// Suspending somebody who is already signed in has to bite now, not
+		// whenever their cookie happens to idle out.
+		assertThatThrownBy(() -> service.requireAccount(7L))
+				.isInstanceOf(LoginException.class)
+				.extracting(e -> ((LoginException) e).getStatus())
+				.isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
+	void resolvesALiveSessionToItsAccount() {
+		User user = account();
+		when(users.findById(7L)).thenReturn(Optional.of(user));
+
+		assertThat(service.requireAccount(7L)).isSameAs(user);
+	}
+
+	@Test
 	void makesADeletedAccountLookLikeOneThatNeverExisted() {
 		User user = account();
 		setStatus(user, User.Status.DELETED);

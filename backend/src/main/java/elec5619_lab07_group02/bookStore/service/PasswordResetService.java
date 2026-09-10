@@ -11,6 +11,7 @@ import elec5619_lab07_group02.bookStore.model.CodePurpose;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 import elec5619_lab07_group02.bookStore.security.PasswordHasher;
+import elec5619_lab07_group02.bookStore.security.SessionStore;
 import elec5619_lab07_group02.bookStore.security.VerificationCodeStore;
 
 /**
@@ -35,16 +36,19 @@ public class PasswordResetService {
 	private final VerificationCodeStore codes;
 	private final PasswordHasher passwordHasher;
 	private final EmailService emailService;
+	private final SessionStore sessions;
 
 	public PasswordResetService(
 			UserRepository users,
 			VerificationCodeStore codes,
 			PasswordHasher passwordHasher,
-			EmailService emailService) {
+			EmailService emailService,
+			SessionStore sessions) {
 		this.users = users;
 		this.codes = codes;
 		this.passwordHasher = passwordHasher;
 		this.emailService = emailService;
+		this.sessions = sessions;
 	}
 
 	/**
@@ -94,6 +98,10 @@ public class PasswordResetService {
 		PasswordHasher.Hashed hashed = passwordHasher.hash(request.password());
 		user.changePassword(hashed.hash(), hashed.salt());
 
-		log.info("Reset the password on account {}", user.getId());
+		// If the reset happened because somebody else had got in, leaving their
+		// session alive would defeat the point of changing the password.
+		int ended = sessions.destroyAllFor(user.getId());
+
+		log.info("Reset the password on account {} and ended {} session(s)", user.getId(), ended);
 	}
 }
