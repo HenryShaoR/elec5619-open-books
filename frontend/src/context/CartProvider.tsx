@@ -19,13 +19,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const updateQuantity = useCallback((bookId: string, quantity: number) => {
+    setItems((current) =>
+      current
+        .map((item) =>
+          item.bookId === bookId ? { ...item, quantity: Math.max(0, quantity) } : item,
+        )
+        .filter((item) => item.quantity > 0),
+    );
+  }, []);
+
+  const remove = useCallback((bookId: string) => {
+    setItems((current) => current.filter((item) => item.bookId !== bookId));
+  }, []);
+
+  const clear = useCallback(() => {
+    setItems([]);
+  }, []);
+
   const value = useMemo<CartValue>(
     () => ({
       items,
       count: items.reduce((total, item) => total + item.quantity, 0),
       add,
+      updateQuantity,
+      remove,
+      clear,
     }),
-    [items, add],
+    [items, add, updateQuantity, remove, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
