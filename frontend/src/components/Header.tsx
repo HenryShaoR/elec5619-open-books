@@ -41,31 +41,33 @@ export function Header({ query, onQueryChange }: HeaderProps) {
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
         <Logo />
 
-        <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
-          <label className="relative block">
-            <span className="sr-only">Search books</span>
-            <svg
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 stroke-openbook-500"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Search books..."
-              className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
-            />
-          </label>
-        </div>
+        {onQueryChange && (
+          <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
+            <label className="relative block">
+              <span className="sr-only">Search books</span>
+              <svg
+                className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 stroke-openbook-500"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                value={query ?? ""}
+                onChange={(event) => onQueryChange(event.target.value)}
+                placeholder="Search books..."
+                className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
+              />
+            </label>
+          </div>
+        )}
 
         <nav className="ml-auto flex items-center gap-5 lg:ml-0">
           {user ? (
@@ -140,8 +142,8 @@ export function Header({ query, onQueryChange }: HeaderProps) {
 
 function CartButton({ count }: { count: number }) {
   return (
-    <button
-      type="button"
+    <Link
+      to="/shopping-cart"
       className="flex h-10 w-10 cursor-pointer items-center justify-center text-openbook-900 transition-colors hover:text-openbook-600"
       aria-label={`Shopping cart, ${count} items`}
     >
@@ -166,7 +168,7 @@ function CartButton({ count }: { count: number }) {
           </span>
         )}
       </span>
-    </button>
+    </Link>
   );
 }
 
