@@ -13,6 +13,7 @@ export const CATEGORIES: Category[] = [
 export const BOOKS: Book[] = [
   {
     id: "james",
+    description: "An enslaved man sets out on a dangerous journey toward freedom. Told from James's perspective, this reimagining of a familiar river adventure explores identity, family, and the power of telling your own story.",
     title: "James",
     author: "Percival Everett",
     price: 19.99,
@@ -25,6 +26,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "atomic-habits",
+    description: "Explore how small, consistent changes can shape everyday life. This practical guide introduces ways to build useful habits, break unhelpful patterns, and create an environment that supports lasting progress.",
     title: "Atomic Habits",
     author: "James Clear",
     price: 16.99,
@@ -37,6 +39,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "lessons-in-chemistry",
+    description: "Elizabeth Zott is a chemist with little patience for the expectations placed on women in the 1960s. When her career takes an unexpected turn into television cooking, she inspires her audience to question far more than recipes.",
     title: "Lessons in Chemistry",
     author: "Bonnie Garmus",
     price: 16.99,
@@ -49,6 +52,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "the-women",
+    description: "A young nurse leaves home to serve during the Vietnam War and discovers friendship, courage, and the costs of conflict. Her return brings a different struggle as she seeks a place in a country reluctant to recognise her experience.",
     title: "The Women",
     author: "Kristin Hannah",
     price: 16.99,
@@ -61,6 +65,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "the-midnight-library",
+    description: "Between life and death, Nora Seed discovers a library filled with versions of the life she might have lived. Each book offers a chance to explore another choice and reconsider what makes a life meaningful.",
     title: "The Midnight Library",
     author: "Matt Haig",
     price: 14.99,
@@ -73,6 +78,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "project-hail-mary",
+    description: "A lone astronaut wakes far from Earth with no memory of his mission. As the pieces return, he must use science, ingenuity, and an unexpected friendship to confront a threat to humanity's future.",
     title: "Project Hail Mary",
     author: "Andy Weir",
     price: 18.49,
@@ -84,6 +90,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "tomorrow-and-tomorrow",
+    description: "Two childhood friends reconnect and begin creating video games together. Across years of ambition, collaboration, and conflict, their shared work becomes a way to explore love, identity, and the possibilities of starting again.",
     title: "Tomorrow, and Tomorrow",
     author: "Gabrielle Zevin",
     price: 15.99,
@@ -95,6 +102,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "the-anxious-generation",
+    description: "An examination of childhood in an age of smartphones and social media. The book explores changing patterns of play, independence, and online life, and presents proposals for families, schools, and communities.",
     title: "The Anxious Generation",
     author: "Jonathan Haidt",
     price: 21.99,
@@ -107,6 +115,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "demon-copperhead",
+    description: "Born into difficult circumstances in Appalachia, a boy relies on wit and determination as he navigates foster care, school, work, and addiction. His story follows the search for belonging in a community facing profound hardship.",
     title: "Demon Copperhead",
     author: "Barbara Kingsolver",
     price: 17.49,
@@ -119,6 +128,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "the-thursday-murder-club",
+    description: "Four friends in a retirement village meet each week to investigate unsolved crimes. When a real murder happens close to home, their pastime becomes a lively investigation full of secrets, unlikely alliances, and surprises.",
     title: "The Thursday Murder Club",
     author: "Richard Osman",
     price: 13.99,
@@ -130,6 +140,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "educated",
+    description: "A memoir about growing up in an isolated family and pursuing an education beyond the world of childhood. Tara Westover reflects on knowledge, loyalty, and the difficult process of defining a life on her own terms.",
     title: "Educated",
     author: "Tara Westover",
     price: 15.49,
@@ -142,6 +153,7 @@ export const BOOKS: Book[] = [
   },
   {
     id: "the-silent-patient",
+    description: "A painter stops speaking after being accused of killing her husband. A psychotherapist becomes determined to uncover the story behind her silence, drawing him into a mystery of obsession, memory, and hidden motives.",
     title: "The Silent Patient",
     author: "Alex Michaelides",
     price: 12.99,
