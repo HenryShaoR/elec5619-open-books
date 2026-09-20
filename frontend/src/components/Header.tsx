@@ -69,7 +69,7 @@ export function Header({ query, onQueryChange }: HeaderProps = {}) {
           </div>
         )}
 
-        <nav className="ml-auto flex items-center gap-5 lg:ml-0">
+        <nav className="ml-auto flex items-center gap-5">
           {user ? (
             <div className="flex items-center gap-4">
               <CartButton count={count} />
