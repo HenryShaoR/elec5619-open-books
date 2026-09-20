@@ -27,6 +27,8 @@ export interface BookPayload {
   pageNumber: number | null;
   description: string;
   coverImage: string;
+  publishYear: string | null;
+  publisher: string | null;
 }
 
 export interface BookCandidate {

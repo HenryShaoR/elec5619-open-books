@@ -113,7 +113,7 @@ public class BookAdminService {
 				edition.getDescription(),
 				edition.getCoverImage(),
 				year,
-				null,
+				edition.getPublisher(),
 				"Local Database");
 	}
 
@@ -147,6 +147,22 @@ public class BookAdminService {
 		edition.setDescription(blankToNull(request.description()));
 		edition.setCoverImage(storedCover);
 		edition.setAuthors(resolveAuthors(request.authors()));
+
+		String publishYear = blankToNull(request.publishYear());
+		if (publishYear != null) {
+			try {
+				int year = Integer.parseInt(publishYear);
+				edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
+			} catch (Exception e) {
+				log.warn("Invalid publish year: {}", publishYear);
+			}
+		}
+
+		String publisher = blankToNull(request.publisher());
+		if (publisher != null) {
+			// Save as a JSON string to match the JSONB column
+			edition.setPublisher("\"" + publisher.replace("\"", "\\\"") + "\"");
+		}
 
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);

@@ -32,22 +32,20 @@ public class OpenLibraryProvider extends BookProviderClient {
 
 	private final RestClient restClient;
 
-	public record OpenLibraryDoc(
-			String key,
+	public record OpenLibraryAuthorRef(String key) {}
+	
+	public record OpenLibraryEdition(
 			String title,
-			List<String> author_name,
-			List<String> isbn,
-			Long cover_i,
-			Integer number_of_pages_median,
+			List<OpenLibraryAuthorRef> authors,
+			String publish_date,
 			Integer number_of_pages,
-			Integer first_publish_year,
-			List<String> publisher) {
+			List<String> publishers,
+			List<Long> covers,
+			List<String> isbn_10,
+			List<String> isbn_13) {
 	}
 
-	public record OpenLibrarySearchResponse(
-			Integer numFound,
-			List<OpenLibraryDoc> docs) {
-	}
+	public record OpenLibraryAuthor(String name) {}
 
 	public OpenLibraryProvider() {
 		SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -77,49 +75,9 @@ public class OpenLibraryProvider extends BookProviderClient {
 		if (query == null || query.trim().isEmpty()) {
 			return Collections.emptyList();
 		}
-
-		String trimmed = query.trim();
-		String cleanedPossibleIsbn = cleanIsbn(trimmed);
-		boolean isIsbn = isValidIsbn10(cleanedPossibleIsbn) || isValidIsbn13(cleanedPossibleIsbn);
-
-		int safeLimit = Math.max(1, Math.min(limit, 30));
-
-		try {
-			OpenLibrarySearchResponse response = restClient.get()
-					.uri(uriBuilder -> {
-						var builder = uriBuilder.path("/search.json");
-						if (isIsbn) {
-							builder.queryParam("isbn", cleanedPossibleIsbn);
-							builder.queryParam("limit", 1);
-							// Omitting the 'isbn' field here is critical: popular titles have
-							// thousands of edition ISBNs which cause Solr queries to exceed 10s and time out.
-							builder.queryParam("fields", "key,title,author_name,cover_i,number_of_pages_median,number_of_pages,first_publish_year,publisher");
-						} else {
-							builder.queryParam("q", trimmed);
-							builder.queryParam("limit", safeLimit);
-							builder.queryParam("fields", "key,title,author_name,isbn,cover_i,number_of_pages_median,first_publish_year,publisher");
-						}
-						return builder.build();
-					})
-					.retrieve()
-					.body(OpenLibrarySearchResponse.class);
-
-			if (response == null || response.docs() == null) {
-				return Collections.emptyList();
-			}
-
-			List<BookCandidateDto> results = new ArrayList<>();
-			for (OpenLibraryDoc doc : response.docs()) {
-				BookCandidateDto candidate = mapDocToCandidate(doc, isIsbn ? cleanedPossibleIsbn : null);
-				if (candidate != null) {
-					results.add(candidate);
-				}
-			}
-			return results;
-		} catch (Exception e) {
-			log.warn("OpenLibrary search failed for query '{}': {}", trimmed, e.getMessage());
-			return Collections.emptyList();
-		}
+		
+		Optional<BookCandidateDto> result = findByIsbn(query);
+		return result.map(Collections::singletonList).orElse(Collections.emptyList());
 	}
 
 	@Override
@@ -129,74 +87,83 @@ public class OpenLibraryProvider extends BookProviderClient {
 			return Optional.empty();
 		}
 
-		List<BookCandidateDto> candidates = search(cleaned, 1);
-		if (candidates.isEmpty()) {
+		try {
+			OpenLibraryEdition edition = restClient.get()
+					.uri("/isbn/" + cleaned + ".json")
+					.retrieve()
+					.body(OpenLibraryEdition.class);
+
+			if (edition == null || edition.title() == null) {
+				return Optional.empty();
+			}
+
+			return Optional.of(mapEditionToCandidate(edition, cleaned));
+		} catch (Exception e) {
+			log.warn("OpenLibrary ISBN search failed for '{}': {}", cleaned, e.getMessage());
 			return Optional.empty();
 		}
-
-		return Optional.of(candidates.get(0));
 	}
 
-	private BookCandidateDto mapDocToCandidate(OpenLibraryDoc doc, String queriedIsbn) {
-		if (doc == null || doc.title() == null || doc.title().isBlank()) {
-			return null;
-		}
+	private BookCandidateDto mapEditionToCandidate(OpenLibraryEdition edition, String queriedIsbn) {
+		String title = edition.title().trim();
+		List<String> authorNames = new ArrayList<>();
 
-		String title = doc.title().trim();
-		List<String> authors = doc.author_name() != null ? doc.author_name() : Collections.emptyList();
-
-		String isbn10 = null;
-		String isbn13 = null;
-
-		if (queriedIsbn != null) {
-			if (isValidIsbn13(queriedIsbn)) {
-				isbn13 = queriedIsbn;
-			} else if (isValidIsbn10(queriedIsbn)) {
-				isbn10 = queriedIsbn;
-			}
-		}
-
-		if (doc.isbn() != null) {
-			for (String item : doc.isbn()) {
-				String candidateIsbn = cleanIsbn(item);
-				if (candidateIsbn != null) {
-					if (isbn13 == null && isValidIsbn13(candidateIsbn)) {
-						isbn13 = candidateIsbn;
-					} else if (isbn10 == null && isValidIsbn10(candidateIsbn)) {
-						isbn10 = candidateIsbn;
+		if (edition.authors() != null) {
+			for (OpenLibraryAuthorRef ref : edition.authors()) {
+				if (ref.key() != null) {
+					try {
+						OpenLibraryAuthor author = restClient.get()
+								.uri(ref.key() + ".json")
+								.retrieve()
+								.body(OpenLibraryAuthor.class);
+						if (author != null && author.name() != null) {
+							authorNames.add(author.name().trim());
+						}
+					} catch (Exception e) {
+						log.warn("Failed to fetch author {}: {}", ref.key(), e.getMessage());
 					}
 				}
 			}
 		}
 
-		Integer pageNumber = doc.number_of_pages_median() != null
-				? doc.number_of_pages_median()
-				: doc.number_of_pages();
+		String isbn10 = queriedIsbn.length() == 10 ? queriedIsbn : null;
+		String isbn13 = queriedIsbn.length() == 13 ? queriedIsbn : null;
+
+		if (edition.isbn_10() != null && !edition.isbn_10().isEmpty()) {
+			isbn10 = edition.isbn_10().get(0);
+		}
+		if (edition.isbn_13() != null && !edition.isbn_13().isEmpty()) {
+			isbn13 = edition.isbn_13().get(0);
+		}
+
+		Integer pageNumber = edition.number_of_pages();
 
 		String coverImage = null;
-		if (doc.cover_i() != null && doc.cover_i() > 0) {
-			coverImage = COVER_BASE_URL + "/id/" + doc.cover_i() + "-L.jpg";
+		if (edition.covers() != null && !edition.covers().isEmpty()) {
+			coverImage = COVER_BASE_URL + "/id/" + edition.covers().get(0) + "-L.jpg";
 		} else if (isbn13 != null) {
 			coverImage = COVER_BASE_URL + "/isbn/" + isbn13 + "-L.jpg";
 		} else if (isbn10 != null) {
 			coverImage = COVER_BASE_URL + "/isbn/" + isbn10 + "-L.jpg";
 		}
 
-		String publishYear = doc.first_publish_year() != null
-				? String.valueOf(doc.first_publish_year())
-				: null;
+		String publishYear = null;
+		if (edition.publish_date() != null && edition.publish_date().length() >= 4) {
+			// Extract just the year part for our BookCandidateDto
+			publishYear = edition.publish_date().substring(0, 4);
+		}
 
-		String publisher = (doc.publisher() != null && !doc.publisher().isEmpty())
-				? doc.publisher().get(0)
+		String publisher = (edition.publishers() != null && !edition.publishers().isEmpty())
+				? edition.publishers().get(0)
 				: null;
 
 		return new BookCandidateDto(
 				title,
-				authors,
+				authorNames,
 				isbn13,
 				isbn10,
 				pageNumber,
-				null,
+				null, // description
 				coverImage,
 				publishYear,
 				publisher,

@@ -21,6 +21,8 @@ const EMPTY_FORM: BookPayload & { authorNames: string } = {
   pageNumber: null,
   description: "",
   coverImage: "",
+  publishYear: null,
+  publisher: null,
 };
 
 export default function AddBookPage() {
@@ -47,6 +49,12 @@ export default function AddBookPage() {
     if (e) e.preventDefault();
     const query = searchQuery.trim();
     if (!query) return;
+
+    const cleanQuery = query.replace(/[^0-9Xx]/g, "");
+    if (cleanQuery.length !== 10 && cleanQuery.length !== 13) {
+      setSearchError("Please enter a valid 10-digit or 13-digit ISBN.");
+      return;
+    }
 
     setSearching(true);
     setSearchError("");
@@ -79,6 +87,9 @@ export default function AddBookPage() {
       pageNumber: candidate.pageNumber || null,
       description: candidate.description || "",
       coverImage: candidate.coverImage || "",
+      publishYear: candidate.publishYear || null,
+      publisher: candidate.publisher || null,
+      price: (candidate as any).price || null,
     });
     setFormError("");
 
@@ -132,6 +143,8 @@ export default function AddBookPage() {
         pageNumber: form.pageNumber != null ? Number(form.pageNumber) : null,
         description: form.description.trim(),
         coverImage: form.coverImage.trim(),
+        publishYear: form.publishYear,
+        publisher: form.publisher,
       };
 
       await addBook(payload);
@@ -247,7 +260,7 @@ export default function AddBookPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Enter ISBN or search title/author..."
+                placeholder="Enter ISBN-10 or ISBN-13..."
                 className="w-full rounded-xl border border-openbook-line bg-openbook-50 px-4 py-3 text-[15px] text-openbook-900 placeholder-openbook-400 focus:border-openbook-500 focus:bg-white focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
               />
               {searchQuery && (
@@ -275,7 +288,7 @@ export default function AddBookPage() {
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
-                  <span>Search Book</span>
+                  <span>Search ISBN</span>
                 </>
               )}
             </button>
@@ -488,36 +501,24 @@ export default function AddBookPage() {
                       />
                     </Field>
 
-                    {/* Editable Price */}
-                    <Field label="Catalogue Price ($ AUD)" required hint="Store retail price">
+                    {/* Locked Price */}
+                    <Field label="Catalogue Price ($ AUD)" locked>
                       <input
-                        required
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        disabled={isLocalDb}
-                        value={form.price ?? ""}
-                        onChange={(e) =>
-                          setForm({ ...form, price: e.target.value === "" ? null : Number(e.target.value) })
-                        }
-                        placeholder="24.99"
-                        className={inputClass}
+                        readOnly
+                        type="text"
+                        value={form.price != null ? form.price : ""}
+                        className={lockedInputClass}
                       />
                     </Field>
 
-                    {/* Editable Format */}
-                    <Field label="Format / Book Type" hint="Binding format">
-                      <select
-                        disabled={isLocalDb}
-                        value={form.bookType}
-                        onChange={(e) => setForm({ ...form, bookType: e.target.value })}
-                        className={inputClass}
-                      >
-                        <option value="PAPERBACK">Paperback</option>
-                        <option value="HARDCOVER">Hardcover</option>
-                        <option value="EBOOK">eBook</option>
-                        <option value="AUDIOBOOK">Audiobook</option>
-                      </select>
+                    {/* Locked Format */}
+                    <Field label="Format / Book Type" locked>
+                      <input
+                        readOnly
+                        type="text"
+                        value={form.bookType || "—"}
+                        className={lockedInputClass}
+                      />
                     </Field>
 
                     {/* Locked Page Count */}
@@ -530,12 +531,22 @@ export default function AddBookPage() {
                       />
                     </Field>
 
-                    {/* Locked Cover Image URL */}
-                    <Field label="Cover Image URL" locked>
+                    {/* Locked Publisher */}
+                    <Field label="Publisher" locked>
                       <input
                         readOnly
                         type="text"
-                        value={form.coverImage || "—"}
+                        value={form.publisher || "—"}
+                        className={lockedInputClass}
+                      />
+                    </Field>
+
+                    {/* Locked Publish Date (Year) */}
+                    <Field label="Publish Date" locked>
+                      <input
+                        readOnly
+                        type="text"
+                        value={form.publishYear || "—"}
                         className={lockedInputClass}
                       />
                     </Field>
