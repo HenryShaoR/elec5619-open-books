@@ -39,11 +39,14 @@ class BookAdminServiceTest {
 	@Mock
 	private elec5619_lab07_group02.bookStore.provider.BookProviderClient provider;
 
+	@Mock
+	private S3StorageService s3StorageService;
+
 	private BookAdminService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BookAdminService(editions, authors, provider);
+		service = new BookAdminService(editions, authors, provider, s3StorageService);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
@@ -213,4 +216,73 @@ class BookAdminServiceTest {
 		assertThat(results).containsExactly(book);
 		verify(editions, never()).findByIsbnAny(any());
 	}
+
+	@Test
+	void addUploadsCoverToS3WhenProvided() {
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		savesWhateverItIsGiven();
+
+		when(s3StorageService.uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204"))
+				.thenReturn("/api/books/covers/9780593135204.jpg");
+
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg");
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
+		verify(s3StorageService).uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204");
+	}
+
+	@Test
+	void syncExistingBookCoversSkipsWhenS3NotConfigured() {
+		when(s3StorageService.isConfigured()).thenReturn(false);
+
+		service.syncExistingBookCovers();
+
+		verify(editions, never()).findAll();
+	}
+
+	@Test
+	void syncExistingBookCoversSkipsWhenCoverAlreadyValidInS3() {
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		BookEdition edition = new BookEdition("Existing Book");
+		edition.setIsbn13("9780593135204");
+		edition.setCoverImage("/api/books/covers/9780593135204.jpg");
+		when(editions.findAll()).thenReturn(List.of(edition));
+		when(s3StorageService.hasValidCover("covers/9780593135204.jpg")).thenReturn(true);
+
+		service.syncExistingBookCovers();
+
+		verify(provider, never()).findByIsbn(any());
+		verify(editions, never()).save(any());
+	}
+
+	@Test
+	void syncExistingBookCoversDownloadsAndSavesCoverWhenMissing() {
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		BookEdition edition = new BookEdition("Existing Book");
+		edition.setIsbn13("9780593135204");
+		edition.setCoverImage(null);
+		when(editions.findAll()).thenReturn(List.of(edition));
+		when(s3StorageService.hasValidCover("covers/9780593135204.jpg")).thenReturn(false);
+
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto candidate =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Existing Book", List.of("Author"), "9780593135204", null,
+						null, null, "https://openlibrary.org/cover.jpg", null, null, "OpenLibrary");
+		when(provider.findByIsbn("9780593135204")).thenReturn(Optional.of(candidate));
+		when(s3StorageService.uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204"))
+				.thenReturn("/api/books/covers/9780593135204.jpg");
+
+		service.syncExistingBookCovers();
+
+		verify(s3StorageService).uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204");
+		verify(editions).save(edition);
+		assertThat(edition.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
+	}
 }
+

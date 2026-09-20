@@ -24,6 +24,11 @@ public record BookResponse(
 		Instant createdAt) {
 
 	public static BookResponse from(BookEdition edition) {
+		String cover = edition.getCoverImage();
+		if (cover != null && cover.startsWith("/api/books/covers/") && !cover.contains("?")) {
+			long version = edition.getCreatedAt() != null ? edition.getCreatedAt().toEpochMilli() : 1L;
+			cover = cover + "?v=" + version;
+		}
 		return new BookResponse(
 				edition.getId(),
 				edition.getTitle(),
@@ -34,7 +39,7 @@ public record BookResponse(
 				edition.getBookType(),
 				edition.getPageNumber(),
 				edition.getDescription(),
-				edition.getCoverImage(),
+				cover,
 				edition.getRating(),
 				edition.getRatingNumber(),
 				edition.getCreatedAt());
