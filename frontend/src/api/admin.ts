@@ -29,6 +29,19 @@ export interface BookPayload {
   coverImage: string;
 }
 
+export interface BookCandidate {
+  title: string;
+  authors: string[];
+  isbn13: string | null;
+  isbn10: string | null;
+  pageNumber: number | null;
+  description: string | null;
+  coverImage: string | null;
+  publishYear: string | null;
+  publisher: string | null;
+  provider: string;
+}
+
 // ---------- catalogue ----------
 
 export function listBooks(): Promise<BookResponse[]> {
@@ -41,6 +54,15 @@ export function addBook(book: BookPayload): Promise<BookResponse> {
 
 export function removeBook(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/${id}`);
+}
+
+export function searchExternalBooks(query: string, limit: number = 10): Promise<BookCandidate[]> {
+  const params = new URLSearchParams({ q: query, limit: String(limit) });
+  return send<BookCandidate[]>("GET", `/api/admin/books/external/search?${params.toString()}`);
+}
+
+export function lookupExternalBookByIsbn(isbn: string): Promise<BookCandidate> {
+  return send<BookCandidate>("GET", `/api/admin/books/external/isbn/${encodeURIComponent(isbn)}`);
 }
 
 // ---------- accounts ----------

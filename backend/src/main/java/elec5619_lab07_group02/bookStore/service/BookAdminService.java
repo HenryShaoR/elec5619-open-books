@@ -1,7 +1,9 @@
 package elec5619_lab07_group02.bookStore.service;
 
+import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -12,9 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 
@@ -32,10 +36,80 @@ public class BookAdminService {
 
 	private final BookEditionRepository editions;
 	private final AuthorRepository authors;
+	private final BookProviderClient bookProviderClient;
 
-	public BookAdminService(BookEditionRepository editions, AuthorRepository authors) {
+	public BookAdminService(
+			BookEditionRepository editions,
+			AuthorRepository authors,
+			BookProviderClient bookProviderClient) {
 		this.editions = editions;
 		this.authors = authors;
+		this.bookProviderClient = bookProviderClient;
+	}
+
+	/**
+	 * Searches for candidate books:
+	 * - If the query is an ISBN, checks the local database first. If found, returns it directly.
+	 *   If not found in the local database, queries the external provider by ISBN.
+	 * - If the query is free text (e.g. title/author), queries the external provider directly.
+	 */
+	@Transactional(readOnly = true)
+	public List<BookCandidateDto> searchCandidates(String query, int limit) {
+		if (query == null || query.trim().isEmpty()) {
+			return List.of();
+		}
+
+		String trimmed = query.trim();
+		String cleaned = BookProviderClient.cleanIsbn(trimmed);
+		boolean isIsbn = cleaned != null && (BookProviderClient.isValidIsbn10(cleaned) || BookProviderClient.isValidIsbn13(cleaned));
+
+		if (isIsbn) {
+			Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+			if (local.isPresent()) {
+				return List.of(mapToLocalCandidate(local.get()));
+			}
+			return bookProviderClient.findByIsbn(cleaned).map(List::of).orElse(List.of());
+		}
+
+		return bookProviderClient.search(trimmed, limit);
+	}
+
+	/**
+	 * Direct candidate lookup by ISBN:
+	 * Checks the local database first; if absent, falls back to the external provider.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<BookCandidateDto> lookupCandidateByIsbn(String isbn) {
+		String cleaned = BookProviderClient.cleanIsbn(isbn);
+		if (cleaned == null || (!BookProviderClient.isValidIsbn10(cleaned) && !BookProviderClient.isValidIsbn13(cleaned))) {
+			return Optional.empty();
+		}
+
+		Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+		if (local.isPresent()) {
+			return Optional.of(mapToLocalCandidate(local.get()));
+		}
+
+		return bookProviderClient.findByIsbn(cleaned);
+	}
+
+	private BookCandidateDto mapToLocalCandidate(BookEdition edition) {
+		String year = null;
+		if (edition.getPublishDate() != null) {
+			year = String.valueOf(edition.getPublishDate().atZone(ZoneOffset.UTC).getYear());
+		}
+
+		return new BookCandidateDto(
+				edition.getTitle(),
+				edition.getAuthors().stream().map(Author::getName).toList(),
+				edition.getIsbn13(),
+				edition.getIsbn10(),
+				edition.getPageNumber(),
+				edition.getDescription(),
+				edition.getCoverImage(),
+				year,
+				null,
+				"Local Database");
 	}
 
 	/** The whole catalogue, newest first. Unpaged while it is small. */

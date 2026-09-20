@@ -4,7 +4,6 @@ import { Logo } from "../../components/Logo";
 import { ApiError, type UserResponse } from "../../api/auth";
 import {
   activateUser,
-  addBook,
   listBooks,
   listUsers,
   removeBook,
@@ -122,12 +121,6 @@ export default function AdminPage() {
         ) : tab === "books" ? (
           <BooksPanel
             books={books}
-            onAdd={(payload) =>
-              act(
-                () => addBook(payload),
-                (created) => setBooks((current) => [created, ...current]),
-              )
-            }
             onRemove={(id) =>
               act(
                 () => removeBook(id),

@@ -36,11 +36,14 @@ class BookAdminServiceTest {
 	@Mock
 	private AuthorRepository authors;
 
+	@Mock
+	private elec5619_lab07_group02.bookStore.provider.BookProviderClient provider;
+
 	private BookAdminService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BookAdminService(editions, authors);
+		service = new BookAdminService(editions, authors, provider);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
@@ -162,5 +165,52 @@ class BookAdminServiceTest {
 		assertThatThrownBy(() -> service.remove(5L))
 				.isInstanceOf(BookAdminException.class)
 				.hasMessageContaining("copies of this book listed");
+	}
+
+	@Test
+	void searchCandidatesReturnsLocalCandidateWhenIsbnExistsInDatabase() {
+		BookEdition edition = new BookEdition("Dune");
+		edition.setIsbn13("9780441172719");
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(edition));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("9780441172719", 10);
+
+		assertThat(results).hasSize(1);
+		assertThat(results.get(0).title()).isEqualTo("Dune");
+		assertThat(results.get(0).provider()).isEqualTo("Local Database");
+		verify(provider, never()).findByIsbn(any());
+		verify(provider, never()).search(any(), org.mockito.ArgumentMatchers.anyInt());
+	}
+
+	@Test
+	void searchCandidatesFallsBackToProviderWhenIsbnNotInDatabase() {
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(book));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("9780441172719", 10);
+
+		assertThat(results).containsExactly(book);
+		verify(provider).findByIsbn("9780441172719");
+	}
+
+	@Test
+	void searchCandidatesQueriesProviderDirectlyForTitleQuery() {
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.search("Dune", 10)).thenReturn(List.of(book));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("Dune", 10);
+
+		assertThat(results).containsExactly(book);
+		verify(editions, never()).findByIsbnAny(any());
 	}
 }
