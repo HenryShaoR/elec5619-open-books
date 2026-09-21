@@ -1,62 +1,21 @@
 import { post, send, type UserResponse } from "./auth";
+import type {
+  BookResponse,
+  AdminCopyResponse,
+  BookPayload,
+  BookCandidate,
+  CopyRequest,
+  GroupedCopy,
+} from "../types/book";
 
-/** A catalogue entry, as the admin console sees it. */
-export interface BookResponse {
-  id: number;
-  title: string;
-  authors: string[];
-  isbn13: string | null;
-  isbn10: string | null;
-  price: number | null;
-  bookType: string | null;
-  pageNumber: number | null;
-  description: string | null;
-  coverImage: string | null;
-  rating: number | null;
-  ratingNumber: number;
-  createdAt: string;
-  availableCopies?: { isNew: boolean; buyPrice: number | null; rentPrice: number | null; isPlatformUpload: boolean; amount: number }[];
-}
-
-export interface AdminCopyResponse {
-  id: number;
-  editionId: number;
-  title: string;
-  isbn13: string | null;
-  isNew: boolean;
-  buyPrice: number | null;
-  rentPrice: number | null;
-  available: boolean;
-  uploadedByEmail: string;
-}
-
-export interface BookPayload {
-  title: string;
-  authors: string[];
-  isbn13: string;
-  isbn10: string;
-  price: number | null;
-  bookType: string;
-  pageNumber: number | null;
-  description: string;
-  coverImage: string;
-  publishYear: string | null;
-  publisher: string | null;
-  copies: { isNew: boolean; buyPrice: number | null; rentPrice: number | null; canBorrow?: boolean; amount: number }[];
-}
-
-export interface BookCandidate {
-  title: string;
-  authors: string[];
-  isbn13: string | null;
-  isbn10: string | null;
-  pageNumber: number | null;
-  description: string | null;
-  coverImage: string | null;
-  publishYear: string | null;
-  publisher: string | null;
-  provider: string;
-}
+export type {
+  BookResponse,
+  AdminCopyResponse,
+  BookPayload,
+  BookCandidate,
+  CopyRequest,
+  GroupedCopy,
+};
 
 // ---------- catalogue ----------
 

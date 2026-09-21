@@ -67,10 +67,10 @@ public class BookAdminController {
 	@PostMapping
 	public ResponseEntity<BookResponse> add(
 			@Valid @RequestBody BookRequest book, HttpServletRequest request) {
-		adminAccess.require(request);
+		elec5619_lab07_group02.bookStore.model.User admin = adminAccess.require(request);
 
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(BookResponse.from(bookAdminService.add(book)));
+				.body(BookResponse.from(bookAdminService.add(book, admin)));
 	}
 
 	@DeleteMapping("/{id}")

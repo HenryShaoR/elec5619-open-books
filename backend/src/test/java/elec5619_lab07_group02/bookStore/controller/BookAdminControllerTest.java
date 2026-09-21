@@ -94,11 +94,15 @@ class BookAdminControllerTest {
 
 	@Test
 	void addCreatesEdition() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+
 		BookRequest bookReq = new BookRequest("Dune", List.of("Frank Herbert"), "9780441172719", "",
 				new BigDecimal("20.00"), "PAPERBACK", 896, "Sci-Fi", "", "", "", List.of());
 		BookEdition created = new BookEdition("Dune");
 		ReflectionTestUtils.setField(created, "id", 1L);
-		when(bookAdminService.add(bookReq)).thenReturn(created);
+		when(bookAdminService.add(bookReq, admin)).thenReturn(created);
 
 		ResponseEntity<BookResponse> response = controller.add(bookReq, request);
 

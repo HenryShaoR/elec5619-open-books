@@ -22,4 +22,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	@Query("SELECT count(u) > 0 FROM User u WHERE lower(u.email) = lower(:email)")
 	boolean existsByEmailIgnoringCase(@Param("email") String email);
+
+	Optional<User> findFirstByRole(User.Role role);
 }

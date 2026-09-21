@@ -1,4 +1,5 @@
 import type { UserResponse } from "../../api/auth";
+import { AdminTableShell } from "../../components/admin/AdminTableShell";
 
 export function UsersPanel({
   users,
@@ -12,18 +13,13 @@ export function UsersPanel({
   onActivate: (id: number) => Promise<void>;
 }) {
   return (
-    <section className="mt-6 max-w-[1150px] mx-auto">
-      <div className="pb-2">
-        <h2 className="font-serif text-2xl font-bold text-openbook-900">User Accounts</h2>
-        <p className="mt-1 text-sm text-openbook-600">
-          Manage user permissions and account statuses. Suspending blocks sign-in but retains user data.
-        </p>
-      </div>
-
-      <div className="mt-6 overflow-hidden rounded-2xl border border-openbook-line bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-[14px]">
-            <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
+    <AdminTableShell
+      title="User Accounts"
+      subtitle="Manage user permissions and account statuses. Suspending blocks sign-in but retains user data."
+      maxWidthClassName="max-w-[1150px] mx-auto"
+    >
+      <table className="w-full text-left border-collapse text-[14px]">
+        <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
               <tr>
                 <th className="px-5 py-3.5 text-left font-semibold">User</th>
                 <th className="px-5 py-3.5 text-left font-semibold">Email</th>
@@ -105,8 +101,6 @@ export function UsersPanel({
               })}
             </tbody>
           </table>
-        </div>
-      </div>
-    </section>
+    </AdminTableShell>
   );
 }

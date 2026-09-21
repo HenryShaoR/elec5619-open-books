@@ -56,11 +56,15 @@ class BookAdminServiceTest {
 	@Mock
 	private UserRepository users;
 
+	private AuthorService authorService;
+	private BookCopyService bookCopyService;
 	private BookAdminService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BookAdminService(editions, copies, authors, provider, s3StorageService, users);
+		authorService = new AuthorService(authors);
+		bookCopyService = new BookCopyService(copies);
+		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
@@ -253,54 +257,6 @@ class BookAdminServiceTest {
 	}
 
 	@Test
-	void syncExistingBookCoversSkipsWhenS3NotConfigured() {
-		when(s3StorageService.isConfigured()).thenReturn(false);
-
-		service.syncExistingBookCovers();
-
-		verify(editions, never()).findAll();
-	}
-
-	@Test
-	void syncExistingBookCoversSkipsWhenCoverAlreadyValidInS3() {
-		when(s3StorageService.isConfigured()).thenReturn(true);
-		BookEdition edition = new BookEdition("Existing Book");
-		edition.setIsbn13("9780593135204");
-		edition.setCoverImage("/api/books/covers/9780593135204.jpg");
-		when(editions.findAll()).thenReturn(List.of(edition));
-		when(s3StorageService.hasValidCover("covers/9780593135204.jpg")).thenReturn(true);
-
-		service.syncExistingBookCovers();
-
-		verify(provider, never()).findByIsbn(any());
-		verify(editions, never()).save(any());
-	}
-
-	@Test
-	void syncExistingBookCoversDownloadsAndSavesCoverWhenMissing() {
-		when(s3StorageService.isConfigured()).thenReturn(true);
-		BookEdition edition = new BookEdition("Existing Book");
-		edition.setIsbn13("9780593135204");
-		edition.setCoverImage(null);
-		when(editions.findAll()).thenReturn(List.of(edition));
-		when(s3StorageService.hasValidCover("covers/9780593135204.jpg")).thenReturn(false);
-
-		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto candidate =
-				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
-						"Existing Book", List.of("Author"), "9780593135204", null,
-						null, null, "https://openlibrary.org/cover.jpg", null, null, "OpenLibrary");
-		when(provider.findByIsbn("9780593135204")).thenReturn(Optional.of(candidate));
-		when(s3StorageService.uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204"))
-				.thenReturn("/api/books/covers/9780593135204.jpg");
-
-		service.syncExistingBookCovers();
-
-		verify(s3StorageService).uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204");
-		verify(editions).save(edition);
-		assertThat(edition.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
-	}
-
-	@Test
 	void listCopiesReturnsMappedAdminCopies() {
 		BookEdition edition = new BookEdition("Dune");
 		ReflectionTestUtils.setField(edition, "id", 10L);
@@ -310,7 +266,7 @@ class BookAdminServiceTest {
 		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), new BigDecimal("5.00"));
 		ReflectionTestUtils.setField(copy, "id", 100L);
 
-		when(copies.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))).thenReturn(List.of(copy));
+		when(copies.findAllWithDetails(any(Sort.class))).thenReturn(List.of(copy));
 
 		List<AdminCopyResponse> result = service.listCopies();
 
@@ -357,8 +313,7 @@ class BookAdminServiceTest {
 
 		User admin = new User("admin@test.com", "hash", "salt", "AdminUser");
 		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
-		User normal = new User("user@test.com", "hash", "salt", "NormalUser");
-		when(users.findAll()).thenReturn(List.of(normal, admin));
+		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.of(admin));
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 3);
 		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
@@ -377,11 +332,32 @@ class BookAdminServiceTest {
 	}
 
 	@Test
+	void addWithExplicitAdminUsesProvidedAdmin() {
+		savesWhateverItIsGiven();
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		User specificAdmin = new User("specific@test.com", "hash", "salt", "SpecificAdmin");
+		ReflectionTestUtils.setField(specificAdmin, "role", User.Role.ADMIN);
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		BookEdition saved = service.add(req, specificAdmin);
+
+		assertThat(saved.getCopies()).hasSize(1);
+		assertThat(saved.getCopies().iterator().next().getUploadedBy()).isSameAs(specificAdmin);
+		verify(users, never()).findFirstByRole(any());
+	}
+
+	@Test
 	void addWithCopiesThrowsWhenNoAdminUserExists() {
 		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
 		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
 		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
-		when(users.findAll()).thenReturn(List.of());
+		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.empty());
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
 		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",

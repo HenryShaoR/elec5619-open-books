@@ -1,5 +1,5 @@
 import { send } from "./auth";
-import type { BookResponse } from "./admin";
+import type { BookResponse } from "../types/book";
 
 export type { BookResponse };
 

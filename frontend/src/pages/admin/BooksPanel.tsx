@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { BookResponse } from "../../api/admin";
+import type { BookResponse } from "../../types/book";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { AdminTableShell } from "../../components/admin/AdminTableShell";
 
 export function BooksPanel({
   books,
@@ -24,51 +25,50 @@ export function BooksPanel({
     }
   };
 
-  return (
-    <section className="mt-6 max-w-[1150px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-openbook-900">Category List</h2>
-          <p className="mt-1 text-sm text-openbook-600">
-            All registered book titles and editions catalogue in the system.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            to="/admin/books/add"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700"
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Add Book</span>
-          </Link>
-        </div>
-      </div>
+  const actionButton = (
+    <Link
+      to="/admin/books/add"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700"
+    >
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+      </svg>
+      <span>Add Book</span>
+    </Link>
+  );
 
-      {books.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
-          <svg
-            className="mx-auto h-12 w-12 text-openbook-300"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.5}
-              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-            />
-          </svg>
-          <p className="mt-3 text-base font-semibold text-openbook-800">No book categories in catalogue</p>
-          <p className="mt-1 text-sm text-openbook-500">
-            Use the "Add Book" button to import or create book editions.
-          </p>
-        </div>
-      ) : (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-openbook-line bg-white shadow-xs">
-          <div className="overflow-x-auto">
+  const emptyState = (
+    <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
+      <svg
+        className="mx-auto h-12 w-12 text-openbook-300"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.5}
+          d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+        />
+      </svg>
+      <p className="mt-3 text-base font-semibold text-openbook-800">No book categories in catalogue</p>
+      <p className="mt-1 text-sm text-openbook-500">
+        Use the "Add Book" button to import or create book editions.
+      </p>
+    </div>
+  );
+
+  return (
+    <>
+      <AdminTableShell
+        title="Category List"
+        subtitle="All registered book titles and editions catalogue in the system."
+        action={actionButton}
+        maxWidthClassName="max-w-[1150px] mx-auto"
+        isEmpty={books.length === 0}
+        emptyState={emptyState}
+      >
             <table className="w-full text-left border-collapse text-[14px]">
               <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
                 <tr>
@@ -120,9 +120,7 @@ export function BooksPanel({
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
+      </AdminTableShell>
 
       {/* Pop-up Confirmation Modal */}
       <ConfirmModal
@@ -169,6 +167,6 @@ export function BooksPanel({
           )
         }
       />
-    </section>
+    </>
   );
 }

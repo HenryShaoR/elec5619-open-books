@@ -1,37 +1,30 @@
 package elec5619_lab07_group02.bookStore.service;
 
-import java.time.ZoneOffset;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
-import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
-import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
-import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
-import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
+import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 /**
  * The catalogue half of the admin console: what books exist on the platform.
  *
- * <p>This manages editions, not copies. Adding a book here says "this title
- * exists and here is its cover and blurb"; it does not put anybody's
- * second-hand copy up for sale, which is what {@code book_copies} is for.
+ * <p>This manages editions and coordinates with {@link AuthorService} and
+ * {@link BookCopyService} for author and physical copy inventory.
  */
 @Service
 public class BookAdminService {
@@ -39,22 +32,22 @@ public class BookAdminService {
 	private static final Logger log = LoggerFactory.getLogger(BookAdminService.class);
 
 	private final BookEditionRepository editions;
-	private final BookCopyRepository copies;
-	private final AuthorRepository authors;
+	private final BookCopyService bookCopyService;
+	private final AuthorService authorService;
 	private final BookProviderClient bookProviderClient;
 	private final S3StorageService s3StorageService;
-	private final elec5619_lab07_group02.bookStore.repository.UserRepository users;
+	private final UserRepository users;
 
 	public BookAdminService(
 			BookEditionRepository editions,
-			BookCopyRepository copies,
-			AuthorRepository authors,
+			BookCopyService bookCopyService,
+			AuthorService authorService,
 			BookProviderClient bookProviderClient,
 			S3StorageService s3StorageService,
-			elec5619_lab07_group02.bookStore.repository.UserRepository users) {
+			UserRepository users) {
 		this.editions = editions;
-		this.copies = copies;
-		this.authors = authors;
+		this.bookCopyService = bookCopyService;
+		this.authorService = authorService;
 		this.bookProviderClient = bookProviderClient;
 		this.s3StorageService = s3StorageService;
 		this.users = users;
@@ -107,14 +100,18 @@ public class BookAdminService {
 	}
 
 	private BookCandidateDto mapToLocalCandidate(BookEdition edition) {
+		List<String> authors = edition.getAuthors().stream()
+				.map(elec5619_lab07_group02.bookStore.model.Author::getName)
+				.toList();
+
 		String year = null;
 		if (edition.getPublishDate() != null) {
-			year = String.valueOf(edition.getPublishDate().atZone(ZoneOffset.UTC).getYear());
+			year = String.valueOf(edition.getPublishDate().atZone(java.time.ZoneOffset.UTC).getYear());
 		}
 
 		return new BookCandidateDto(
 				edition.getTitle(),
-				edition.getAuthors().stream().map(Author::getName).toList(),
+				authors,
 				edition.getIsbn13(),
 				edition.getIsbn10(),
 				edition.getPageNumber(),
@@ -125,14 +122,19 @@ public class BookAdminService {
 				"Local Database");
 	}
 
-	/** The whole catalogue, newest first. Unpaged while it is small. */
+	/** The whole catalogue, newest first with authors eagerly loaded. */
 	@Transactional(readOnly = true)
 	public List<BookEdition> list() {
-		return editions.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
+		return editions.findAllWithAuthors(Sort.by(Sort.Direction.DESC, "createdAt"));
 	}
 
 	@Transactional
 	public BookEdition add(BookRequest request) {
+		return add(request, null);
+	}
+
+	@Transactional
+	public BookEdition add(BookRequest request, User adminUser) {
 		String isbn13 = blankToNull(request.isbn13());
 
 		BookEdition edition;
@@ -156,7 +158,7 @@ public class BookAdminService {
 			edition.setPageNumber(request.pageNumber());
 			edition.setDescription(blankToNull(request.description()));
 			edition.setCoverImage(storedCover);
-			edition.setAuthors(resolveAuthors(request.authors()));
+			edition.setAuthors(authorService.resolveAuthors(request.authors()));
 
 			String publishYear = blankToNull(request.publishYear());
 			if (publishYear != null) {
@@ -170,24 +172,17 @@ public class BookAdminService {
 
 			String publisher = blankToNull(request.publisher());
 			if (publisher != null) {
-				// Save as a JSON string to match the JSONB column
-				edition.setPublisher("\"" + publisher.replace("\"", "\\\"") + "\"");
+				edition.setPublisher(formatPublisherJson(publisher));
 			}
 		}
 
 		if (request.copies() != null && !request.copies().isEmpty()) {
-			// Find an admin user to assign as the uploader for these platform copies.
-			elec5619_lab07_group02.bookStore.model.User platformAdmin = users.findAll().stream()
-					.filter(u -> u.getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN)
-					.findFirst()
-					.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
-
-			for (elec5619_lab07_group02.bookStore.dto.request.CopyRequest cr : request.copies()) {
-				for (int i = 0; i < cr.amount(); i++) {
-					edition.getCopies().add(new elec5619_lab07_group02.bookStore.model.BookCopy(
-							edition, platformAdmin, cr.isNew(), cr.buyPrice(), cr.rentPrice()));
-				}
+			User uploader = adminUser;
+			if (uploader == null) {
+				uploader = users.findFirstByRole(User.Role.ADMIN)
+						.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
 			}
+			bookCopyService.createCopies(edition, uploader, request.copies());
 		}
 
 		try {
@@ -195,8 +190,6 @@ public class BookAdminService {
 			log.info("Added edition {} — {}", saved.getId(), saved.getTitle());
 			return saved;
 		} catch (DataIntegrityViolationException e) {
-			// Two admins adding the same ISBN at once: both passed the check
-			// above, and the unique index decides.
 			throw BookAdminException.isbnAlreadyListed();
 		}
 	}
@@ -210,85 +203,24 @@ public class BookAdminService {
 			editions.delete(edition);
 			editions.flush();
 		} catch (DataIntegrityViolationException e) {
-			// book_copies points here with no ON DELETE rule, so the database
-			// refuses rather than orphaning someone's listing.
 			throw BookAdminException.stillHasCopies();
 		}
 
 		log.info("Removed edition {} — {}", editionId, edition.getTitle());
 	}
 
-	/**
-	 * Automatically syncs missing covers for existing database books by checking
-	 * OpenLibrary for their jacket cover and uploading to S3.
-	 */
-	@EventListener(ApplicationReadyEvent.class)
-	@Transactional
-	public void syncExistingBookCovers() {
-		if (!s3StorageService.isConfigured()) {
-			return;
-		}
-
-		try {
-			List<BookEdition> existing = editions.findAll();
-			for (BookEdition edition : existing) {
-				String isbn = edition.getIsbn13();
-				if (isbn == null || isbn.isBlank()) {
-					continue;
-				}
-
-				String s3Key = "covers/" + isbn + ".jpg";
-				boolean hasValidS3 = s3StorageService.hasValidCover(s3Key);
-
-				if (!hasValidS3) {
-					log.info("Checking OpenLibrary cover for existing book '{}' (ISBN: {})...",
-							edition.getTitle(), isbn);
-					bookProviderClient.findByIsbn(isbn).ifPresent(candidate -> {
-						if (candidate.coverImage() != null) {
-							String s3Url = s3StorageService.uploadImageFromUrl(candidate.coverImage(), isbn);
-							if (s3Url != null && !s3Url.equals(candidate.coverImage())) {
-								edition.setCoverImage(s3Url);
-								editions.save(edition);
-								log.info("Migrated cover for book '{}' to S3: {}", edition.getTitle(), s3Url);
-							}
-						}
-					});
-				}
-			}
-		} catch (Exception e) {
-			log.warn("Failed to complete existing book covers migration: {}", e.getMessage());
-		}
-	}
-
-	/**
-	 * Turns author names into rows, reusing any that already exist.
-	 *
-	 * <p>Matching is case-insensitive, so re-typing a name in different case
-	 * does not slowly fill the table with near-duplicates.
-	 */
-	private Set<Author> resolveAuthors(List<String> names) {
-		Set<Author> resolved = new LinkedHashSet<>();
-		for (String raw : names) {
-			String name = raw.trim();
-			resolved.add(authors.findByNameIgnoringCase(name)
-					.orElseGet(() -> authors.save(new Author(name))));
-		}
-		return resolved;
-	}
-
 	@Transactional(readOnly = true)
 	public List<AdminCopyResponse> listCopies() {
-		return copies.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
-				.map(AdminCopyResponse::from)
-				.toList();
+		return bookCopyService.listCopies();
 	}
 
 	@Transactional
 	public void removeCopy(long copyId) {
-		elec5619_lab07_group02.bookStore.model.BookCopy copy = copies.findById(copyId)
-				.orElseThrow(BookAdminException::notFound);
-		copies.delete(copy);
-		log.info("Removed copy {} of edition {}", copyId, copy.getEdition().getTitle());
+		bookCopyService.removeCopy(copyId);
+	}
+
+	private static String formatPublisherJson(String publisher) {
+		return "\"" + publisher.trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 	}
 
 	private static String blankToNull(String value) {
