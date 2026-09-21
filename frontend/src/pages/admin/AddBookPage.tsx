@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Logo } from "../../components/Logo";
 import { useAuth } from "../../hooks/useAuth";
@@ -23,6 +23,7 @@ const EMPTY_FORM: BookPayload & { authorNames: string } = {
   coverImage: "",
   publishYear: null,
   publisher: null,
+  copies: [],
 };
 
 export default function AddBookPage() {
@@ -41,6 +42,7 @@ export default function AddBookPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   if (!user) return <Navigate to="/admin/login" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
@@ -82,7 +84,6 @@ export default function AddBookPage() {
       authorNames: (candidate.authors || []).join(", "),
       isbn13: candidate.isbn13 || "",
       isbn10: candidate.isbn10 || "",
-      price: null,
       bookType: form.bookType || "PAPERBACK",
       pageNumber: candidate.pageNumber || null,
       description: candidate.description || "",
@@ -90,6 +91,7 @@ export default function AddBookPage() {
       publishYear: candidate.publishYear || null,
       publisher: candidate.publisher || null,
       price: (candidate as any).price || null,
+      copies: [],
     });
     setFormError("");
 
@@ -100,10 +102,57 @@ export default function AddBookPage() {
     }
   }
 
-  function handleResetForm() {
-    setSelectedCandidate(null);
-    setForm(EMPTY_FORM);
+
+
+  function handleContinueAdding() {
+    setShowSuccessModal(false);
+    setForm((prev) => ({
+      ...prev,
+      copies: [],
+    }));
     setFormError("");
+  }
+
+  function handleBackToConsole() {
+    setShowSuccessModal(false);
+    navigate("/admin");
+  }
+
+  useEffect(() => {
+    if (!showSuccessModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleContinueAdding();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSuccessModal]);
+
+  function addCopyRow() {
+    setForm((prev) => ({
+      ...prev,
+      copies: [...prev.copies, { isNew: true, amount: 1, buyPrice: prev.price || 0, rentPrice: null, canBorrow: false }],
+    }));
+  }
+
+  function removeCopyRow(index: number) {
+    setForm((prev) => ({
+      ...prev,
+      copies: prev.copies.filter((_, i) => i !== index),
+    }));
+  }
+
+  function updateCopyRow(index: number, field: string, value: any) {
+    setForm((prev) => {
+      const newCopies = [...prev.copies];
+      (newCopies[index] as any)[field] = value;
+      // If turning off canBorrow, clear rentPrice
+      if (field === "canBorrow" && value === false) {
+        newCopies[index].rentPrice = null;
+      }
+      return { ...prev, copies: newCopies };
+    });
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -113,8 +162,8 @@ export default function AddBookPage() {
       return;
     }
 
-    if (selectedCandidate.provider === "Local Database") {
-      setFormError("This book already exists in your local catalogue. Duplicate ISBNs cannot be added.");
+    if (form.copies.length === 0) {
+      setFormError("Please add at least one physical copy of the book in Step 3.");
       return;
     }
 
@@ -145,10 +194,17 @@ export default function AddBookPage() {
         coverImage: form.coverImage.trim(),
         publishYear: form.publishYear,
         publisher: form.publisher,
+        copies: form.copies.map((c: any) => ({
+          isNew: c.isNew,
+          amount: Math.max(1, parseInt(String(c.amount || 1), 10) || 1),
+          buyPrice: c.buyPrice !== "" && c.buyPrice != null ? Number(c.buyPrice) : null,
+          rentPrice: c.canBorrow && c.rentPrice !== "" && c.rentPrice != null ? Number(c.rentPrice) : null,
+        })),
       };
 
       await addBook(payload);
       setSuccessBookTitle(payload.title);
+      setShowSuccessModal(true);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Failed to add book to catalogue.");
     } finally {
@@ -162,7 +218,7 @@ export default function AddBookPage() {
     <div className="min-h-screen bg-openbook-50 pb-16">
       {/* Top Navigation */}
       <header className="border-b border-openbook-line bg-white shadow-xs">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:px-16">
           <Logo />
           <span className="rounded-full bg-openbook-100 px-3 py-1 text-[11px] font-bold tracking-[0.15em] text-openbook-700">
             ADMIN
@@ -184,7 +240,7 @@ export default function AddBookPage() {
       </header>
 
       {/* Main Container */}
-      <main className="mx-auto max-w-[1200px] px-6 py-8">
+      <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <div>
           <Link
             to="/admin"
@@ -202,44 +258,7 @@ export default function AddBookPage() {
           </h1>
         </div>
 
-        {/* Success Modal / Banner */}
-        {successBookTitle && (
-          <div className="mt-6 rounded-xl border border-openbook-400 bg-openbook-100 p-6 shadow-sm">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-openbook-600 text-sm text-white">
-                    ✓
-                  </span>
-                  <h3 className="font-sans text-lg font-bold text-openbook-900">
-                    Book successfully added!
-                  </h3>
-                </div>
-                <p className="mt-1 text-sm text-openbook-700">
-                  <span className="font-semibold">{successBookTitle}</span> is now listed in the bookstore catalogue.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSuccessBookTitle(null);
-                    handleResetForm();
-                  }}
-                  className="cursor-pointer rounded-lg border border-openbook-600 bg-white px-4 py-2 text-sm font-semibold text-openbook-700 transition hover:bg-openbook-50"
-                >
-                  Add Another Book
-                </button>
-                <Link
-                  to="/admin"
-                  className="cursor-pointer rounded-lg bg-openbook-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-openbook-700"
-                >
-                  View Catalogue
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
+
 
         {/* Step 1: Search Books */}
         <section className="mt-8 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
@@ -322,7 +341,7 @@ export default function AddBookPage() {
                           : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-xs"
                       }`}
                     >
-                      <div className="flex gap-3.5">
+                      <div className="flex gap-3.5 items-center">
                         <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-xs">
                           {book.coverImage ? (
                             <img
@@ -341,9 +360,9 @@ export default function AddBookPage() {
                           )}
                         </div>
 
-                        <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
                           <span
-                            className={`inline-block self-start rounded px-2 py-0.5 text-[10px] font-bold ${
+                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${
                               isFromLocal
                                 ? "bg-amber-100 text-amber-900 border border-amber-300"
                                 : "bg-openbook-100 text-openbook-700"
@@ -351,14 +370,14 @@ export default function AddBookPage() {
                           >
                             {isFromLocal ? "✓ Local Database" : book.provider}
                           </span>
-                          <h4 className="mt-1.5 line-clamp-2 font-sans text-sm font-bold text-openbook-900" title={book.title}>
+                          <h4 className="mt-1.5 line-clamp-2 font-sans text-sm font-bold text-openbook-900 text-center" title={book.title}>
                             {book.title}
                           </h4>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-openbook-600">
+                          <p className="mt-0.5 line-clamp-1 text-xs text-openbook-600 text-center">
                             {book.authors?.length ? book.authors.join(", ") : "Unknown Author"}
                           </p>
 
-                          <div className="mt-2 text-[11px] text-openbook-500">
+                          <div className="mt-2 text-[11px] text-openbook-500 text-center">
                             {book.publishYear && <div>Year: {book.publishYear}</div>}
                             {book.isbn13 && <div className="font-mono text-[10px]">ISBN: {book.isbn13}</div>}
                             {book.pageNumber && <div>Pages: {book.pageNumber}</div>}
@@ -402,15 +421,6 @@ export default function AddBookPage() {
                     Step 2: Detail Confirmation
                   </span>
                 </div>
-                {selectedCandidate && (
-                  <button
-                    type="button"
-                    onClick={handleResetForm}
-                    className="cursor-pointer text-xs font-medium text-openbook-500 hover:text-openbook-700 hover:underline"
-                  >
-                    Deselect Book
-                  </button>
-                )}
               </div>
 
               {!selectedCandidate ? (
@@ -431,28 +441,6 @@ export default function AddBookPage() {
               ) : (
                 /* Book Details Form with Locked Metadata */
                 <div>
-                  {isLocalDb && (
-                    <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 shadow-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-600 text-white font-bold text-[10px]">
-                          !
-                        </span>
-                        <span className="font-bold text-sm">Already in Local Catalogue</span>
-                      </div>
-                      <p className="mt-1 text-amber-800">
-                        This edition was retrieved from your local database (`book_edition`). It cannot be added again with the same ISBN.
-                      </p>
-                      <div className="mt-3">
-                        <Link
-                          to="/admin"
-                          className="inline-flex items-center gap-1 font-semibold text-amber-900 underline hover:text-amber-950"
-                        >
-                          <span>Go to Catalogue View</span>
-                          <span>→</span>
-                        </Link>
-                      </div>
-                    </div>
-                  )}
 
                   {formError && (
                     <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-openbook-badge">
@@ -460,7 +448,16 @@ export default function AddBookPage() {
                     </div>
                   )}
 
-                  <form onSubmit={handleSubmit} className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <form
+                    onSubmit={handleSubmit}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+                        e.preventDefault();
+                        (e.target as HTMLElement).blur();
+                      }
+                    }}
+                    className="mt-5 grid gap-4 sm:grid-cols-2"
+                  >
                     {/* Locked Title */}
                     <Field label="Book Title" required locked className="sm:col-span-2">
                       <input
@@ -502,7 +499,7 @@ export default function AddBookPage() {
                     </Field>
 
                     {/* Locked Price */}
-                    <Field label="Catalogue Price ($ AUD)" locked>
+                    <Field label="Reference Price ($ AUD)" locked>
                       <input
                         readOnly
                         type="text"
@@ -561,7 +558,118 @@ export default function AddBookPage() {
                       />
                     </Field>
 
-                    <div className="mt-2 flex items-center justify-end gap-3 sm:col-span-2">
+                    <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+                          Step 3: Physical Copies
+                        </span>
+                        <button
+                          type="button"
+                          onClick={addCopyRow}
+                          className="text-xs font-semibold text-openbook-600 hover:text-openbook-800"
+                        >
+                          + Add Row
+                        </button>
+                      </div>
+                      <p className="mt-1 mb-4 text-xs text-openbook-500">
+                        Add the actual physical copies of this book that are available for sale.
+                      </p>
+                      
+                      <div className="space-y-3">
+                        {form.copies.length === 0 && (
+                          <div className="text-center text-sm text-openbook-400 py-4 border border-dashed border-openbook-300 rounded-lg">
+                            No copies added yet. Click "+ Add Row" to add inventory.
+                          </div>
+                        )}
+                        {form.copies.map((copy, idx) => (
+                          <div key={idx} className="flex flex-wrap gap-3 items-end justify-center p-3.5 bg-openbook-50 border border-openbook-line rounded-xl">
+                            <div className="flex-1 min-w-[120px] text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">Book Type</label>
+                              <select
+                                value={copy.isNew ? "true" : "false"}
+                                onChange={(e) => updateCopyRow(idx, "isNew", e.target.value === "true")}
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
+                              >
+                                <option value="true">Brand New</option>
+                                <option value="false">Used</option>
+                              </select>
+                            </div>
+                            <div className="w-24 text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">Amount</label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={copy.amount ?? ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "") {
+                                    updateCopyRow(idx, "amount", "");
+                                  } else {
+                                    const num = parseInt(val, 10);
+                                    updateCopyRow(idx, "amount", isNaN(num) ? "" : num);
+                                  }
+                                }}
+                                onBlur={() => {
+                                  if (!copy.amount || Number(copy.amount) < 1) {
+                                    updateCopyRow(idx, "amount", 1);
+                                  }
+                                }}
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
+                              />
+                            </div>
+                            <div className="w-28 text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">Buy Price ($)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={copy.buyPrice ?? ""}
+                                onChange={(e) => updateCopyRow(idx, "buyPrice", e.target.value)}
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
+                              />
+                            </div>
+                            <div className="flex flex-col items-center justify-end w-20 text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-2 text-center">Can Borrow?</label>
+                              <div className="flex justify-center">
+                                <input
+                                  type="checkbox"
+                                  checked={!!copy.canBorrow}
+                                  onChange={(e) => updateCopyRow(idx, "canBorrow", e.target.checked)}
+                                  className="h-4 w-4 rounded border-openbook-line text-openbook-600 focus:ring-openbook-500 cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                            {copy.canBorrow && (
+                              <div className="w-28 text-center">
+                                <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">Rent Price ($)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={copy.rentPrice ?? ""}
+                                  onChange={(e) => updateCopyRow(idx, "rentPrice", e.target.value)}
+                                  className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
+                                />
+                              </div>
+                            )}
+                            <div className="flex items-center justify-center p-1.5 mb-0.5">
+                              <button
+                                type="button"
+                                onClick={() => removeCopyRow(idx)}
+                                className="text-red-500 hover:text-red-700 cursor-pointer"
+                                title="Remove Row"
+                              >
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-end gap-3 sm:col-span-2">
                       <Link
                         to="/admin"
                         className="cursor-pointer rounded-xl border border-openbook-line px-5 py-2.5 text-sm font-semibold text-openbook-700 transition hover:bg-openbook-50"
@@ -570,7 +678,7 @@ export default function AddBookPage() {
                       </Link>
                       <button
                         type="submit"
-                        disabled={submitting || isLocalDb}
+                        disabled={submitting}
                         className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-300"
                       >
                         {submitting ? (
@@ -579,7 +687,7 @@ export default function AddBookPage() {
                             <span>Adding to Catalogue…</span>
                           </>
                         ) : isLocalDb ? (
-                          <span>Already In Catalogue</span>
+                          <span>Add Copies</span>
                         ) : (
                           <span>Add to Catalogue</span>
                         )}
@@ -647,12 +755,77 @@ export default function AddBookPage() {
           </div>
         </section>
       </main>
+
+      {/* Confirmation Pop-up Window */}
+      {showSuccessModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="success-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+            onClick={handleContinueAdding}
+          />
+
+          {/* Dialog Card */}
+          <div className="relative z-10 w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-openbook-line transition-all">
+            {/* Top right close button */}
+            <button
+              type="button"
+              onClick={handleContinueAdding}
+              aria-label="Close"
+              className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg text-openbook-400 hover:bg-openbook-100 hover:text-openbook-700 transition-colors cursor-pointer"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-100 text-green-700">
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+
+              <div className="flex-1 pr-4">
+                <h3 id="success-modal-title" className="text-lg font-bold text-openbook-900">
+                  Book Successfully Added!
+                </h3>
+                <p className="mt-2 text-sm text-openbook-700 leading-relaxed">
+                  <span className="font-semibold text-openbook-900">{successBookTitle}</span> has been saved to the bookstore inventory.
+                </p>
+                <p className="mt-1 text-xs text-openbook-500">
+                  Select <span className="font-medium text-openbook-700">Continue Adding</span> to add more copies for this book, or <span className="font-medium text-openbook-700">Back to Console</span> to return to the admin panel.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3 pt-3 border-t border-openbook-line/70">
+              <button
+                type="button"
+                onClick={handleContinueAdding}
+                className="cursor-pointer rounded-xl border border-openbook-line bg-white px-5 py-2.5 text-sm font-semibold text-openbook-700 transition hover:bg-openbook-50 text-center"
+              >
+                Continue Adding
+              </button>
+              <button
+                type="button"
+                onClick={handleBackToConsole}
+                className="cursor-pointer rounded-xl bg-openbook-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700 text-center"
+              >
+                Back to Console
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-const inputClass =
-  "w-full rounded-xl border border-openbook-line bg-openbook-50 px-4 py-2.5 text-[14px] text-openbook-900 placeholder-openbook-400 focus:border-openbook-500 focus:bg-white focus:ring-2 focus:ring-openbook-400/40 focus:outline-none";
 
 const lockedInputClass =
   "w-full rounded-xl border border-openbook-line bg-openbook-100/60 px-4 py-2.5 text-[14px] text-openbook-800 cursor-not-allowed select-none focus:outline-none";

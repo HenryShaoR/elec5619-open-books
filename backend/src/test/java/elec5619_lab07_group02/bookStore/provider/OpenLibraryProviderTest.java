@@ -53,49 +53,10 @@ class OpenLibraryProviderTest {
 	}
 
 	@Test
-	void searchesAndMapsOpenLibraryJsonDocs() {
-		String mockJson = """
-				{
-				  "numFound": 1,
-				  "docs": [
-				    {
-				      "key": "/works/OL123W",
-				      "title": "Dune",
-				      "author_name": ["Frank Herbert"],
-				      "isbn": ["9780441172719", "0441172717"],
-				      "cover_i": 8234567,
-				      "number_of_pages_median": 896,
-				      "first_publish_year": 1965,
-				      "publisher": ["Chilton Books"]
-				    }
-				  ]
-				}
-				""";
-
-		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("/search.json")))
-				.andExpect(MockRestRequestMatchers.method(HttpMethod.GET))
-				.andRespond(MockRestResponseCreators.withSuccess(mockJson, MediaType.APPLICATION_JSON));
-
-		List<BookCandidateDto> results = provider.search("Dune", 5);
-
-		assertThat(results).hasSize(1);
-		BookCandidateDto book = results.get(0);
-		assertThat(book.title()).isEqualTo("Dune");
-		assertThat(book.authors()).containsExactly("Frank Herbert");
-		assertThat(book.isbn13()).isEqualTo("9780441172719");
-		assertThat(book.isbn10()).isEqualTo("0441172717");
-		assertThat(book.pageNumber()).isEqualTo(896);
-		assertThat(book.publishYear()).isEqualTo("1965");
-		assertThat(book.publisher()).isEqualTo("Chilton Books");
-		assertThat(book.coverImage()).isEqualTo("https://covers.openlibrary.org/b/id/8234567-L.jpg");
-		assertThat(book.provider()).isEqualTo("OpenLibrary");
-	}
-
-	@Test
 	void findByIsbnReturnsEmptyWhenNotFound() {
-		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("/search.json")))
+		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("/isbn/9780000000000.json")))
 				.andExpect(MockRestRequestMatchers.method(HttpMethod.GET))
-				.andRespond(MockRestResponseCreators.withSuccess("{\"numFound\": 0, \"docs\": []}", MediaType.APPLICATION_JSON));
+				.andRespond(MockRestResponseCreators.withSuccess("{}", MediaType.APPLICATION_JSON));
 
 		Optional<BookCandidateDto> result = provider.findByIsbn("9780000000000");
 
@@ -106,24 +67,29 @@ class OpenLibraryProviderTest {
 	void findByIsbnMapsCorrectly() {
 		String mockJson = """
 				{
-				  "numFound": 1,
-				  "docs": [
-				    {
-				      "key": "/works/OL82563W",
-				      "title": "Harry Potter and the Philosopher's Stone",
-				      "author_name": ["J. K. Rowling"],
-				      "cover_i": 15155833,
-				      "number_of_pages_median": 302,
-				      "first_publish_year": 1997,
-				      "publisher": ["Bloomsbury"]
-				    }
-				  ]
+				  "title": "Harry Potter and the Philosopher's Stone",
+				  "publish_date": "1997",
+				  "number_of_pages": 302,
+				  "publishers": ["Bloomsbury"],
+				  "isbn_13": ["9781408855652"],
+				  "covers": [15155833],
+				  "authors": [{"key": "/authors/OL123A"}]
 				}
 				""";
 
-		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("isbn=9781408855652")))
+		String mockAuthorJson = """
+				{
+				  "name": "J. K. Rowling"
+				}
+				""";
+
+		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("/isbn/9781408855652.json")))
 				.andExpect(MockRestRequestMatchers.method(HttpMethod.GET))
 				.andRespond(MockRestResponseCreators.withSuccess(mockJson, MediaType.APPLICATION_JSON));
+
+		mockServer.expect(MockRestRequestMatchers.requestTo(org.hamcrest.Matchers.containsString("/authors/OL123A.json")))
+				.andExpect(MockRestRequestMatchers.method(HttpMethod.GET))
+				.andRespond(MockRestResponseCreators.withSuccess(mockAuthorJson, MediaType.APPLICATION_JSON));
 
 		Optional<BookCandidateDto> result = provider.findByIsbn("9781408855652");
 

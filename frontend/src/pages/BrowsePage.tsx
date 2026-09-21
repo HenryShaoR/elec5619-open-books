@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
@@ -109,11 +108,7 @@ export default function BrowsePage() {
             <p className="mt-2 text-sm text-openbook-600">
               {allBooks.length === 0 ? (
                 <>
-                  Use the{" "}
-                  <Link to="/admin/books/add" className="font-semibold text-openbook-700 underline hover:text-openbook-900">
-                    Admin Add Book Console
-                  </Link>{" "}
-                  to import editions from OpenLibrary into the catalogue.
+                  No books available right now.
                 </>
               ) : (
                 "Try searching for another title, author, or ISBN."

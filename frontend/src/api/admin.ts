@@ -15,6 +15,19 @@ export interface BookResponse {
   rating: number | null;
   ratingNumber: number;
   createdAt: string;
+  availableCopies?: { isNew: boolean; buyPrice: number | null; rentPrice: number | null; isPlatformUpload: boolean; amount: number }[];
+}
+
+export interface AdminCopyResponse {
+  id: number;
+  editionId: number;
+  title: string;
+  isbn13: string | null;
+  isNew: boolean;
+  buyPrice: number | null;
+  rentPrice: number | null;
+  available: boolean;
+  uploadedByEmail: string;
 }
 
 export interface BookPayload {
@@ -29,6 +42,7 @@ export interface BookPayload {
   coverImage: string;
   publishYear: string | null;
   publisher: string | null;
+  copies: { isNew: boolean; buyPrice: number | null; rentPrice: number | null; canBorrow?: boolean; amount: number }[];
 }
 
 export interface BookCandidate {
@@ -56,6 +70,14 @@ export function addBook(book: BookPayload): Promise<BookResponse> {
 
 export function removeBook(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/${id}`);
+}
+
+export function listCopies(): Promise<AdminCopyResponse[]> {
+  return send<AdminCopyResponse[]>("GET", "/api/admin/books/copies");
+}
+
+export function removeCopy(id: number): Promise<void> {
+  return send<void>("DELETE", `/api/admin/books/copies/${id}`);
 }
 
 export function searchExternalBooks(query: string, limit: number = 10): Promise<BookCandidate[]> {

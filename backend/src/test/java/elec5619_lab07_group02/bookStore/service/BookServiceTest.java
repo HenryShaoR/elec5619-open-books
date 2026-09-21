@@ -35,12 +35,12 @@ class BookServiceTest {
 		BookEdition book1 = new BookEdition("Book One");
 		BookEdition book2 = new BookEdition("Book Two");
 		Sort expectedSort = Sort.by(Sort.Direction.DESC, "createdAt");
-		when(editions.findAll(expectedSort)).thenReturn(List.of(book1, book2));
+		when(editions.findAvailable(expectedSort)).thenReturn(List.of(book1, book2));
 
 		List<BookEdition> result = bookService.listAll();
 
 		assertThat(result).containsExactly(book1, book2);
-		verify(editions).findAll(expectedSort);
+		verify(editions).findAvailable(expectedSort);
 	}
 
 	@Test

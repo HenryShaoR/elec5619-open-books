@@ -22,7 +22,9 @@ import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
+import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 
 /**
  * The catalogue half of the admin console: what books exist on the platform.
@@ -37,19 +39,25 @@ public class BookAdminService {
 	private static final Logger log = LoggerFactory.getLogger(BookAdminService.class);
 
 	private final BookEditionRepository editions;
+	private final BookCopyRepository copies;
 	private final AuthorRepository authors;
 	private final BookProviderClient bookProviderClient;
 	private final S3StorageService s3StorageService;
+	private final elec5619_lab07_group02.bookStore.repository.UserRepository users;
 
 	public BookAdminService(
 			BookEditionRepository editions,
+			BookCopyRepository copies,
 			AuthorRepository authors,
 			BookProviderClient bookProviderClient,
-			S3StorageService s3StorageService) {
+			S3StorageService s3StorageService,
+			elec5619_lab07_group02.bookStore.repository.UserRepository users) {
 		this.editions = editions;
+		this.copies = copies;
 		this.authors = authors;
 		this.bookProviderClient = bookProviderClient;
 		this.s3StorageService = s3StorageService;
+		this.users = users;
 	}
 
 	/**
@@ -127,41 +135,59 @@ public class BookAdminService {
 	public BookEdition add(BookRequest request) {
 		String isbn13 = blankToNull(request.isbn13());
 
+		BookEdition edition;
+
 		if (isbn13 != null && editions.existsByIsbn13(isbn13)) {
-			throw BookAdminException.isbnAlreadyListed();
-		}
+			// Instead of throwing an error, retrieve the existing edition
+			edition = editions.findByIsbn13(isbn13).orElseThrow();
+		} else {
+			String rawCover = blankToNull(request.coverImage());
+			String storedCover = rawCover;
+			if (rawCover != null && s3StorageService.isConfigured()) {
+				String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
+				storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
+			}
 
-		String rawCover = blankToNull(request.coverImage());
-		String storedCover = rawCover;
-		if (rawCover != null && s3StorageService.isConfigured()) {
-			String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
-			storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
-		}
+			edition = new BookEdition(request.title().trim());
+			edition.setIsbn13(isbn13);
+			edition.setIsbn10(blankToNull(request.isbn10()));
+			edition.setPrice(request.price());
+			edition.setBookType(blankToNull(request.bookType()));
+			edition.setPageNumber(request.pageNumber());
+			edition.setDescription(blankToNull(request.description()));
+			edition.setCoverImage(storedCover);
+			edition.setAuthors(resolveAuthors(request.authors()));
 
-		BookEdition edition = new BookEdition(request.title().trim());
-		edition.setIsbn13(isbn13);
-		edition.setIsbn10(blankToNull(request.isbn10()));
-		edition.setPrice(request.price());
-		edition.setBookType(blankToNull(request.bookType()));
-		edition.setPageNumber(request.pageNumber());
-		edition.setDescription(blankToNull(request.description()));
-		edition.setCoverImage(storedCover);
-		edition.setAuthors(resolveAuthors(request.authors()));
+			String publishYear = blankToNull(request.publishYear());
+			if (publishYear != null) {
+				try {
+					int year = Integer.parseInt(publishYear);
+					edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
+				} catch (Exception e) {
+					log.warn("Invalid publish year: {}", publishYear);
+				}
+			}
 
-		String publishYear = blankToNull(request.publishYear());
-		if (publishYear != null) {
-			try {
-				int year = Integer.parseInt(publishYear);
-				edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
-			} catch (Exception e) {
-				log.warn("Invalid publish year: {}", publishYear);
+			String publisher = blankToNull(request.publisher());
+			if (publisher != null) {
+				// Save as a JSON string to match the JSONB column
+				edition.setPublisher("\"" + publisher.replace("\"", "\\\"") + "\"");
 			}
 		}
 
-		String publisher = blankToNull(request.publisher());
-		if (publisher != null) {
-			// Save as a JSON string to match the JSONB column
-			edition.setPublisher("\"" + publisher.replace("\"", "\\\"") + "\"");
+		if (request.copies() != null && !request.copies().isEmpty()) {
+			// Find an admin user to assign as the uploader for these platform copies.
+			elec5619_lab07_group02.bookStore.model.User platformAdmin = users.findAll().stream()
+					.filter(u -> u.getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN)
+					.findFirst()
+					.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
+
+			for (elec5619_lab07_group02.bookStore.dto.request.CopyRequest cr : request.copies()) {
+				for (int i = 0; i < cr.amount(); i++) {
+					edition.getCopies().add(new elec5619_lab07_group02.bookStore.model.BookCopy(
+							edition, platformAdmin, cr.isNew(), cr.buyPrice(), cr.rentPrice()));
+				}
+			}
 		}
 
 		try {
@@ -248,6 +274,21 @@ public class BookAdminService {
 					.orElseGet(() -> authors.save(new Author(name))));
 		}
 		return resolved;
+	}
+
+	@Transactional(readOnly = true)
+	public List<AdminCopyResponse> listCopies() {
+		return copies.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
+				.map(AdminCopyResponse::from)
+				.toList();
+	}
+
+	@Transactional
+	public void removeCopy(long copyId) {
+		elec5619_lab07_group02.bookStore.model.BookCopy copy = copies.findById(copyId)
+				.orElseThrow(BookAdminException::notFound);
+		copies.delete(copy);
+		log.info("Removed copy {} of edition {}", copyId, copy.getEdition().getTitle());
 	}
 
 	private static String blankToNull(String value) {

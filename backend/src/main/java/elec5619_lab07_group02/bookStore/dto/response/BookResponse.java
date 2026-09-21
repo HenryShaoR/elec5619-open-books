@@ -2,7 +2,10 @@ package elec5619_lab07_group02.bookStore.dto.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
@@ -21,7 +24,8 @@ public record BookResponse(
 		String coverImage,
 		BigDecimal rating,
 		Integer ratingNumber,
-		Instant createdAt) {
+		Instant createdAt,
+		List<CopyGroupResponse> availableCopies) {
 
 	public static BookResponse from(BookEdition edition) {
 		String cover = edition.getCoverImage();
@@ -29,6 +33,28 @@ public record BookResponse(
 			long version = edition.getCreatedAt() != null ? edition.getCreatedAt().toEpochMilli() : 1L;
 			cover = cover + "?v=" + version;
 		}
+		
+		List<CopyGroupResponse> availableCopies = new ArrayList<>();
+		if (edition.getCopies() != null) {
+			// Group by isNew, buyPrice, rentPrice, and whether it's uploaded by ADMIN
+			Map<String, Long> groupedCopies = edition.getCopies().stream()
+					.filter(c -> c.isAvailable())
+					.collect(Collectors.groupingBy(
+							c -> c.isNew() + "|" + c.getBuyPrice() + "|" + c.getRentPrice() + "|" + 
+								 (c.getUploadedBy() != null && c.getUploadedBy().getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN),
+							Collectors.counting()
+					));
+
+			for (Map.Entry<String, Long> entry : groupedCopies.entrySet()) {
+				String[] parts = entry.getKey().split("\\|");
+				boolean isNew = Boolean.parseBoolean(parts[0]);
+				BigDecimal buyPrice = "null".equals(parts[1]) ? null : new BigDecimal(parts[1]);
+				BigDecimal rentPrice = "null".equals(parts[2]) ? null : new BigDecimal(parts[2]);
+				boolean isPlatform = Boolean.parseBoolean(parts[3]);
+				availableCopies.add(new CopyGroupResponse(isNew, buyPrice, rentPrice, isPlatform, entry.getValue()));
+			}
+		}
+
 		return new BookResponse(
 				edition.getId(),
 				edition.getTitle(),
@@ -42,6 +68,7 @@ public record BookResponse(
 				cover,
 				edition.getRating(),
 				edition.getRatingNumber(),
-				edition.getCreatedAt());
+				edition.getCreatedAt(),
+				availableCopies);
 	}
 }

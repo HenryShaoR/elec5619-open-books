@@ -19,6 +19,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 /**
@@ -95,6 +96,9 @@ public class BookEdition {
 			joinColumns = @JoinColumn(name = "edition_id"),
 			inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private Set<Author> authors = new LinkedHashSet<>();
+
+	@OneToMany(mappedBy = "edition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+	private java.util.List<BookCopy> copies = new java.util.ArrayList<>();
 
 	protected BookEdition() {
 		// required by JPA
@@ -214,5 +218,13 @@ public class BookEdition {
 
 	public void setAuthors(Set<Author> authors) {
 		this.authors = authors;
+	}
+
+	public java.util.List<BookCopy> getCopies() {
+		return copies;
+	}
+
+	public void setCopies(java.util.List<BookCopy> copies) {
+		this.copies = copies;
 	}
 }

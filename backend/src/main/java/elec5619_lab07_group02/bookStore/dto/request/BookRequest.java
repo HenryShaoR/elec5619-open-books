@@ -46,5 +46,7 @@ public record BookRequest(
 
 		String publishYear,
 
-		String publisher) {
+		String publisher,
+
+		List<CopyRequest> copies) {
 }

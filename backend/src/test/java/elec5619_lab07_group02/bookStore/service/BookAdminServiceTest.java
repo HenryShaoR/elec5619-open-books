@@ -21,17 +21,28 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.Author;
+import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
+import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
+import elec5619_lab07_group02.bookStore.repository.UserRepository;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class BookAdminServiceTest {
 
 	@Mock
 	private BookEditionRepository editions;
+
+	@Mock
+	private BookCopyRepository copies;
 
 	@Mock
 	private AuthorRepository authors;
@@ -42,16 +53,19 @@ class BookAdminServiceTest {
 	@Mock
 	private S3StorageService s3StorageService;
 
+	@Mock
+	private UserRepository users;
+
 	private BookAdminService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BookAdminService(editions, authors, provider, s3StorageService);
+		service = new BookAdminService(editions, copies, authors, provider, s3StorageService, users);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
 		return new BookRequest(title, List.of(authorNames), isbn13, "", new BigDecimal("19.99"),
-				"PAPERBACK", 320, "A book.", "");
+				"PAPERBACK", 320, "A book.", "", "", "", java.util.List.of());
 	}
 
 	private void savesWhateverItIsGiven() {
@@ -114,15 +128,16 @@ class BookAdminServiceTest {
 	}
 
 	@Test
-	void refusesAnIsbnAlreadyInTheCatalogue() {
+	void reusesAnIsbnAlreadyInTheCatalogue() {
+		BookEdition existing = new BookEdition("Existing");
 		when(editions.existsByIsbn13("9780593135204")).thenReturn(true);
+		when(editions.findByIsbn13("9780593135204")).thenReturn(Optional.of(existing));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
 
-		assertThatThrownBy(() -> service.add(request("James", "9780593135204", "Everett")))
-				.isInstanceOf(BookAdminException.class)
-				.extracting(e -> ((BookAdminException) e).getStatus())
-				.isEqualTo(HttpStatus.CONFLICT);
+		BookEdition result = service.add(request("James", "9780593135204", "Everett"));
 
-		verify(editions, never()).saveAndFlush(any());
+		assertThat(result).isSameAs(existing);
+		verify(editions).saveAndFlush(existing);
 	}
 
 	@Test
@@ -229,7 +244,7 @@ class BookAdminServiceTest {
 				.thenReturn("/api/books/covers/9780593135204.jpg");
 
 		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
-				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg");
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg", "", "", java.util.List.of());
 
 		BookEdition saved = service.add(req);
 
@@ -283,6 +298,98 @@ class BookAdminServiceTest {
 		verify(s3StorageService).uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204");
 		verify(editions).save(edition);
 		assertThat(edition.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
+	}
+
+	@Test
+	void listCopiesReturnsMappedAdminCopies() {
+		BookEdition edition = new BookEdition("Dune");
+		ReflectionTestUtils.setField(edition, "id", 10L);
+		edition.setIsbn13("9780441172719");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), new BigDecimal("5.00"));
+		ReflectionTestUtils.setField(copy, "id", 100L);
+
+		when(copies.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))).thenReturn(List.of(copy));
+
+		List<AdminCopyResponse> result = service.listCopies();
+
+		assertThat(result).hasSize(1);
+		AdminCopyResponse resp = result.get(0);
+		assertThat(resp.id()).isEqualTo(100L);
+		assertThat(resp.editionId()).isEqualTo(10L);
+		assertThat(resp.title()).isEqualTo("Dune");
+		assertThat(resp.isbn13()).isEqualTo("9780441172719");
+		assertThat(resp.isNew()).isTrue();
+		assertThat(resp.buyPrice()).isEqualByComparingTo("25.00");
+		assertThat(resp.rentPrice()).isEqualByComparingTo("5.00");
+		assertThat(resp.uploadedByEmail()).isEqualTo("admin@bookstore.com");
+	}
+
+	@Test
+	void removeCopyDeletesExistingCopy() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), null);
+		when(copies.findById(100L)).thenReturn(Optional.of(copy));
+
+		service.removeCopy(100L);
+
+		verify(copies).delete(copy);
+	}
+
+	@Test
+	void removeCopyThrowsNotFoundWhenCopyDoesNotExist() {
+		when(copies.findById(999L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.removeCopy(999L))
+				.isInstanceOf(BookAdminException.class)
+				.extracting(e -> ((BookAdminException) e).getStatus())
+				.isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void addWithCopiesCreatesBookCopiesWithAdminAsUploader() {
+		savesWhateverItIsGiven();
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		User admin = new User("admin@test.com", "hash", "salt", "AdminUser");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		User normal = new User("user@test.com", "hash", "salt", "NormalUser");
+		when(users.findAll()).thenReturn(List.of(normal, admin));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 3);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getCopies()).hasSize(3);
+		for (BookCopy c : saved.getCopies()) {
+			assertThat(c.getEdition()).isSameAs(saved);
+			assertThat(c.getUploadedBy()).isSameAs(admin);
+			assertThat(c.isNew()).isTrue();
+			assertThat(c.getBuyPrice()).isEqualByComparingTo("20.00");
+			assertThat(c.getRentPrice()).isEqualByComparingTo("5.00");
+		}
+	}
+
+	@Test
+	void addWithCopiesThrowsWhenNoAdminUserExists() {
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(users.findAll()).thenReturn(List.of());
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		assertThatThrownBy(() -> service.add(req))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("No ADMIN user found");
 	}
 }
 

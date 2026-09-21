@@ -24,7 +24,7 @@ public class BookService {
 
 	@Transactional(readOnly = true)
 	public List<BookEdition> listAll() {
-		return editions.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
+		return editions.findAvailable(Sort.by(Sort.Direction.DESC, "createdAt"));
 	}
 
 	@Transactional(readOnly = true)

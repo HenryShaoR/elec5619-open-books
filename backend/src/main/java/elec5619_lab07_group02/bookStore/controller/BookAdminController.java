@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
@@ -77,6 +78,19 @@ public class BookAdminController {
 		adminAccess.require(request);
 
 		bookAdminService.remove(id);
+		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/copies")
+	public ResponseEntity<List<AdminCopyResponse>> listCopies(HttpServletRequest request) {
+		adminAccess.require(request);
+		return ResponseEntity.ok(bookAdminService.listCopies());
+	}
+
+	@DeleteMapping("/copies/{id}")
+	public ResponseEntity<Void> removeCopy(@PathVariable long id, HttpServletRequest request) {
+		adminAccess.require(request);
+		bookAdminService.removeCopy(id);
 		return ResponseEntity.noContent().build();
 	}
 }

@@ -1,10 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Header } from "../components/Header";
 import { StarRating } from "../components/StarRating";
-import { BookCard } from "../components/BookCard";
-import { BOOKS } from "../data/books";
-import { getBookDetail } from "../data/bookDetails";
+import { fetchBookById, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 
 type Format = "Hardcover" | "Paperback" | "eBook" | "Audiobook";
@@ -19,18 +17,68 @@ export default function BookDetailPage() {
   const [activeTab, setActiveTab] = useState<"synopsis" | "specs" | "shipping">("synopsis");
   const [addedToast, setAddedToast] = useState(false);
 
-  const bookData = useMemo(() => {
-    if (!id) return null;
-    return getBookDetail(id);
+  const [loading, setLoading] = useState(true);
+  const [_error, setError] = useState<string | null>(null);
+  const [apiBook, setApiBook] = useState<BookResponse | null>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    fetchBookById(id)
+      .then((data) => {
+        setApiBook(data);
+        setError(null);
+      })
+      .catch(() => {
+        setError("Failed to load book details.");
+      })
+      .finally(() => setLoading(false));
   }, [id]);
 
-  // Related books from the same category or other popular books
-  const relatedBooks = useMemo(() => {
-    if (!bookData) return [];
-    return BOOKS.filter((b) => b.id !== bookData.book.id).slice(0, 4);
-  }, [bookData]);
+  const bookData = useMemo(() => {
+    if (!apiBook) return null;
+    return {
+      book: {
+        id: apiBook.id,
+        title: apiBook.title,
+        author: (apiBook.authors || []).join(", "),
+        category: apiBook.bookType || "General",
+        rating: apiBook.rating || 5.0,
+        reviewCount: apiBook.ratingNumber || 0,
+        price: apiBook.price || 0,
+        cover: apiBook.coverImage || "",
+        badge: "",
+        releasedAt: apiBook.createdAt.split("T")[0],
+      },
+      detail: {
+        publisher: "N/A", // Not all backend responses might have this easily mapped if it's JSON
+        synopsis: (apiBook.description || "No description available.").split("\n"),
+        pages: apiBook.pageNumber || 0,
+        language: "English",
+        isbn13: apiBook.isbn13 || "N/A",
+        dimensions: "Standard",
+        weight: "Standard",
+        quote: null,
+        reviews: [],
+      }
+    };
+  }, [apiBook]);
 
-  if (!bookData) {
+  
+
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <p className="text-openbook-500">Loading book details...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (!bookData || !apiBook) {
     return (
       <div className="min-h-screen bg-white">
         <Header />
@@ -70,7 +118,7 @@ export default function BookDetailPage() {
 
   const handleAddToCart = () => {
     for (let i = 0; i < quantity; i++) {
-      add(book.id);
+      add(book.id.toString());
     }
     setAddedToast(true);
     setTimeout(() => setAddedToast(false), 2400);
@@ -78,8 +126,13 @@ export default function BookDetailPage() {
 
   const handleBuyNow = () => {
     for (let i = 0; i < quantity; i++) {
-      add(book.id);
+      add(book.id.toString());
     }
+    navigate("/shopping-cart");
+  };
+
+  const handleBuyCopy = () => {
+    add(book.id.toString());
     navigate("/shopping-cart");
   };
 
@@ -295,18 +348,6 @@ export default function BookDetailPage() {
                     In Stock
                   </span>
                 </div>
-
-                {/* Quote block if available */}
-                {detail.quote && (
-                  <div className="mt-6 rounded-2xl border-l-4 border-openbook-500 bg-openbook-50/70 p-4">
-                    <p className="font-serif italic text-openbook-800">
-                      "{detail.quote.text}"
-                    </p>
-                    <p className="mt-1 text-xs font-semibold text-openbook-600">
-                      — {detail.quote.source}
-                    </p>
-                  </div>
-                )}
 
                 {/* Pricing section */}
                 <div className="mt-6 flex items-baseline gap-3">
@@ -541,97 +582,77 @@ export default function BookDetailPage() {
           </div>
         </section>
 
-        {/* Customer Reviews Section */}
-        <section className="mt-12 rounded-3xl border border-openbook-line bg-white p-6 shadow-sm sm:p-10">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between border-b border-openbook-line pb-8">
-            <div>
-              <p className="text-xs font-semibold tracking-widest text-openbook-500 uppercase">
-                Reader Feedback
-              </p>
-              <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-openbook-900">
-                Customer Reviews
+        {/* Physical Copies Section */}
+        {apiBook.availableCopies && apiBook.availableCopies.length > 0 && (
+          <section className="mt-12 rounded-3xl border border-openbook-line bg-white p-6 shadow-sm sm:p-10">
+            <div className="border-b border-openbook-line pb-6">
+              <h2 className="font-serif text-2xl font-bold text-openbook-900 sm:text-3xl">
+                Physical Copies Available
               </h2>
+              <p className="mt-2 text-openbook-600">Select a specific condition and price from our local inventory.</p>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="font-serif text-3xl font-bold text-openbook-900">
-                  {book.rating.toFixed(1)}
-                </p>
-                <p className="text-xs text-openbook-500">out of 5 stars</p>
-              </div>
-              <StarRating rating={book.rating} size={20} />
-            </div>
-          </div>
-
-          {/* Review List */}
-          <div className="mt-8 divide-y divide-openbook-line">
-            {detail.reviews.map((rev) => (
-              <article key={rev.id} className="py-6 first:pt-0 last:pb-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-openbook-200 text-sm font-bold text-openbook-800">
-                      {rev.author[0]}
+            
+            <div className="mt-6 space-y-4">
+              {apiBook.availableCopies.map((copy, idx) => (
+                <div key={idx} className="flex flex-col sm:flex-row items-center justify-between p-5 rounded-2xl border border-openbook-line bg-stone-50 hover:bg-stone-100 transition">
+                  <div className="flex items-start sm:items-center gap-4 w-full sm:w-auto mb-4 sm:mb-0">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-openbook-200 text-openbook-700">
+                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                      </svg>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-openbook-900">{rev.author}</p>
                       <div className="flex items-center gap-2">
-                        {rev.verified && (
-                          <span className="text-[11px] font-medium text-emerald-700">
-                            ✓ Verified Purchase
+                        <h3 className="font-bold text-openbook-900 text-lg">
+                          {copy.isNew ? "Brand New" : "Used"}
+                        </h3>
+                        {copy.isPlatformUpload && (
+                          <span className="rounded bg-openbook-100 px-2 py-0.5 text-[10px] font-bold text-openbook-700">
+                            Uploaded by Platform
                           </span>
                         )}
-                        <span className="text-xs text-openbook-400">•</span>
-                        <span className="text-xs text-openbook-500">{rev.date}</span>
                       </div>
+                      <p className="text-sm text-openbook-500 mt-1">{copy.amount} copies in stock</p>
                     </div>
                   </div>
-                  <StarRating rating={rev.rating} size={14} />
+                  
+                  <div className="flex items-center justify-between w-full sm:w-auto gap-6 sm:gap-10">
+                    <div className="flex flex-col items-end gap-2">
+                      {copy.buyPrice != null && (
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs font-semibold text-openbook-500 uppercase">Buy for</span>
+                          <span className="font-serif text-2xl font-bold text-openbook-900">${copy.buyPrice.toFixed(2)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleBuyCopy()}
+                            className="rounded-xl bg-openbook-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-openbook-700"
+                          >
+                            Add to Cart
+                          </button>
+                        </div>
+                      )}
+                      
+                      {copy.rentPrice != null && (
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs font-semibold text-openbook-500 uppercase">Rent for</span>
+                          <span className="font-serif text-2xl font-bold text-openbook-900">${copy.rentPrice.toFixed(2)}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleBuyCopy()}
+                            className="rounded-xl border border-openbook-600 px-4 py-2 text-xs font-semibold text-openbook-700 shadow-sm transition hover:bg-openbook-50"
+                          >
+                            Rent Book
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-
-                <h3 className="mt-3 text-base font-semibold text-openbook-900">{rev.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-openbook-700">{rev.content}</p>
-
-                <div className="mt-3 flex items-center gap-2 text-xs text-openbook-500">
-                  <span>Helpful?</span>
-                  <button
-                    type="button"
-                    className="cursor-pointer rounded border border-openbook-line px-2 py-0.5 hover:bg-openbook-100"
-                  >
-                    Yes ({rev.likes})
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* Recommended Books Section */}
-        {relatedBooks.length > 0 && (
-          <section className="mt-14">
-            <div className="flex items-baseline justify-between">
-              <div>
-                <p className="text-xs font-semibold tracking-widest text-openbook-500 uppercase">
-                  More Discoveries
-                </p>
-                <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-openbook-900">
-                  Readers Also Enjoyed
-                </h2>
-              </div>
-              <Link
-                to="/gallery"
-                className="text-sm font-semibold text-openbook-600 hover:text-openbook-800"
-              >
-                View all books →
-              </Link>
-            </div>
-
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {relatedBooks.map((relBook) => (
-                <BookCard key={relBook.id} book={relBook} />
               ))}
             </div>
           </section>
         )}
+
       </main>
     </div>
   );
