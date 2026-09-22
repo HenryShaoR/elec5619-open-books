@@ -21,11 +21,19 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.Author;
+import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
+import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
+import elec5619_lab07_group02.bookStore.repository.UserRepository;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class BookAdminServiceTest {
@@ -34,18 +42,34 @@ class BookAdminServiceTest {
 	private BookEditionRepository editions;
 
 	@Mock
+	private BookCopyRepository copies;
+
+	@Mock
 	private AuthorRepository authors;
 
+	@Mock
+	private elec5619_lab07_group02.bookStore.provider.BookProviderClient provider;
+
+	@Mock
+	private S3StorageService s3StorageService;
+
+	@Mock
+	private UserRepository users;
+
+	private AuthorService authorService;
+	private BookCopyService bookCopyService;
 	private BookAdminService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BookAdminService(editions, authors);
+		authorService = new AuthorService(authors);
+		bookCopyService = new BookCopyService(copies);
+		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
 		return new BookRequest(title, List.of(authorNames), isbn13, "", new BigDecimal("19.99"),
-				"PAPERBACK", 320, "A book.", "");
+				"PAPERBACK", 320, "A book.", "", "", "", java.util.List.of());
 	}
 
 	private void savesWhateverItIsGiven() {
@@ -108,15 +132,16 @@ class BookAdminServiceTest {
 	}
 
 	@Test
-	void refusesAnIsbnAlreadyInTheCatalogue() {
+	void reusesAnIsbnAlreadyInTheCatalogue() {
+		BookEdition existing = new BookEdition("Existing");
 		when(editions.existsByIsbn13("9780593135204")).thenReturn(true);
+		when(editions.findByIsbn13("9780593135204")).thenReturn(Optional.of(existing));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
 
-		assertThatThrownBy(() -> service.add(request("James", "9780593135204", "Everett")))
-				.isInstanceOf(BookAdminException.class)
-				.extracting(e -> ((BookAdminException) e).getStatus())
-				.isEqualTo(HttpStatus.CONFLICT);
+		BookEdition result = service.add(request("James", "9780593135204", "Everett"));
 
-		verify(editions, never()).saveAndFlush(any());
+		assertThat(result).isSameAs(existing);
+		verify(editions).saveAndFlush(existing);
 	}
 
 	@Test
@@ -163,4 +188,311 @@ class BookAdminServiceTest {
 				.isInstanceOf(BookAdminException.class)
 				.hasMessageContaining("copies of this book listed");
 	}
+
+	@Test
+	void searchCandidatesReturnsLocalCandidateWhenIsbnExistsInDatabase() {
+		BookEdition edition = new BookEdition("Dune");
+		edition.setIsbn13("9780441172719");
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(edition));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("9780441172719", 10);
+
+		assertThat(results).hasSize(1);
+		assertThat(results.get(0).title()).isEqualTo("Dune");
+		assertThat(results.get(0).provider()).isEqualTo("Local Database");
+		verify(provider, never()).findByIsbn(any());
+		verify(provider, never()).search(any(), org.mockito.ArgumentMatchers.anyInt());
+	}
+
+	@Test
+	void searchCandidatesFallsBackToProviderWhenIsbnNotInDatabase() {
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(book));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("9780441172719", 10);
+
+		assertThat(results).containsExactly(book);
+		verify(provider).findByIsbn("9780441172719");
+	}
+
+	@Test
+	void searchCandidatesQueriesProviderDirectlyForTitleQuery() {
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.search("Dune", 10)).thenReturn(List.of(book));
+
+		List<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> results =
+				service.searchCandidates("Dune", 10);
+
+		assertThat(results).containsExactly(book);
+		verify(editions, never()).findByIsbnAny(any());
+	}
+
+	@Test
+	void addUploadsCoverToS3WhenProvided() {
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		savesWhateverItIsGiven();
+
+		when(s3StorageService.uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204"))
+				.thenReturn("/api/books/covers/9780593135204.jpg");
+
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg", "", "", java.util.List.of());
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
+		verify(s3StorageService).uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204");
+	}
+
+	@Test
+	void listCopiesReturnsMappedAdminCopies() {
+		BookEdition edition = new BookEdition("Dune");
+		ReflectionTestUtils.setField(edition, "id", 10L);
+		edition.setIsbn13("9780441172719");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), new BigDecimal("5.00"));
+		ReflectionTestUtils.setField(copy, "id", 100L);
+
+		when(copies.findAllWithDetails(any(Sort.class))).thenReturn(List.of(copy));
+
+		List<AdminCopyResponse> result = service.listCopies();
+
+		assertThat(result).hasSize(1);
+		AdminCopyResponse resp = result.get(0);
+		assertThat(resp.id()).isEqualTo(100L);
+		assertThat(resp.editionId()).isEqualTo(10L);
+		assertThat(resp.title()).isEqualTo("Dune");
+		assertThat(resp.isbn13()).isEqualTo("9780441172719");
+		assertThat(resp.isNew()).isTrue();
+		assertThat(resp.buyPrice()).isEqualByComparingTo("25.00");
+		assertThat(resp.rentPrice()).isEqualByComparingTo("5.00");
+		assertThat(resp.uploadedByEmail()).isEqualTo("admin@bookstore.com");
+	}
+
+	@Test
+	void removeCopyDeletesExistingCopy() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), null);
+		when(copies.findById(100L)).thenReturn(Optional.of(copy));
+
+		service.removeCopy(100L);
+
+		verify(copies).delete(copy);
+	}
+
+	@Test
+	void removeCopyThrowsNotFoundWhenCopyDoesNotExist() {
+		when(copies.findById(999L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.removeCopy(999L))
+				.isInstanceOf(BookAdminException.class)
+				.extracting(e -> ((BookAdminException) e).getStatus())
+				.isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void addWithCopiesCreatesBookCopiesWithAdminAsUploader() {
+		savesWhateverItIsGiven();
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		User admin = new User("admin@test.com", "hash", "salt", "AdminUser");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.of(admin));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 3);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getCopies()).hasSize(3);
+		for (BookCopy c : saved.getCopies()) {
+			assertThat(c.getEdition()).isSameAs(saved);
+			assertThat(c.getUploadedBy()).isSameAs(admin);
+			assertThat(c.isNew()).isTrue();
+			assertThat(c.getBuyPrice()).isEqualByComparingTo("20.00");
+			assertThat(c.getRentPrice()).isEqualByComparingTo("5.00");
+		}
+	}
+
+	@Test
+	void addWithExplicitAdminUsesProvidedAdmin() {
+		savesWhateverItIsGiven();
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		User specificAdmin = new User("specific@test.com", "hash", "salt", "SpecificAdmin");
+		ReflectionTestUtils.setField(specificAdmin, "role", User.Role.ADMIN);
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		BookEdition saved = service.add(req, specificAdmin);
+
+		assertThat(saved.getCopies()).hasSize(1);
+		assertThat(saved.getCopies().iterator().next().getUploadedBy()).isSameAs(specificAdmin);
+		verify(users, never()).findFirstByRole(any());
+	}
+
+	@Test
+	void addWithCopiesThrowsWhenNoAdminUserExists() {
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.empty());
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		assertThatThrownBy(() -> service.add(req))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("No ADMIN user found");
+	}
+
+	@Test
+	void searchCandidatesReturnsEmptyOnNullOrBlankQuery() {
+		assertThat(service.searchCandidates(null, 10)).isEmpty();
+		assertThat(service.searchCandidates("", 10)).isEmpty();
+		assertThat(service.searchCandidates("   ", 10)).isEmpty();
+	}
+
+	@Test
+	void lookupCandidateByIsbnReturnsEmptyForInvalidIsbn() {
+		assertThat(service.lookupCandidateByIsbn(null)).isEmpty();
+		assertThat(service.lookupCandidateByIsbn("")).isEmpty();
+		assertThat(service.lookupCandidateByIsbn("invalid-isbn-123")).isEmpty();
+	}
+
+	@Test
+	void lookupCandidateByIsbnFindsLocalBookWithAndWithoutPublishDate() {
+		BookEdition editionWithDate = new BookEdition("Dune");
+		editionWithDate.setIsbn13("9780441172719");
+		editionWithDate.setPublishDate(java.time.Instant.parse("1965-08-01T00:00:00Z"));
+		editionWithDate.setAuthors(java.util.Set.of(new Author("Frank Herbert")));
+		editionWithDate.setPublisher("\"Ace Books\"");
+
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(editionWithDate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> resultWithDate =
+				service.lookupCandidateByIsbn("9780441172719");
+
+		assertThat(resultWithDate).isPresent();
+		assertThat(resultWithDate.get().title()).isEqualTo("Dune");
+		assertThat(resultWithDate.get().publishYear()).isEqualTo("1965");
+		assertThat(resultWithDate.get().provider()).isEqualTo("Local Database");
+
+		BookEdition editionWithoutDate = new BookEdition("Dune Messiah");
+		editionWithoutDate.setIsbn13("9780441172696");
+		editionWithoutDate.setAuthors(java.util.Set.of());
+		when(editions.findByIsbnAny("9780441172696")).thenReturn(Optional.of(editionWithoutDate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> resultWithoutDate =
+				service.lookupCandidateByIsbn("9780441172696");
+
+		assertThat(resultWithoutDate).isPresent();
+		assertThat(resultWithoutDate.get().publishYear()).isNull();
+	}
+
+	@Test
+	void lookupCandidateByIsbnFallsBackToExternalProviderWhenNotInDatabase() {
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto candidate =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(candidate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> result =
+				service.lookupCandidateByIsbn("978-0-441-17271-9");
+
+		assertThat(result).contains(candidate);
+	}
+
+	@Test
+	void listReturnsAllEditionsOrdered() {
+		BookEdition edition = new BookEdition("Test Book");
+		when(editions.findAllWithAuthors(any(Sort.class))).thenReturn(List.of(edition));
+
+		List<BookEdition> result = service.list();
+
+		assertThat(result).containsExactly(edition);
+		verify(editions).findAllWithAuthors(any(Sort.class));
+	}
+
+	@Test
+	void addWithInvalidPublishYearAndEscapedPublisher() {
+		savesWhateverItIsGiven();
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest(
+				"Custom Book",
+				List.of("Author One"),
+				"", // no ISBN
+				"",
+				new BigDecimal("15.00"),
+				"PAPERBACK",
+				200,
+				"A test book",
+				"",
+				"NOT_A_VALID_YEAR", // invalid year
+				"O'Reilly \"Publishing\" \\ Co", // publisher with quotes and backslashes
+				List.of()
+		);
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getPublishDate()).isNull();
+		assertThat(saved.getPublisher()).isEqualTo("\"O'Reilly \\\"Publishing\\\" \\\\ Co\"");
+	}
+
+	@Test
+	void addWithValidPublishYearAndS3CoverWithoutIsbn() {
+		savesWhateverItIsGiven();
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		when(s3StorageService.uploadImageFromUrl(org.mockito.ArgumentMatchers.eq("https://example.com/cover.jpg"), org.mockito.ArgumentMatchers.startsWith("book_")))
+				.thenReturn("/api/books/covers/book_123.jpg");
+
+		BookRequest req = new BookRequest(
+				"Custom Book",
+				List.of("Author One"),
+				"", // no ISBN
+				"",
+				new BigDecimal("15.00"),
+				"PAPERBACK",
+				200,
+				"A test book",
+				"https://example.com/cover.jpg",
+				"2022", // valid year
+				"Normal Publisher",
+				List.of()
+		);
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getPublishDate()).isEqualTo(java.time.Instant.parse("2022-01-01T00:00:00Z"));
+		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/book_123.jpg");
+	}
 }
+

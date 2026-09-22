@@ -57,4 +57,11 @@ class EmailTemplateTest {
 				.contains("&lt;script&gt;")
 				.contains("&#39;xss&#39;");
 	}
+
+	@Test
+	void handlesNullValuesSafelyInEscape() {
+		EmailContent content = EmailTemplate.render("Heading", null, "Body", "Button", "http://test", null);
+		assertThat(content.html()).isNotNull();
+		assertThat(content.plainText()).isNotNull();
+	}
 }

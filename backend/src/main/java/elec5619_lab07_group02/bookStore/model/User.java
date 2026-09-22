@@ -140,6 +140,10 @@ public class User {
 		this.status = Status.ACTIVE;
 	}
 
+	public void delete() {
+		this.status = Status.DELETED;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}

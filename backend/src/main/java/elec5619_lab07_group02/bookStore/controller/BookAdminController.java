@@ -10,10 +10,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
+import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
+import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.security.AdminAccess;
 import elec5619_lab07_group02.bookStore.service.BookAdminService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,9 +31,30 @@ public class BookAdminController {
 	private final BookAdminService bookAdminService;
 	private final AdminAccess adminAccess;
 
-	public BookAdminController(BookAdminService bookAdminService, AdminAccess adminAccess) {
+	public BookAdminController(
+			BookAdminService bookAdminService,
+			AdminAccess adminAccess) {
 		this.bookAdminService = bookAdminService;
 		this.adminAccess = adminAccess;
+	}
+
+	@GetMapping("/external/search")
+	public ResponseEntity<List<BookCandidateDto>> searchExternal(
+			@RequestParam String q,
+			@RequestParam(defaultValue = "10") int limit,
+			HttpServletRequest request) {
+		adminAccess.require(request);
+		return ResponseEntity.ok(bookAdminService.searchCandidates(q, limit));
+	}
+
+	@GetMapping("/external/isbn/{isbn}")
+	public ResponseEntity<BookCandidateDto> lookupByIsbn(
+			@PathVariable String isbn,
+			HttpServletRequest request) {
+		adminAccess.require(request);
+		return bookAdminService.lookupCandidateByIsbn(isbn)
+				.map(ResponseEntity::ok)
+				.orElseGet(() -> ResponseEntity.notFound().build());
 	}
 
 	@GetMapping
@@ -42,10 +67,10 @@ public class BookAdminController {
 	@PostMapping
 	public ResponseEntity<BookResponse> add(
 			@Valid @RequestBody BookRequest book, HttpServletRequest request) {
-		adminAccess.require(request);
+		elec5619_lab07_group02.bookStore.model.User admin = adminAccess.require(request);
 
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(BookResponse.from(bookAdminService.add(book)));
+				.body(BookResponse.from(bookAdminService.add(book, admin)));
 	}
 
 	@DeleteMapping("/{id}")
@@ -53,6 +78,19 @@ public class BookAdminController {
 		adminAccess.require(request);
 
 		bookAdminService.remove(id);
+		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/copies")
+	public ResponseEntity<List<AdminCopyResponse>> listCopies(HttpServletRequest request) {
+		adminAccess.require(request);
+		return ResponseEntity.ok(bookAdminService.listCopies());
+	}
+
+	@DeleteMapping("/copies/{id}")
+	public ResponseEntity<Void> removeCopy(@PathVariable long id, HttpServletRequest request) {
+		adminAccess.require(request);
+		bookAdminService.removeCopy(id);
 		return ResponseEntity.noContent().build();
 	}
 }

@@ -3,6 +3,8 @@ package elec5619_lab07_group02.bookStore.repository;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 
@@ -11,4 +13,13 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 	Optional<BookEdition> findByIsbn13(String isbn13);
 
 	boolean existsByIsbn13(String isbn13);
+
+	@Query("SELECT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE e.isbn13 = :isbn OR e.isbn10 = :isbn")
+	Optional<BookEdition> findByIsbnAny(@Param("isbn") String isbn);
+
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.copies c WHERE c.available = true")
+	java.util.List<BookEdition> findAvailable(org.springframework.data.domain.Sort sort);
+
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors")
+	java.util.List<BookEdition> findAllWithAuthors(org.springframework.data.domain.Sort sort);
 }

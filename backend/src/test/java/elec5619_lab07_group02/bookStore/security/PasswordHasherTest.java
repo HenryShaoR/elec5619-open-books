@@ -48,5 +48,6 @@ class PasswordHasherTest {
 		// nullable, so this must not throw.
 		assertThat(hasher.matches("anything", null, null)).isFalse();
 		assertThat(hasher.matches(null, "abc", "def")).isFalse();
+		assertThat(hasher.matches("anything", "abc", null)).isFalse();
 	}
 }

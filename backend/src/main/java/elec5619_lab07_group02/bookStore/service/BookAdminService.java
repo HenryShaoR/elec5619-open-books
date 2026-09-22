@@ -1,8 +1,7 @@
 package elec5619_lab07_group02.bookStore.service;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,18 +11,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
+import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
-import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
-import elec5619_lab07_group02.bookStore.repository.AuthorRepository;
+import elec5619_lab07_group02.bookStore.model.User;
+import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
+import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 /**
  * The catalogue half of the admin console: what books exist on the platform.
  *
- * <p>This manages editions, not copies. Adding a book here says "this title
- * exists and here is its cover and blurb"; it does not put anybody's
- * second-hand copy up for sale, which is what {@code book_copies} is for.
+ * <p>This manages editions and coordinates with {@link AuthorService} and
+ * {@link BookCopyService} for author and physical copy inventory.
  */
 @Service
 public class BookAdminService {
@@ -31,44 +32,164 @@ public class BookAdminService {
 	private static final Logger log = LoggerFactory.getLogger(BookAdminService.class);
 
 	private final BookEditionRepository editions;
-	private final AuthorRepository authors;
+	private final BookCopyService bookCopyService;
+	private final AuthorService authorService;
+	private final BookProviderClient bookProviderClient;
+	private final S3StorageService s3StorageService;
+	private final UserRepository users;
 
-	public BookAdminService(BookEditionRepository editions, AuthorRepository authors) {
+	public BookAdminService(
+			BookEditionRepository editions,
+			BookCopyService bookCopyService,
+			AuthorService authorService,
+			BookProviderClient bookProviderClient,
+			S3StorageService s3StorageService,
+			UserRepository users) {
 		this.editions = editions;
-		this.authors = authors;
+		this.bookCopyService = bookCopyService;
+		this.authorService = authorService;
+		this.bookProviderClient = bookProviderClient;
+		this.s3StorageService = s3StorageService;
+		this.users = users;
 	}
 
-	/** The whole catalogue, newest first. Unpaged while it is small. */
+	/**
+	 * Searches for candidate books:
+	 * - If the query is an ISBN, checks the local database first. If found, returns it directly.
+	 *   If not found in the local database, queries the external provider by ISBN.
+	 * - If the query is free text (e.g. title/author), queries the external provider directly.
+	 */
+	@Transactional(readOnly = true)
+	public List<BookCandidateDto> searchCandidates(String query, int limit) {
+		if (query == null || query.trim().isEmpty()) {
+			return List.of();
+		}
+
+		String trimmed = query.trim();
+		String cleaned = BookProviderClient.cleanIsbn(trimmed);
+		boolean isIsbn = cleaned != null && (BookProviderClient.isValidIsbn10(cleaned) || BookProviderClient.isValidIsbn13(cleaned));
+
+		if (isIsbn) {
+			Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+			if (local.isPresent()) {
+				return List.of(mapToLocalCandidate(local.get()));
+			}
+			return bookProviderClient.findByIsbn(cleaned).map(List::of).orElse(List.of());
+		}
+
+		return bookProviderClient.search(trimmed, limit);
+	}
+
+	/**
+	 * Direct candidate lookup by ISBN:
+	 * Checks the local database first; if absent, falls back to the external provider.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<BookCandidateDto> lookupCandidateByIsbn(String isbn) {
+		String cleaned = BookProviderClient.cleanIsbn(isbn);
+		if (cleaned == null || (!BookProviderClient.isValidIsbn10(cleaned) && !BookProviderClient.isValidIsbn13(cleaned))) {
+			return Optional.empty();
+		}
+
+		Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+		if (local.isPresent()) {
+			return Optional.of(mapToLocalCandidate(local.get()));
+		}
+
+		return bookProviderClient.findByIsbn(cleaned);
+	}
+
+	private BookCandidateDto mapToLocalCandidate(BookEdition edition) {
+		List<String> authors = edition.getAuthors().stream()
+				.map(elec5619_lab07_group02.bookStore.model.Author::getName)
+				.toList();
+
+		String year = null;
+		if (edition.getPublishDate() != null) {
+			year = String.valueOf(edition.getPublishDate().atZone(java.time.ZoneOffset.UTC).getYear());
+		}
+
+		return new BookCandidateDto(
+				edition.getTitle(),
+				authors,
+				edition.getIsbn13(),
+				edition.getIsbn10(),
+				edition.getPageNumber(),
+				edition.getDescription(),
+				edition.getCoverImage(),
+				year,
+				edition.getPublisher(),
+				"Local Database");
+	}
+
+	/** The whole catalogue, newest first with authors eagerly loaded. */
 	@Transactional(readOnly = true)
 	public List<BookEdition> list() {
-		return editions.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
+		return editions.findAllWithAuthors(Sort.by(Sort.Direction.DESC, "createdAt"));
 	}
 
 	@Transactional
 	public BookEdition add(BookRequest request) {
+		return add(request, null);
+	}
+
+	@Transactional
+	public BookEdition add(BookRequest request, User adminUser) {
 		String isbn13 = blankToNull(request.isbn13());
 
+		BookEdition edition;
+
 		if (isbn13 != null && editions.existsByIsbn13(isbn13)) {
-			throw BookAdminException.isbnAlreadyListed();
+			// Instead of throwing an error, retrieve the existing edition
+			edition = editions.findByIsbn13(isbn13).orElseThrow();
+		} else {
+			String rawCover = blankToNull(request.coverImage());
+			String storedCover = rawCover;
+			if (rawCover != null && s3StorageService.isConfigured()) {
+				String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
+				storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
+			}
+
+			edition = new BookEdition(request.title().trim());
+			edition.setIsbn13(isbn13);
+			edition.setIsbn10(blankToNull(request.isbn10()));
+			edition.setPrice(request.price());
+			edition.setBookType(blankToNull(request.bookType()));
+			edition.setPageNumber(request.pageNumber());
+			edition.setDescription(blankToNull(request.description()));
+			edition.setCoverImage(storedCover);
+			edition.setAuthors(authorService.resolveAuthors(request.authors()));
+
+			String publishYear = blankToNull(request.publishYear());
+			if (publishYear != null) {
+				try {
+					int year = Integer.parseInt(publishYear);
+					edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
+				} catch (Exception e) {
+					log.warn("Invalid publish year: {}", publishYear);
+				}
+			}
+
+			String publisher = blankToNull(request.publisher());
+			if (publisher != null) {
+				edition.setPublisher(formatPublisherJson(publisher));
+			}
 		}
 
-		BookEdition edition = new BookEdition(request.title().trim());
-		edition.setIsbn13(isbn13);
-		edition.setIsbn10(blankToNull(request.isbn10()));
-		edition.setPrice(request.price());
-		edition.setBookType(blankToNull(request.bookType()));
-		edition.setPageNumber(request.pageNumber());
-		edition.setDescription(blankToNull(request.description()));
-		edition.setCoverImage(blankToNull(request.coverImage()));
-		edition.setAuthors(resolveAuthors(request.authors()));
+		if (request.copies() != null && !request.copies().isEmpty()) {
+			User uploader = adminUser;
+			if (uploader == null) {
+				uploader = users.findFirstByRole(User.Role.ADMIN)
+						.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
+			}
+			bookCopyService.createCopies(edition, uploader, request.copies());
+		}
 
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);
 			log.info("Added edition {} — {}", saved.getId(), saved.getTitle());
 			return saved;
 		} catch (DataIntegrityViolationException e) {
-			// Two admins adding the same ISBN at once: both passed the check
-			// above, and the unique index decides.
 			throw BookAdminException.isbnAlreadyListed();
 		}
 	}
@@ -82,28 +203,24 @@ public class BookAdminService {
 			editions.delete(edition);
 			editions.flush();
 		} catch (DataIntegrityViolationException e) {
-			// book_copies points here with no ON DELETE rule, so the database
-			// refuses rather than orphaning someone's listing.
 			throw BookAdminException.stillHasCopies();
 		}
 
 		log.info("Removed edition {} — {}", editionId, edition.getTitle());
 	}
 
-	/**
-	 * Turns author names into rows, reusing any that already exist.
-	 *
-	 * <p>Matching is case-insensitive, so re-typing a name in different case
-	 * does not slowly fill the table with near-duplicates.
-	 */
-	private Set<Author> resolveAuthors(List<String> names) {
-		Set<Author> resolved = new LinkedHashSet<>();
-		for (String raw : names) {
-			String name = raw.trim();
-			resolved.add(authors.findByNameIgnoringCase(name)
-					.orElseGet(() -> authors.save(new Author(name))));
-		}
-		return resolved;
+	@Transactional(readOnly = true)
+	public List<AdminCopyResponse> listCopies() {
+		return bookCopyService.listCopies();
+	}
+
+	@Transactional
+	public void removeCopy(long copyId) {
+		bookCopyService.removeCopy(copyId);
+	}
+
+	private static String formatPublisherJson(String publisher) {
+		return "\"" + publisher.trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 	}
 
 	private static String blankToNull(String value) {

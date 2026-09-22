@@ -42,5 +42,11 @@ public record BookRequest(
 
 		String description,
 
-		@Size(max = 2000) String coverImage) {
+		@Size(max = 2000) String coverImage,
+
+		String publishYear,
+
+		String publisher,
+
+		List<CopyRequest> copies) {
 }

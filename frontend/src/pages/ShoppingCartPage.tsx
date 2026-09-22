@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "../components/Header";
-import { BOOKS } from "../data/books";
+import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
+import {ShoppingBag} from "lucide-react";
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -10,14 +12,40 @@ const currency = new Intl.NumberFormat("en-US", {
 
 export default function ShoppingCartPage() {
   const { items, count, updateQuantity, remove, clear } = useCart();
+  const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchBooks()
+      .then((data) => {
+        if (active) {
+          setCatalogue(data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const cartBooks = items
     .map((item) => {
-      const book = BOOKS.find((candidate) => candidate.id === item.bookId);
+      const book = catalogue.find((candidate) => String(candidate.id) === item.bookId);
       return book ? { ...item, book } : null;
     })
-    .filter((item) => item !== null);
+    .filter((item): item is (typeof items[number] & { book: BookResponse }) => item !== null);
 
-  const subtotal = cartBooks.reduce((total, item) => total + item.book.price * item.quantity, 0);
+  const subtotal = cartBooks.reduce(
+    (total, item) => total + (item.book.price ?? 0) * item.quantity,
+    0
+  );
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
   const tax = subtotal * 0.08;
   const total = subtotal + shipping + tax;
@@ -44,9 +72,14 @@ export default function ShoppingCartPage() {
           </Link>
         </div>
 
-        {cartBooks.length === 0 ? (
+        {loading ? (
+          <div className="my-24 flex flex-col items-center justify-center gap-3">
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
+            <p className="text-sm font-medium text-openbook-600">Loading your cart…</p>
+          </div>
+        ) : cartBooks.length === 0 ? (
           <section className="mx-auto flex max-w-xl flex-col items-center py-24 text-center">
-            <ShoppingBagIcon className="h-16 w-16 text-openbook-500" />
+            <ShoppingBag className="h-16 w-16 text-openbook-500" />
             <h2 className="mt-5 font-serif text-3xl font-bold text-openbook-900">
               Your cart is empty
             </h2>
@@ -63,75 +96,98 @@ export default function ShoppingCartPage() {
         ) : (
           <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_360px]">
             <section aria-label="Cart items" className="space-y-5">
-              {cartBooks.map(({ book, quantity }) => (
-                <article
-                  key={book.id}
-                  className="grid gap-4 border-b border-openbook-line pb-5 sm:grid-cols-[96px_minmax(0,1fr)_auto]"
-                >
-                  <div
-                    className={`flex h-36 w-24 flex-col justify-end rounded-lg bg-linear-to-b p-3 ${book.cover}`}
+              {cartBooks.map(({ book, quantity }) => {
+                const authorsText = book.authors?.length
+                  ? book.authors.join(", ")
+                  : "Unknown Author";
+                const itemPrice = book.price ?? 0;
+
+                return (
+                  <article
+                    key={book.id}
+                    className="grid gap-4 border-b border-openbook-line pb-5 sm:grid-cols-[96px_minmax(0,1fr)_auto]"
                   >
-                    <p className="font-serif text-sm leading-tight font-bold text-white">
-                      {book.title}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold tracking-[0.14em] text-openbook-500 uppercase">
-                      {book.category}
-                    </p>
-                    <h2 className="mt-1 font-serif text-2xl font-bold text-openbook-900">
-                      {book.title}
-                    </h2>
-                    <p className="mt-1 text-[15px] text-openbook-500">{book.author}</p>
-                    <p className="mt-4 text-lg font-semibold text-openbook-900">
-                      {currency.format(book.price)}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
-                    <div className="flex items-center rounded-lg border border-openbook-line">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(book.id, quantity - 1)}
-                        className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                        aria-label={`Decrease quantity of ${book.title}`}
-                      >
-                        -
-                      </button>
-                      <span className="flex h-10 min-w-10 items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
-                        {quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(book.id, quantity + 1)}
-                        className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                        aria-label={`Increase quantity of ${book.title}`}
-                      >
-                        +
-                      </button>
+                    {/* Book Cover Thumbnail */}
+                    <div className="h-36 w-24 overflow-hidden rounded-lg border border-openbook-line bg-openbook-50 flex items-center justify-center shadow-xs">
+                      {book.coverImage ? (
+                        <img
+                          src={book.coverImage}
+                          alt={book.title}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col justify-end bg-gradient-to-br from-openbook-800 to-openbook-950 p-2.5 text-white">
+                          <p className="font-sans text-[11px] font-bold leading-tight line-clamp-2">
+                            {book.title}
+                          </p>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="text-right">
-                      <p className="font-semibold text-openbook-900">
-                        {currency.format(book.price * quantity)}
+                    <div className="min-w-0">
+                      {book.bookType && (
+                        <p className="text-xs font-semibold tracking-[0.14em] text-openbook-500 uppercase">
+                          {book.bookType}
+                        </p>
+                      )}
+                      <h2 className="mt-1 font-sans text-xl font-bold text-openbook-900 line-clamp-2">
+                        <Link to={`/gallery/view/${book.id}`} className="hover:underline">
+                          {book.title}
+                        </Link>
+                      </h2>
+                      <p className="mt-1 text-[14px] text-openbook-600">{authorsText}</p>
+                      <p className="mt-3 text-lg font-bold text-openbook-900">
+                        {currency.format(itemPrice)}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => remove(book.id)}
-                        className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
-                      >
-                        Remove
-                      </button>
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
+                      <div className="flex items-center rounded-lg border border-openbook-line">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(String(book.id), quantity - 1)}
+                          className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                          aria-label={`Decrease quantity of ${book.title}`}
+                        >
+                          -
+                        </button>
+                        <span className="flex h-10 min-w-10 items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(String(book.id), quantity + 1)}
+                          className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                          aria-label={`Increase quantity of ${book.title}`}
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="font-semibold text-openbook-900">
+                          {currency.format(itemPrice * quantity)}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => remove(String(book.id))}
+                          className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </section>
 
             <aside className="h-fit rounded-lg border border-openbook-line bg-openbook-50 p-6">
               <div className="flex items-center gap-3">
-                <ShoppingBagIcon className="h-7 w-7 text-openbook-600" />
+                <ShoppingBag className="h-7 w-7 text-openbook-600" />
                 <h2 className="font-serif text-2xl font-bold text-openbook-900">
                   Order summary
                 </h2>
@@ -180,23 +236,5 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
       <dt className="text-openbook-500">{label}</dt>
       <dd className="font-semibold text-openbook-900">{value}</dd>
     </div>
-  );
-}
-
-function ShoppingBagIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z" />
-      <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-    </svg>
   );
 }

@@ -6,7 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +19,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 /**
@@ -26,10 +29,8 @@ import jakarta.persistence.Table;
  * live here; condition, asking price and owner belong to one listing and live
  * on {@code book_copies}.
  *
- * <p>The {@code publisher} JSONB column is deliberately not mapped. Nothing
- * reads it yet, and Hibernate's validator only checks that mapped columns
- * exist — an unmapped one costs nothing, while mapping JSON would drag in a
- * type contributor for a field no feature asks for.
+ *
+ * <p>The {@code publisher} column is mapped as JSON to match the database schema.
  */
 @Entity
 @Table(name = "book_edition")
@@ -51,6 +52,10 @@ public class BookEdition {
 
 	@Column(name = "publish_date")
 	private Instant publishDate;
+
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(columnDefinition = "jsonb")
+	private String publisher;
 
 	@Column(columnDefinition = "text")
 	private String description;
@@ -91,6 +96,9 @@ public class BookEdition {
 			joinColumns = @JoinColumn(name = "edition_id"),
 			inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private Set<Author> authors = new LinkedHashSet<>();
+
+	@OneToMany(mappedBy = "edition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+	private java.util.List<BookCopy> copies = new java.util.ArrayList<>();
 
 	protected BookEdition() {
 		// required by JPA
@@ -134,6 +142,14 @@ public class BookEdition {
 
 	public void setPublishDate(Instant publishDate) {
 		this.publishDate = publishDate;
+	}
+
+	public String getPublisher() {
+		return publisher;
+	}
+
+	public void setPublisher(String publisher) {
+		this.publisher = publisher;
 	}
 
 	public String getDescription() {
@@ -202,5 +218,13 @@ public class BookEdition {
 
 	public void setAuthors(Set<Author> authors) {
 		this.authors = authors;
+	}
+
+	public java.util.List<BookCopy> getCopies() {
+		return copies;
+	}
+
+	public void setCopies(java.util.List<BookCopy> copies) {
+		this.copies = copies;
 	}
 }

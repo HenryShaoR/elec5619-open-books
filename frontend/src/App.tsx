@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AdminPage from "./pages/admin/AdminPage";
-import AdminSignInPage from "./pages/admin/AdminSignInPage";
+import AddBookPage from "./pages/admin/AddBookPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -18,8 +18,8 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-      <Route path="/admin/login" element={<AdminSignInPage />} />
       <Route path="/admin" element={<AdminPage />} />
+      <Route path="/admin/books/add" element={<AddBookPage />} />
       <Route path="*" element={<Navigate to="/gallery" replace />} />
     </Routes>
   );

@@ -1,33 +1,21 @@
 import { post, send, type UserResponse } from "./auth";
+import type {
+  BookResponse,
+  AdminCopyResponse,
+  BookPayload,
+  BookCandidate,
+  CopyRequest,
+  GroupedCopy,
+} from "../types/book";
 
-/** A catalogue entry, as the admin console sees it. */
-export interface BookResponse {
-  id: number;
-  title: string;
-  authors: string[];
-  isbn13: string | null;
-  isbn10: string | null;
-  price: number | null;
-  bookType: string | null;
-  pageNumber: number | null;
-  description: string | null;
-  coverImage: string | null;
-  rating: number | null;
-  ratingNumber: number;
-  createdAt: string;
-}
-
-export interface BookPayload {
-  title: string;
-  authors: string[];
-  isbn13: string;
-  isbn10: string;
-  price: number | null;
-  bookType: string;
-  pageNumber: number | null;
-  description: string;
-  coverImage: string;
-}
+export type {
+  BookResponse,
+  AdminCopyResponse,
+  BookPayload,
+  BookCandidate,
+  CopyRequest,
+  GroupedCopy,
+};
 
 // ---------- catalogue ----------
 
@@ -41,6 +29,23 @@ export function addBook(book: BookPayload): Promise<BookResponse> {
 
 export function removeBook(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/${id}`);
+}
+
+export function listCopies(): Promise<AdminCopyResponse[]> {
+  return send<AdminCopyResponse[]>("GET", "/api/admin/books/copies");
+}
+
+export function removeCopy(id: number): Promise<void> {
+  return send<void>("DELETE", `/api/admin/books/copies/${id}`);
+}
+
+export function searchExternalBooks(query: string, limit: number = 10): Promise<BookCandidate[]> {
+  const params = new URLSearchParams({ q: query, limit: String(limit) });
+  return send<BookCandidate[]>("GET", `/api/admin/books/external/search?${params.toString()}`);
+}
+
+export function lookupExternalBookByIsbn(isbn: string): Promise<BookCandidate> {
+  return send<BookCandidate>("GET", `/api/admin/books/external/isbn/${encodeURIComponent(isbn)}`);
 }
 
 // ---------- accounts ----------

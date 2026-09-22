@@ -1,0 +1,212 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import type { AdminCopyResponse, GroupedCopy } from "../../types/book";
+import { ConfirmModal } from "../../components/ConfirmModal";
+import { AdminTableShell } from "../../components/admin/AdminTableShell";
+import { groupCopies } from "../../utils/copies";
+import {BookOpen, Plus, X} from "lucide-react";
+
+export function CopiesPanel({
+  copies,
+  onRemove,
+}: {
+  copies: AdminCopyResponse[];
+  onRemove: (id: number) => Promise<void>;
+}) {
+  const [copyToDelete, setCopyToDelete] = useState<GroupedCopy | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const groupedCopies: GroupedCopy[] = useMemo(() => groupCopies(copies), [copies]);
+
+  const handleConfirmDelete = async () => {
+    if (!copyToDelete || copyToDelete.copyIds.length === 0) return;
+    setDeleting(true);
+    try {
+      await onRemove(copyToDelete.copyIds[0]);
+      setCopyToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const actionButton = (
+    <Link
+      to="/admin/books/add"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700"
+    >
+      <Plus className="h-4 w-4" />
+      <span>Add Book Copy</span>
+    </Link>
+  );
+
+  const emptyState = (
+    <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
+      <BookOpen className="mx-auto h-12 w-12 text-openbook-300" />
+      <p className="mt-3 text-base font-semibold text-openbook-800">No book copies in stock</p>
+      <p className="mt-1 text-sm text-openbook-500">
+        Use the "Add Book Copy" button above to add new inventory into the store.
+      </p>
+    </div>
+  );
+
+  return (
+    <>
+      <AdminTableShell
+        title="Current Books in Stock"
+        subtitle="Physical book copies currently available or listed in the bookstore."
+        action={actionButton}
+        isEmpty={groupedCopies.length === 0}
+        emptyState={emptyState}
+      >
+        <table className="w-full text-left border-collapse text-[14px]">
+          <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
+            <tr>
+              <th className="px-4 py-3.5 text-left font-semibold">Uploader</th>
+              <th className="px-4 py-3.5 text-left font-semibold">Title</th>
+              <th className="w-35 px-3 py-3.5 text-center font-semibold whitespace-nowrap">ISBN-13</th>
+              <th className="w-24 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">Condition</th>
+              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">Buy Price</th>
+              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">Rent Price</th>
+              <th className="w-31.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">Status</th>
+              <th className="w-21.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">In Stock</th>
+              <th className="w-15 px-2 py-3.5" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-openbook-line/50">
+            {groupedCopies.map((group) => (
+              <tr
+                key={group.copyIds[0]}
+                className="transition-colors hover:bg-openbook-50/40"
+              >
+                {/* Uploader */}
+                <td className="px-4 py-3.5 text-left text-xs font-mono text-openbook-600">
+                  <span className="inline-block max-w-45 truncate align-middle" title={group.uploadedByEmail}>
+                    {group.uploadedByEmail}
+                  </span>
+                </td>
+
+                {/* Title */}
+                <td className="px-4 py-3.5 text-left font-semibold text-openbook-900 leading-snug">
+                  {group.title}
+                </td>
+
+                {/* ISBN-13 */}
+                <td className="px-3 py-3.5 text-center font-mono text-xs text-openbook-700 whitespace-nowrap">
+                  {group.isbn13 ?? "—"}
+                </td>
+
+                {/* Condition */}
+                <td className="px-2.5 py-3.5 text-center whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                      group.isNew
+                        ? "bg-green-100 text-green-800"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {group.isNew ? "New" : "Used"}
+                  </span>
+                </td>
+
+                {/* Buy Price */}
+                <td className="px-3 py-3.5 text-center font-medium text-openbook-800 whitespace-nowrap">
+                  {group.buyPrice == null ? "—" : `$${Number(group.buyPrice).toFixed(2)}`}
+                </td>
+
+                {/* Rent Price */}
+                <td className="px-3 py-3.5 text-center font-medium text-openbook-800 whitespace-nowrap">
+                  {group.rentPrice == null ? "—" : `$${Number(group.rentPrice).toFixed(2)}`}
+                </td>
+
+                {/* Status */}
+                <td className="px-2.5 py-3.5 text-center whitespace-nowrap">
+                  {group.available ? (
+                    <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-openbook-100/70 px-2.5 py-0.5 text-xs font-semibold text-openbook-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-openbook-500" />
+                      Available
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-500">
+                      <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                      Sold / Rented
+                    </span>
+                  )}
+                </td>
+
+                {/* Amount / In Stock */}
+                <td className="px-2.5 py-3.5 text-center whitespace-nowrap">
+                  <span className="inline-flex items-center justify-center min-w-7 rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">
+                    {group.amount}
+                  </span>
+                </td>
+
+                {/* Action */}
+                <td className="px-2 py-3.5 text-center whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setCopyToDelete(group)}
+                    title="Delete copy"
+                    aria-label="Delete copy"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-400 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </AdminTableShell>
+
+      {/* Confirmation Pop-up Modal */}
+      <ConfirmModal
+        isOpen={copyToDelete !== null}
+        title="Confirm Deletion"
+        isLoading={deleting}
+        confirmText="Delete Copy"
+        cancelText="Cancel"
+        onConfirm={handleConfirmDelete}
+        onClose={() => {
+          if (!deleting) setCopyToDelete(null);
+        }}
+        message={
+          copyToDelete && (
+            <div className="space-y-3">
+              <p>
+                Are you sure you want to delete a copy of{" "}
+                <span className="font-semibold text-openbook-900">{copyToDelete.title}</span>?
+              </p>
+              <div className="rounded-xl bg-openbook-50/70 p-3.5 text-xs text-openbook-700 border border-openbook-line space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-openbook-500">Uploader:</span>
+                  <span className="font-mono font-medium text-openbook-900 truncate max-w-55">
+                    {copyToDelete.uploadedByEmail}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-openbook-500">ISBN-13:</span>
+                  <span className="font-mono text-openbook-900">{copyToDelete.isbn13 ?? "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-openbook-500">Condition:</span>
+                  <span className="font-medium text-openbook-900">{copyToDelete.isNew ? "New" : "Used"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-openbook-500">Stock effect:</span>
+                  <span className="font-semibold text-openbook-900">
+                    {copyToDelete.amount > 1
+                      ? `${copyToDelete.amount} → ${copyToDelete.amount - 1} remaining`
+                      : "Removes final copy from stock"}
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs text-openbook-500">
+                This action cannot be undone.
+              </p>
+            </div>
+          )
+        }
+      />
+    </>
+  );
+}

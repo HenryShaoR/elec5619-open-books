@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
-import { BOOKS } from "../data/books";
+import { fetchBooks, type BookResponse } from "../api/books";
 import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
@@ -10,34 +10,67 @@ export default function BrowsePage() {
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
+  const [allBooks, setAllBooks] = useState<BookResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetchBooks()
+      .then((data) => {
+        if (active) {
+          setAllBooks(data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load catalogue");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const books = useMemo(() => {
     const needle = query.trim().toLowerCase();
 
-    const filtered = BOOKS.filter((book) => {
-      const matchesCategory = category === "All" || book.category === category;
+    const filtered = allBooks.filter((book) => {
+      const authorsStr = (book.authors || []).join(" ").toLowerCase();
       const matchesQuery =
         needle === "" ||
         book.title.toLowerCase().includes(needle) ||
-        book.author.toLowerCase().includes(needle);
-      return matchesCategory && matchesQuery;
+        authorsStr.includes(needle) ||
+        (book.isbn13 != null && book.isbn13.includes(needle));
+      return matchesQuery;
     });
 
     return [...filtered].sort((a, b) => {
+      const priceA = a.price ?? 0;
+      const priceB = b.price ?? 0;
       switch (sort) {
         case "price-low":
-          return a.price - b.price;
+          return priceA - priceB;
         case "price-high":
-          return b.price - a.price;
+          return priceB - priceA;
         case "title":
           return a.title.localeCompare(b.title);
         case "newest":
-          return b.releasedAt.localeCompare(a.releasedAt);
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         case "top-rated":
         default:
-          return b.rating - a.rating;
+          return (b.rating ?? 5.0) - (a.rating ?? 5.0);
       }
     });
-  }, [query, category, sort]);
+  }, [allBooks, query, sort]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -51,12 +84,39 @@ export default function BrowsePage() {
           onSortChange={setSort}
         />
 
-        {books.length === 0 ? (
-          <p className="mt-20 text-center text-lg text-openbook-500">
-            No books match your search. Try another title or author.
-          </p>
+        {loading ? (
+          <div className="my-24 flex flex-col items-center justify-center gap-3">
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
+            <p className="text-sm font-medium text-openbook-600">Loading bookstore catalogue…</p>
+          </div>
+        ) : error ? (
+          <div className="my-20 mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+            <p className="text-sm font-semibold text-openbook-badge">{error}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 rounded-lg bg-openbook-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-openbook-700"
+            >
+              Retry
+            </button>
+          </div>
+        ) : books.length === 0 ? (
+          <div className="my-24 text-center">
+            <p className="text-lg font-semibold text-openbook-900">
+              {allBooks.length === 0 ? "No books in the catalogue yet" : "No books match your search"}
+            </p>
+            <p className="mt-2 text-sm text-openbook-600">
+              {allBooks.length === 0 ? (
+                <>
+                  No books available right now.
+                </>
+              ) : (
+                "Try searching for another title, author, or ISBN."
+              )}
+            </p>
+          </div>
         ) : (
-          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {books.map((book) => (
               <BookCard key={book.id} book={book} />
             ))}
