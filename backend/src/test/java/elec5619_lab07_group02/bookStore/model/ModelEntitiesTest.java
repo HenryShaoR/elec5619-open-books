@@ -1,0 +1,164 @@
+package elec5619_lab07_group02.bookStore.model;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class ModelEntitiesTest {
+
+	@Test
+	void testUserEntityMethodsAndTransitions() {
+		User user = new User("alice@example.com", "hash123", "salt123", "alice");
+		ReflectionTestUtils.setField(user, "id", 1L);
+
+		assertThat(user.getId()).isEqualTo(1L);
+		assertThat(user.getEmail()).isEqualTo("alice@example.com");
+		assertThat(user.getPasswordHash()).isEqualTo("hash123");
+		assertThat(user.getPasswordSalt()).isEqualTo("salt123");
+		assertThat(user.getUsername()).isEqualTo("alice");
+		assertThat(user.getRole()).isEqualTo(User.Role.USER);
+		assertThat(user.getStatus()).isEqualTo(User.Status.ACTIVE);
+		assertThat(user.getAvatarUrl()).isNull();
+		assertThat(user.getLastLoginAt()).isNull();
+
+		user.setUsername("alice_updated");
+		assertThat(user.getUsername()).isEqualTo("alice_updated");
+
+		user.changePassword("newHash", "newSalt");
+		assertThat(user.getPasswordHash()).isEqualTo("newHash");
+		assertThat(user.getPasswordSalt()).isEqualTo("newSalt");
+
+		Instant loginTime = Instant.now();
+		user.markLoggedInAt(loginTime);
+		assertThat(user.getLastLoginAt()).isEqualTo(loginTime);
+
+		user.suspend();
+		assertThat(user.getStatus()).isEqualTo(User.Status.SUSPENDED);
+
+		user.activate();
+		assertThat(user.getStatus()).isEqualTo(User.Status.ACTIVE);
+
+		Instant created = Instant.now().minusSeconds(100);
+		ReflectionTestUtils.setField(user, "createdAt", created);
+		assertThat(user.getCreatedAt()).isEqualTo(created);
+
+		// JPA default constructor
+		User empty = new User();
+		assertThat(empty.getEmail()).isNull();
+	}
+
+	@Test
+	void testAuthorEntityGettersAndSetters() {
+		Author author = new Author("Frank Herbert");
+		ReflectionTestUtils.setField(author, "id", 10L);
+
+		assertThat(author.getId()).isEqualTo(10L);
+		assertThat(author.getName()).isEqualTo("Frank Herbert");
+
+		author.setName("F. Herbert");
+		assertThat(author.getName()).isEqualTo("F. Herbert");
+
+		Instant created = Instant.now();
+		ReflectionTestUtils.setField(author, "createdAt", created);
+		assertThat(author.getCreatedAt()).isEqualTo(created);
+
+		Author empty = new Author();
+		assertThat(empty.getName()).isNull();
+	}
+
+	@Test
+	void testBookEditionEntityGettersAndSetters() {
+		BookEdition edition = new BookEdition("Dune");
+		ReflectionTestUtils.setField(edition, "id", 100L);
+
+		edition.setIsbn10("0441172717");
+		edition.setIsbn13("9780441172719");
+		edition.setPrice(new BigDecimal("29.99"));
+		edition.setBookType("PAPERBACK");
+		edition.setPageNumber(896);
+		edition.setDescription("A desert planet.");
+		edition.setCoverImage("https://example.com/dune.jpg");
+		edition.setPublisher("\"Chilton Books\"");
+		Instant publishDate = Instant.parse("1965-01-01T00:00:00Z");
+		edition.setPublishDate(publishDate);
+		org.springframework.test.util.ReflectionTestUtils.setField(edition, "rating", new BigDecimal("4.85"));
+		org.springframework.test.util.ReflectionTestUtils.setField(edition, "ratingNumber", 1200);
+
+		Author author = new Author("Frank Herbert");
+		edition.setAuthors(Set.of(author));
+
+		assertThat(edition.getId()).isEqualTo(100L);
+		assertThat(edition.getTitle()).isEqualTo("Dune");
+		assertThat(edition.getIsbn10()).isEqualTo("0441172717");
+		assertThat(edition.getIsbn13()).isEqualTo("9780441172719");
+		assertThat(edition.getPrice()).isEqualByComparingTo("29.99");
+		assertThat(edition.getBookType()).isEqualTo("PAPERBACK");
+		assertThat(edition.getPageNumber()).isEqualTo(896);
+		assertThat(edition.getDescription()).isEqualTo("A desert planet.");
+		assertThat(edition.getCoverImage()).isEqualTo("https://example.com/dune.jpg");
+		assertThat(edition.getPublisher()).isEqualTo("\"Chilton Books\"");
+		assertThat(edition.getPublishDate()).isEqualTo(publishDate);
+		assertThat(edition.getRating()).isEqualByComparingTo("4.85");
+		assertThat(edition.getRatingNumber()).isEqualTo(1200);
+		assertThat(edition.getAuthors()).containsExactly(author);
+
+		edition.setTitle("Dune Deluxe Edition");
+		assertThat(edition.getTitle()).isEqualTo("Dune Deluxe Edition");
+
+		Instant created = Instant.now();
+		ReflectionTestUtils.setField(edition, "createdAt", created);
+		assertThat(edition.getCreatedAt()).isEqualTo(created);
+
+		BookEdition empty = new BookEdition();
+		assertThat(empty.getTitle()).isNull();
+	}
+
+	@Test
+	void testBookCopyEntityGettersAndSetters() {
+		BookEdition edition = new BookEdition("Dune");
+		User uploader = new User("admin@test.com", "h", "s", "admin");
+		BookCopy copy = new BookCopy(edition, uploader, true, new BigDecimal("25.00"), new BigDecimal("5.00"));
+		ReflectionTestUtils.setField(copy, "id", 200L);
+
+		assertThat(copy.getId()).isEqualTo(200L);
+		assertThat(copy.getEdition()).isSameAs(edition);
+		assertThat(copy.getUploadedBy()).isSameAs(uploader);
+		assertThat(copy.isNew()).isTrue();
+		assertThat(copy.getBuyPrice()).isEqualByComparingTo("25.00");
+		assertThat(copy.getRentPrice()).isEqualByComparingTo("5.00");
+		assertThat(copy.isAvailable()).isTrue();
+
+		copy.setAvailable(false);
+		assertThat(copy.isAvailable()).isFalse();
+
+		copy.setNew(false);
+		assertThat(copy.isNew()).isFalse();
+
+		copy.setBuyPrice(new BigDecimal("19.99"));
+		assertThat(copy.getBuyPrice()).isEqualByComparingTo("19.99");
+
+		copy.setRentPrice(new BigDecimal("3.99"));
+		assertThat(copy.getRentPrice()).isEqualByComparingTo("3.99");
+
+		BookEdition newEdition = new BookEdition("Dune Part 2");
+		copy.setEdition(newEdition);
+		assertThat(copy.getEdition()).isSameAs(newEdition);
+
+		User newUploader = new User("other@test.com", "h", "s", "other");
+		copy.setUploadedBy(newUploader);
+		assertThat(copy.getUploadedBy()).isSameAs(newUploader);
+
+		Instant created = Instant.now();
+		ReflectionTestUtils.setField(copy, "createdAt", created);
+		assertThat(copy.getCreatedAt()).isEqualTo(created);
+
+		BookCopy empty = new BookCopy();
+		assertThat(empty.isAvailable()).isTrue();
+	}
+}

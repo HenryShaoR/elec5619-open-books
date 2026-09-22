@@ -58,4 +58,64 @@ class BookResponseTest {
 		BookResponse resp = BookResponse.from(edition);
 		assertThat(resp.coverImage()).isEqualTo("/api/books/covers/123.jpg?v=999");
 	}
+
+	@Test
+	void fromFallsBackToDefaultVersionWhenCreatedAtIsNull() {
+		BookEdition edition = new BookEdition("No Created At");
+		edition.setCoverImage("/api/books/covers/test.jpg");
+		ReflectionTestUtils.setField(edition, "createdAt", null);
+
+		BookResponse resp = BookResponse.from(edition);
+		assertThat(resp.coverImage()).isEqualTo("/api/books/covers/test.jpg?v=1");
+	}
+
+	@Test
+	void fromGroupsCopiesProperlyAndFiltersUnavailableCopies() {
+		BookEdition edition = new BookEdition("Domain-Driven Design");
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "h", "s", "admin");
+		ReflectionTestUtils.setField(admin, "role", elec5619_lab07_group02.bookStore.model.User.Role.ADMIN);
+
+		elec5619_lab07_group02.bookStore.model.User normalUser =
+				new elec5619_lab07_group02.bookStore.model.User("user@test.com", "h", "s", "user");
+
+		elec5619_lab07_group02.bookStore.model.BookCopy c1 =
+				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, admin, true, new BigDecimal("30.00"), new BigDecimal("5.00"));
+		elec5619_lab07_group02.bookStore.model.BookCopy c2 =
+				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, admin, true, new BigDecimal("30.00"), new BigDecimal("5.00"));
+		elec5619_lab07_group02.bookStore.model.BookCopy c3 =
+				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, normalUser, false, null, new BigDecimal("4.00"));
+		elec5619_lab07_group02.bookStore.model.BookCopy c4 =
+				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, null, true, new BigDecimal("15.00"), null);
+		elec5619_lab07_group02.bookStore.model.BookCopy unavailableCopy =
+				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, admin, true, new BigDecimal("30.00"), new BigDecimal("5.00"));
+		unavailableCopy.setAvailable(false);
+
+		edition.setCopies(java.util.List.of(c1, c2, c3, c4, unavailableCopy));
+
+		BookResponse response = BookResponse.from(edition);
+
+		assertThat(response.availableCopies()).hasSize(3);
+
+		CopyGroupResponse adminGroup = response.availableCopies().stream()
+				.filter(g -> g.isPlatformUpload() && g.isNew())
+				.findFirst().orElseThrow();
+		assertThat(adminGroup.amount()).isEqualTo(2);
+		assertThat(adminGroup.buyPrice()).isEqualByComparingTo("30.00");
+		assertThat(adminGroup.rentPrice()).isEqualByComparingTo("5.00");
+
+		CopyGroupResponse userGroup = response.availableCopies().stream()
+				.filter(g -> !g.isPlatformUpload() && !g.isNew())
+				.findFirst().orElseThrow();
+		assertThat(userGroup.amount()).isEqualTo(1);
+		assertThat(userGroup.buyPrice()).isNull();
+		assertThat(userGroup.rentPrice()).isEqualByComparingTo("4.00");
+
+		CopyGroupResponse noUserGroup = response.availableCopies().stream()
+				.filter(g -> !g.isPlatformUpload() && g.isNew())
+				.findFirst().orElseThrow();
+		assertThat(noUserGroup.amount()).isEqualTo(1);
+		assertThat(noUserGroup.buyPrice()).isEqualByComparingTo("15.00");
+		assertThat(noUserGroup.rentPrice()).isNull();
+	}
 }

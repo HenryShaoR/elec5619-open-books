@@ -367,5 +367,132 @@ class BookAdminServiceTest {
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("No ADMIN user found");
 	}
+
+	@Test
+	void searchCandidatesReturnsEmptyOnNullOrBlankQuery() {
+		assertThat(service.searchCandidates(null, 10)).isEmpty();
+		assertThat(service.searchCandidates("", 10)).isEmpty();
+		assertThat(service.searchCandidates("   ", 10)).isEmpty();
+	}
+
+	@Test
+	void lookupCandidateByIsbnReturnsEmptyForInvalidIsbn() {
+		assertThat(service.lookupCandidateByIsbn(null)).isEmpty();
+		assertThat(service.lookupCandidateByIsbn("")).isEmpty();
+		assertThat(service.lookupCandidateByIsbn("invalid-isbn-123")).isEmpty();
+	}
+
+	@Test
+	void lookupCandidateByIsbnFindsLocalBookWithAndWithoutPublishDate() {
+		BookEdition editionWithDate = new BookEdition("Dune");
+		editionWithDate.setIsbn13("9780441172719");
+		editionWithDate.setPublishDate(java.time.Instant.parse("1965-08-01T00:00:00Z"));
+		editionWithDate.setAuthors(java.util.Set.of(new Author("Frank Herbert")));
+		editionWithDate.setPublisher("\"Ace Books\"");
+
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(editionWithDate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> resultWithDate =
+				service.lookupCandidateByIsbn("9780441172719");
+
+		assertThat(resultWithDate).isPresent();
+		assertThat(resultWithDate.get().title()).isEqualTo("Dune");
+		assertThat(resultWithDate.get().publishYear()).isEqualTo("1965");
+		assertThat(resultWithDate.get().provider()).isEqualTo("Local Database");
+
+		BookEdition editionWithoutDate = new BookEdition("Dune Messiah");
+		editionWithoutDate.setIsbn13("9780441172696");
+		editionWithoutDate.setAuthors(java.util.Set.of());
+		when(editions.findByIsbnAny("9780441172696")).thenReturn(Optional.of(editionWithoutDate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> resultWithoutDate =
+				service.lookupCandidateByIsbn("9780441172696");
+
+		assertThat(resultWithoutDate).isPresent();
+		assertThat(resultWithoutDate.get().publishYear()).isNull();
+	}
+
+	@Test
+	void lookupCandidateByIsbnFallsBackToExternalProviderWhenNotInDatabase() {
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
+		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto candidate =
+				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
+						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						null, null, null, null, null, "OpenLibrary");
+		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(candidate));
+
+		Optional<elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto> result =
+				service.lookupCandidateByIsbn("978-0-441-17271-9");
+
+		assertThat(result).contains(candidate);
+	}
+
+	@Test
+	void listReturnsAllEditionsOrdered() {
+		BookEdition edition = new BookEdition("Test Book");
+		when(editions.findAllWithAuthors(any(Sort.class))).thenReturn(List.of(edition));
+
+		List<BookEdition> result = service.list();
+
+		assertThat(result).containsExactly(edition);
+		verify(editions).findAllWithAuthors(any(Sort.class));
+	}
+
+	@Test
+	void addWithInvalidPublishYearAndEscapedPublisher() {
+		savesWhateverItIsGiven();
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest(
+				"Custom Book",
+				List.of("Author One"),
+				"", // no ISBN
+				"",
+				new BigDecimal("15.00"),
+				"PAPERBACK",
+				200,
+				"A test book",
+				"",
+				"NOT_A_VALID_YEAR", // invalid year
+				"O'Reilly \"Publishing\" \\ Co", // publisher with quotes and backslashes
+				List.of()
+		);
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getPublishDate()).isNull();
+		assertThat(saved.getPublisher()).isEqualTo("\"O'Reilly \\\"Publishing\\\" \\\\ Co\"");
+	}
+
+	@Test
+	void addWithValidPublishYearAndS3CoverWithoutIsbn() {
+		savesWhateverItIsGiven();
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(s3StorageService.isConfigured()).thenReturn(true);
+		when(s3StorageService.uploadImageFromUrl(org.mockito.ArgumentMatchers.eq("https://example.com/cover.jpg"), org.mockito.ArgumentMatchers.startsWith("book_")))
+				.thenReturn("/api/books/covers/book_123.jpg");
+
+		BookRequest req = new BookRequest(
+				"Custom Book",
+				List.of("Author One"),
+				"", // no ISBN
+				"",
+				new BigDecimal("15.00"),
+				"PAPERBACK",
+				200,
+				"A test book",
+				"https://example.com/cover.jpg",
+				"2022", // valid year
+				"Normal Publisher",
+				List.of()
+		);
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getPublishDate()).isEqualTo(java.time.Instant.parse("2022-01-01T00:00:00Z"));
+		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/book_123.jpg");
+	}
 }
 

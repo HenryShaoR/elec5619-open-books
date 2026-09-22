@@ -110,4 +110,16 @@ class BookCopyServiceTest {
 		assertThatThrownBy(() -> service.createCopies(edition, null, List.of(copyReq)))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void createCopiesDoesNothingWhenRequestsNullOrEmpty() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@test.com", "hash", "salt", "admin");
+
+		service.createCopies(edition, admin, null);
+		assertThat(edition.getCopies()).isEmpty();
+
+		service.createCopies(edition, admin, List.of());
+		assertThat(edition.getCopies()).isEmpty();
+	}
 }

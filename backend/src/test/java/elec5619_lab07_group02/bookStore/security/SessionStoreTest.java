@@ -1,6 +1,7 @@
 package elec5619_lab07_group02.bookStore.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 
@@ -149,5 +150,38 @@ class SessionStoreTest {
 		assertThat(store.touch(session1)).isEmpty();
 		assertThat(store.touch(session2)).isEmpty();
 		assertThat(store.touch(otherUserSession)).contains(20L);
+	}
+
+	@Test
+	void destroyDoesNothingOnNullOrBlankToken() {
+		store.destroy(null);
+		store.destroy("");
+		store.destroy("   ");
+		// No exceptions, no store calls
+		assertThat(redis.liveKeys()).isEmpty();
+	}
+
+	@Test
+	void readCookieExtractsSessionCookie() {
+		jakarta.servlet.http.HttpServletRequest request = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletRequest.class);
+
+		// Null cookies
+		when(request.getCookies()).thenReturn(null);
+		assertThat(SessionStore.readCookie(request)).isEmpty();
+
+		// Other cookies
+		jakarta.servlet.http.Cookie other = new jakarta.servlet.http.Cookie("other_cookie", "123");
+		when(request.getCookies()).thenReturn(new jakarta.servlet.http.Cookie[] { other });
+		assertThat(SessionStore.readCookie(request)).isEmpty();
+
+		// Matching cookie
+		jakarta.servlet.http.Cookie sessionCookie = new jakarta.servlet.http.Cookie(SessionStore.COOKIE_NAME, "valid-token");
+		when(request.getCookies()).thenReturn(new jakarta.servlet.http.Cookie[] { other, sessionCookie });
+		assertThat(SessionStore.readCookie(request)).contains("valid-token");
+
+		// Matching cookie with null value
+		jakarta.servlet.http.Cookie nullValCookie = new jakarta.servlet.http.Cookie(SessionStore.COOKIE_NAME, null);
+		when(request.getCookies()).thenReturn(new jakarta.servlet.http.Cookie[] { nullValCookie });
+		assertThat(SessionStore.readCookie(request)).isEmpty();
 	}
 }

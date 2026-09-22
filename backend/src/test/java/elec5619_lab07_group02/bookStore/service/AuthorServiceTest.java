@@ -57,4 +57,20 @@ class AuthorServiceTest {
 		assertThat(resolved.iterator().next().getName()).isEqualTo("Isaac Asimov");
 		verify(authorRepository).save(any(Author.class));
 	}
+
+	@Test
+	void resolveAuthorsFiltersOutNullAndBlankStrings() {
+		Author existing = new Author("Arthur C. Clarke");
+		when(authorRepository.findByNameIgnoringCase("Arthur C. Clarke")).thenReturn(Optional.of(existing));
+
+		java.util.List<String> names = new java.util.ArrayList<>();
+		names.add(null);
+		names.add("");
+		names.add("   ");
+		names.add("Arthur C. Clarke");
+
+		Set<Author> resolved = authorService.resolveAuthors(names);
+
+		assertThat(resolved).containsExactly(existing);
+	}
 }
