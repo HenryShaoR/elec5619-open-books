@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Logo } from "./Logo";
 import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
+import {Search, ShoppingBag} from "lucide-react";
 
 interface HeaderProps {
   query?: string;
@@ -45,19 +46,7 @@ export function Header({ query, onQueryChange }: HeaderProps = {}) {
           <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
             <label className="relative block">
               <span className="sr-only">Search books</span>
-              <svg
-                className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 stroke-openbook-500"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-              </svg>
+              <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-openbook-500" aria-hidden="true" />
               <input
                 type="search"
                 value={query ?? ""}
@@ -159,20 +148,7 @@ function CartButton({ count }: { count: number }) {
       aria-label={`Shopping cart, ${count} items`}
     >
       <span className="relative flex">
-        <svg
-          width="26"
-          height="26"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z" />
-          <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-        </svg>
+        <ShoppingBag className="h-6 w-6" />
         {count > 0 && (
           <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-openbook-badge px-1 text-[11px] font-bold text-white">
             {count}

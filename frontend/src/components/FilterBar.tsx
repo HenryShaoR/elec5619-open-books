@@ -1,6 +1,7 @@
 import { CATEGORIES } from "../data/books";
 import { SORT_OPTIONS } from "../data/sortOptions";
 import type { Category, SortKey } from "../types/book";
+import {ChevronDownIcon} from "lucide-react";
 
 interface FilterBarProps {
   category: Category | "All";
@@ -47,19 +48,7 @@ export function FilterBar({ category, onCategoryChange, sort, onSortChange }: Fi
             </option>
           ))}
         </select>
-        <svg
-          className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 stroke-openbook-900"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 stroke-openbook-900" />
       </label>
     </div>
   );

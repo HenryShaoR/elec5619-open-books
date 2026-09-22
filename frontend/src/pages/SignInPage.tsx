@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { ApiError, login } from "../api/auth";
 import { useAuth } from "../hooks/useAuth";
+import {Eye, EyeOff} from "lucide-react";
 
 export default function SignInPage() {
   const navigate = useNavigate();
@@ -30,9 +31,6 @@ export default function SignInPage() {
     try {
       const user = await login({ email: email.trim(), password });
       signIn(user);
-      // Staff signing in here land in the console rather than the shop —
-      // there is one set of credentials, so this door has to route by role
-      // too, not just the one at /admin/login.
       navigate(user.role === "ADMIN" ? "/admin" : "/", { replace: true });
     } catch (failure) {
       if (failure instanceof ApiError) {
@@ -105,21 +103,10 @@ export default function SignInPage() {
               aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
             >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-                {!showPassword && <path d="M4 20L20 4" />}
-              </svg>
+              { showPassword ?
+                <EyeOff className="w-4 h-4"/> :
+                <Eye className="w-4 h-4"/>
+              }
             </button>
           </div>
 
@@ -140,14 +127,6 @@ export default function SignInPage() {
           <span className="h-px flex-1 bg-openbook-line" />
         </div>
 
-        <button
-          type="button"
-          className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-openbook-line bg-openbook-50 py-2.5 text-[14px] font-medium text-openbook-900 transition-colors hover:bg-openbook-100"
-        >
-          <GoogleMark />
-          Continue with Google
-        </button>
-
         <p className="mt-6 text-center text-sm text-openbook-500">
           New to OpenBooks?{" "}
           <Link to="/register" className="font-bold text-openbook-900 hover:underline">
@@ -156,28 +135,5 @@ export default function SignInPage() {
         </p>
       </main>
     </div>
-  );
-}
-
-function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2.5 24 .5 14.6.5 6.5 5.9 2.6 13.7l7.8 6.1C12.3 14 17.6 9.5 24 9.5z"
-      />
-      <path
-        fill="#4285F4"
-        d="M46.5 24.5c0-1.6-.1-3.2-.4-4.7H24v9h12.7c-.5 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4 7-10 7-17.3z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.4 28.4c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7.8-6.1C.9 16.2 0 20 0 23.8s.9 7.6 2.6 10.7l7.8-6.1z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 47.5c6.2 0 11.5-2 15.3-5.5l-7.5-5.8c-2.1 1.4-4.8 2.2-7.8 2.2-6.4 0-11.7-4.5-13.6-10.5l-7.8 6.1C6.5 41.9 14.6 47.5 24 47.5z"
-      />
-    </svg>
   );
 }

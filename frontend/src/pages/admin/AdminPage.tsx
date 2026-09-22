@@ -17,6 +17,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { BooksPanel } from "./BooksPanel";
 import { CopiesPanel } from "./CopiesPanel";
 import { UsersPanel } from "./UsersPanel";
+import {CircleAlert} from "lucide-react";
+import {Loading} from "../../components/Loading.tsx";
 
 type Tab = "stock" | "catalogue" | "users";
 
@@ -54,7 +56,7 @@ export default function AdminPage() {
     };
   }, [user]);
 
-  if (!user) return <Navigate to="/admin/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   async function act<T>(action: () => Promise<T>, apply: (result: T) => void) {
@@ -90,7 +92,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => {
-                void signOut().then(() => navigate("/admin/login", { replace: true }));
+                void signOut().then(() => navigate("/login", { replace: true }));
               }}
               className="cursor-pointer rounded-lg border border-openbook-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100"
             >
@@ -174,9 +176,7 @@ export default function AdminPage() {
         {error && (
           <div className="mt-6 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 shadow-xs">
             <div className="flex items-center gap-2">
-              <svg className="h-5 w-5 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+              <CircleAlert />
               <span>{error}</span>
             </div>
             <button
@@ -191,17 +191,11 @@ export default function AdminPage() {
 
         {/* Content Body */}
         {loading ? (
-          <div className="mt-12 flex flex-col items-center justify-center gap-3 py-16 text-openbook-500">
-            <svg className="h-8 w-8 animate-spin text-openbook-600" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-            <p className="text-sm font-medium">Loading console data…</p>
-          </div>
+          <Loading
+            className="mt-12 flex flex-col items-center justify-center gap-3 py-16 text-openbook-500"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading console data…"
+          />
         ) : tab === "stock" ? (
           <CopiesPanel
             copies={copies}

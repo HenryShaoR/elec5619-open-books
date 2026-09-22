@@ -8,6 +8,7 @@ import {
   validateEmail,
   validatePassword,
 } from "../api/validation";
+import {Eye, EyeOff} from "lucide-react";
 
 const RESEND_SECONDS = 60;
 
@@ -190,21 +191,10 @@ export default function RegisterPage() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
               >
-                <svg
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
-                  <circle cx="12" cy="12" r="3" />
-                  {!showPassword && <path d="M4 20L20 4" />}
-                </svg>
+                { showPassword ?
+                  <EyeOff className="w-4 h-4"/> :
+                  <Eye className="w-4 h-4"/>
+                }
               </button>
             </div>
             {!errors.password && (

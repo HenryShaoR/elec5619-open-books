@@ -9,6 +9,8 @@ import {
   type BookPayload,
 } from "../../api/admin";
 import { ApiError } from "../../api/auth";
+import {BookOpen, Check, Lock, Search, Trash, X} from "lucide-react";
+import {Loading} from "../../components/Loading.tsx";
 
 const EMPTY_FORM: BookPayload & { authorNames: string } = {
   title: "",
@@ -44,7 +46,7 @@ export default function AddBookPage() {
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  if (!user) return <Navigate to="/admin/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   async function handleSearch(e?: FormEvent) {
@@ -229,7 +231,7 @@ export default function AddBookPage() {
             <button
               type="button"
               onClick={() => {
-                void signOut().then(() => navigate("/admin/login", { replace: true }));
+                void signOut().then(() => navigate("/login", { replace: true }));
               }}
               className="cursor-pointer rounded-lg border border-openbook-600 px-3.5 py-1.5 text-xs font-semibold text-openbook-600 transition-colors hover:bg-openbook-100"
             >
@@ -295,18 +297,17 @@ export default function AddBookPage() {
             <button
               type="submit"
               disabled={searching || !searchQuery.trim()}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-openbook-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-300"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-openbook-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:bg-openbook-300"
             >
               {searching ? (
-                <>
-                  <Spinner />
-                  <span>Searching…</span>
-                </>
+                <Loading
+                  className="flex gap-2 items-center"
+                  spinnerClassName="h-4 w-4 text-current"
+                  message="Searching..."
+                />
               ) : (
                 <>
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
+                  <Search className="h-4 w-4" />
                   <span>Search ISBN</span>
                 </>
               )}
@@ -427,9 +428,7 @@ export default function AddBookPage() {
                 /* Empty state when no book has been selected yet */
                 <div className="my-12 flex flex-col items-center justify-center text-center">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-openbook-100 text-openbook-600">
-                    <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                    </svg>
+                    <BookOpen className="h-7 w-7" />
                   </div>
                   <h3 className="mt-4 font-sans text-lg font-bold text-openbook-900">
                     Select a Book Candidate Above
@@ -659,9 +658,7 @@ export default function AddBookPage() {
                                 className="text-red-500 hover:text-red-700 cursor-pointer"
                                 title="Remove Row"
                               >
-                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
+                                <Trash className="h-5 w-5" />
                               </button>
                             </div>
                           </div>
@@ -679,13 +676,14 @@ export default function AddBookPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-300"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:bg-openbook-300"
                       >
                         {submitting ? (
-                          <>
-                            <Spinner />
-                            <span>Adding to Catalogue…</span>
-                          </>
+                          <Loading
+                            className="flex gap-2 items-center"
+                            spinnerClassName="h-4 w-4 text-current"
+                            message="Adding to Catalogue..."
+                          />
                         ) : isLocalDb ? (
                           <span>Add Copies</span>
                         ) : (
@@ -779,16 +777,12 @@ export default function AddBookPage() {
               aria-label="Close"
               className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg text-openbook-400 hover:bg-openbook-100 hover:text-openbook-700 transition-colors cursor-pointer"
             >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X className="h-4 w-4" />
             </button>
 
             <div className="flex items-start gap-4">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-100 text-green-700">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
+                <Check className="h-6 w-6" />
               </div>
 
               <div className="flex-1 pr-4">
@@ -855,27 +849,12 @@ function Field({
         </label>
         {locked && (
           <span className="flex items-center gap-1 text-[10px] font-semibold text-openbook-500">
-            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
+            <Lock className="h-3 w-3" />
             <span>Locked</span>
           </span>
         )}
       </div>
       <div className="mt-1.5">{children}</div>
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <svg className="h-4 w-4 animate-spin text-current" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
   );
 }

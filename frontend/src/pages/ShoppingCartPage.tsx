@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Header } from "../components/Header";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
+import {ShoppingBag} from "lucide-react";
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -78,7 +79,7 @@ export default function ShoppingCartPage() {
           </div>
         ) : cartBooks.length === 0 ? (
           <section className="mx-auto flex max-w-xl flex-col items-center py-24 text-center">
-            <ShoppingBagIcon className="h-16 w-16 text-openbook-500" />
+            <ShoppingBag className="h-16 w-16 text-openbook-500" />
             <h2 className="mt-5 font-serif text-3xl font-bold text-openbook-900">
               Your cart is empty
             </h2>
@@ -186,7 +187,7 @@ export default function ShoppingCartPage() {
 
             <aside className="h-fit rounded-lg border border-openbook-line bg-openbook-50 p-6">
               <div className="flex items-center gap-3">
-                <ShoppingBagIcon className="h-7 w-7 text-openbook-600" />
+                <ShoppingBag className="h-7 w-7 text-openbook-600" />
                 <h2 className="font-serif text-2xl font-bold text-openbook-900">
                   Order summary
                 </h2>
@@ -235,23 +236,5 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
       <dt className="text-openbook-500">{label}</dt>
       <dd className="font-semibold text-openbook-900">{value}</dd>
     </div>
-  );
-}
-
-function ShoppingBagIcon({ className = "" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M4 7h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z" />
-      <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-    </svg>
   );
 }
