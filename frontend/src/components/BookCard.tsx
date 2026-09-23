@@ -1,61 +1,19 @@
 import { Link } from "react-router-dom";
 import { StarRating } from "./StarRating";
 import { useCart } from "../hooks/useCart";
+import { getBookPriceInfo, type BookPriceInfo, type PriceableBook } from "../utils/pricing";
 
-export interface BookCardItem {
+export { getBookPriceInfo, type BookPriceInfo, type PriceableBook };
+
+export interface BookCardItem extends PriceableBook {
   id: string | number;
   title: string;
   author?: string;
   authors?: string[];
-  price?: number | null;
   cover?: string;
   coverImage?: string | null;
   bookType?: string | null;
   rating?: number | null;
-  availableCopies?: {
-    isNew: boolean;
-    buyPrice: number | null;
-    rentPrice?: number | null;
-    isPlatformUpload?: boolean;
-    amount?: number;
-  }[];
-}
-
-export function getBookPriceInfo(book: {
-  price?: number | null;
-  availableCopies?: {
-    isNew: boolean;
-    buyPrice: number | null;
-    rentPrice?: number | null;
-  }[];
-}) {
-  const copies = book.availableCopies ?? [];
-
-  const brandNewWithPrice = copies
-    .filter((c) => c.isNew && c.buyPrice != null)
-    .map((c) => Number(c.buyPrice));
-
-  const usedWithPrice = copies
-    .filter((c) => !c.isNew && c.buyPrice != null)
-    .map((c) => Number(c.buyPrice));
-
-  if (brandNewWithPrice.length > 0) {
-    const positive = brandNewWithPrice.filter((p) => p > 0);
-    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...brandNewWithPrice);
-    return { price: minPrice, isUsed: false };
-  }
-
-  if (usedWithPrice.length > 0) {
-    const positive = usedWithPrice.filter((p) => p > 0);
-    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...usedWithPrice);
-    return { price: minPrice, isUsed: true };
-  }
-
-  if (book.price != null) {
-    return { price: Number(book.price), isUsed: false };
-  }
-
-  return { price: null, isUsed: false };
 }
 
 export function BookCard({ book }: { book: BookCardItem }) {
@@ -64,8 +22,7 @@ export function BookCard({ book }: { book: BookCardItem }) {
     ? book.authors.join(", ")
     : book.author || "Unknown Author";
 
-  const { price, isUsed } = getBookPriceInfo(book);
-  const displayPrice = price != null ? `$${price.toFixed(2)}` : "—";
+  const priceInfo = getBookPriceInfo(book);
   const coverClass = book.cover || "bg-gradient-to-br from-openbook-800 to-openbook-950";
 
   return (
@@ -124,9 +81,9 @@ export function BookCard({ book }: { book: BookCardItem }) {
             <StarRating rating={book.rating ?? 5.0} />
             <div className="mt-1 flex items-center gap-1.5">
               <p className="text-base font-bold text-openbook-900">
-                {displayPrice}
+                {priceInfo.displayPrice}
               </p>
-              {isUsed && (
+              {priceInfo.isUsed && (
                 <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase tracking-wide">
                   Used
                 </span>

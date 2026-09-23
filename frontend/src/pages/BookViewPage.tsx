@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Header } from "../components/Header";
 import { StarRating } from "../components/StarRating";
-import { getBookPriceInfo } from "../components/BookCard";
+import { Loading } from "../components/Loading";
+import { getBookPriceInfo } from "../utils/pricing";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 
@@ -55,10 +56,11 @@ export default function BookViewPage() {
         </Link>
 
         {loading ? (
-          <div className="my-24 flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
-            <p className="text-sm font-medium text-openbook-600">Loading book details…</p>
-          </div>
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading book details…"
+          />
         ) : book ? (
           <BookDetails key={book.id} book={book} />
         ) : (
@@ -77,8 +79,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [addedCount, setAddedCount] = useState(0);
 
   const authorsText = book.authors?.length ? book.authors.join(", ") : "Unknown Author";
-  const { price, isUsed } = getBookPriceInfo(book);
-  const displayPrice = price != null ? `$${price.toFixed(2)}` : "—";
+  const priceInfo = getBookPriceInfo(book);
 
   return (
     <>
@@ -147,9 +148,9 @@ function BookDetails({ book }: { book: BookResponse }) {
           </section>
 
           <div className="mt-8 flex items-baseline gap-2.5">
-            <p className="text-3xl font-bold text-openbook-900">{displayPrice}</p>
-            {isUsed && (
-              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 uppercase tracking-wide">
+            <p className="font-sans text-3xl font-bold text-openbook-900">{priceInfo.displayPrice}</p>
+            {priceInfo.isUsed && (
+              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
                 Used
               </span>
             )}

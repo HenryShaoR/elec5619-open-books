@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "../components/Header";
+import { Loading } from "../components/Loading";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
-import {ShoppingBag} from "lucide-react";
+import { getBookPriceInfo } from "../utils/pricing";
+import { ShoppingBag } from "lucide-react";
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -43,7 +45,7 @@ export default function ShoppingCartPage() {
     .filter((item): item is (typeof items[number] & { book: BookResponse }) => item !== null);
 
   const subtotal = cartBooks.reduce(
-    (total, item) => total + (item.book.price ?? 0) * item.quantity,
+    (total, item) => total + (getBookPriceInfo(item.book).price ?? item.book.price ?? 0) * item.quantity,
     0
   );
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
@@ -73,10 +75,11 @@ export default function ShoppingCartPage() {
         </div>
 
         {loading ? (
-          <div className="my-24 flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
-            <p className="text-sm font-medium text-openbook-600">Loading your cart…</p>
-          </div>
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading your cart…"
+          />
         ) : cartBooks.length === 0 ? (
           <section className="mx-auto flex max-w-xl flex-col items-center py-24 text-center">
             <ShoppingBag className="h-16 w-16 text-openbook-500" />
@@ -100,7 +103,8 @@ export default function ShoppingCartPage() {
                 const authorsText = book.authors?.length
                   ? book.authors.join(", ")
                   : "Unknown Author";
-                const itemPrice = book.price ?? 0;
+                const priceInfo = getBookPriceInfo(book);
+                const itemPrice = priceInfo.price ?? book.price ?? 0;
 
                 return (
                   <article
@@ -139,9 +143,16 @@ export default function ShoppingCartPage() {
                         </Link>
                       </h2>
                       <p className="mt-1 text-[14px] text-openbook-600">{authorsText}</p>
-                      <p className="mt-3 text-lg font-bold text-openbook-900">
-                        {currency.format(itemPrice)}
-                      </p>
+                      <div className="mt-3 flex items-center gap-2">
+                        <p className="text-lg font-bold text-openbook-900">
+                          {currency.format(itemPrice)}
+                        </p>
+                        {priceInfo.isUsed && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                            Used
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">

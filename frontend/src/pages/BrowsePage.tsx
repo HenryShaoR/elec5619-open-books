@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookCard, getBookPriceInfo } from "../components/BookCard";
+import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
+import { Loading } from "../components/Loading";
+import { Pagination } from "../components/Pagination";
 import { fetchBooks, type BookResponse } from "../api/books";
+import { getBookPriceInfo } from "../utils/pricing";
 import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("search") ?? "";
+  const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
+  const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
+
+  const PAGE_SIZE = 24; // 6 books per row × 4 rows = 24 per page
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
@@ -65,13 +72,32 @@ export default function BrowsePage() {
     });
   }, [allBooks, sort]);
 
+  // Pagination calculation (4 rows × 6 columns = 24 books per page)
+  const totalItems = books.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const currentPage = Math.min(parsedPage, totalPages);
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const displayedBooks = books.slice(startIndex, startIndex + PAGE_SIZE);
+
+  const handlePageChange = (newPage: number) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newPage > 1) {
+      nextParams.set("page", String(newPage));
+    } else {
+      nextParams.delete("page");
+    }
+    setSearchParams(nextParams);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleQueryChange = (newQuery: string) => {
     const trimmed = newQuery.trim();
+    const nextParams = new URLSearchParams();
     if (trimmed) {
-      setSearchParams({ search: trimmed });
-    } else {
-      setSearchParams({});
+      nextParams.set("search", trimmed);
     }
+    // Search resets to page 1
+    setSearchParams(nextParams);
   };
 
   return (
@@ -87,10 +113,11 @@ export default function BrowsePage() {
         />
 
         {loading ? (
-          <div className="my-24 flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
-            <p className="text-sm font-medium text-openbook-600">Loading bookstore catalogue…</p>
-          </div>
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading bookstore catalogue…"
+          />
         ) : error ? (
           <div className="my-20 mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
             <p className="text-sm font-semibold text-openbook-badge">{error}</p>
@@ -118,11 +145,21 @@ export default function BrowsePage() {
             </p>
           </div>
         ) : (
-          <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {books.map((book) => (
-              <BookCard key={book.id} book={book} />
-            ))}
-          </div>
+          <>
+            <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+              {displayedBooks.map((book) => (
+                <BookCard key={book.id} book={book} />
+              ))}
+            </div>
+
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={PAGE_SIZE}
+              onPageChange={handlePageChange}
+            />
+          </>
         )}
       </main>
     </div>
