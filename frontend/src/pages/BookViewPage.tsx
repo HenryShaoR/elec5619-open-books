@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Header } from "../components/Header";
 import { StarRating } from "../components/StarRating";
+import { getBookPriceInfo } from "../components/BookCard";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 
@@ -76,7 +77,8 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [addedCount, setAddedCount] = useState(0);
 
   const authorsText = book.authors?.length ? book.authors.join(", ") : "Unknown Author";
-  const displayPrice = book.price != null ? `$${Number(book.price).toFixed(2)}` : "—";
+  const { price, isUsed } = getBookPriceInfo(book);
+  const displayPrice = price != null ? `$${price.toFixed(2)}` : "—";
 
   return (
     <>
@@ -144,7 +146,14 @@ function BookDetails({ book }: { book: BookResponse }) {
             </p>
           </section>
 
-          <p className="mt-8 text-3xl font-bold text-openbook-900">{displayPrice}</p>
+          <div className="mt-8 flex items-baseline gap-2.5">
+            <p className="text-3xl font-bold text-openbook-900">{displayPrice}</p>
+            {isUsed && (
+              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 uppercase tracking-wide">
+                Used
+              </span>
+            )}
+          </div>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button
               type="button"

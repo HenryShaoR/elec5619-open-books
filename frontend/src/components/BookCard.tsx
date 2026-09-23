@@ -7,11 +7,55 @@ export interface BookCardItem {
   title: string;
   author?: string;
   authors?: string[];
-  price: number | null;
+  price?: number | null;
   cover?: string;
   coverImage?: string | null;
   bookType?: string | null;
   rating?: number | null;
+  availableCopies?: {
+    isNew: boolean;
+    buyPrice: number | null;
+    rentPrice?: number | null;
+    isPlatformUpload?: boolean;
+    amount?: number;
+  }[];
+}
+
+export function getBookPriceInfo(book: {
+  price?: number | null;
+  availableCopies?: {
+    isNew: boolean;
+    buyPrice: number | null;
+    rentPrice?: number | null;
+  }[];
+}) {
+  const copies = book.availableCopies ?? [];
+
+  const brandNewWithPrice = copies
+    .filter((c) => c.isNew && c.buyPrice != null)
+    .map((c) => Number(c.buyPrice));
+
+  const usedWithPrice = copies
+    .filter((c) => !c.isNew && c.buyPrice != null)
+    .map((c) => Number(c.buyPrice));
+
+  if (brandNewWithPrice.length > 0) {
+    const positive = brandNewWithPrice.filter((p) => p > 0);
+    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...brandNewWithPrice);
+    return { price: minPrice, isUsed: false };
+  }
+
+  if (usedWithPrice.length > 0) {
+    const positive = usedWithPrice.filter((p) => p > 0);
+    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...usedWithPrice);
+    return { price: minPrice, isUsed: true };
+  }
+
+  if (book.price != null) {
+    return { price: Number(book.price), isUsed: false };
+  }
+
+  return { price: null, isUsed: false };
 }
 
 export function BookCard({ book }: { book: BookCardItem }) {
@@ -19,7 +63,9 @@ export function BookCard({ book }: { book: BookCardItem }) {
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
     : book.author || "Unknown Author";
-  const displayPrice = book.price != null ? `$${Number(book.price).toFixed(2)}` : "—";
+
+  const { price, isUsed } = getBookPriceInfo(book);
+  const displayPrice = price != null ? `$${price.toFixed(2)}` : "—";
   const coverClass = book.cover || "bg-gradient-to-br from-openbook-800 to-openbook-950";
 
   return (
@@ -76,9 +122,16 @@ export function BookCard({ book }: { book: BookCardItem }) {
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-openbook-line/60 pt-3">
           <div>
             <StarRating rating={book.rating ?? 5.0} />
-            <p className="mt-1 text-base font-bold text-openbook-900">
-              {displayPrice}
-            </p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <p className="text-base font-bold text-openbook-900">
+                {displayPrice}
+              </p>
+              {isUsed && (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase tracking-wide">
+                  Used
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"

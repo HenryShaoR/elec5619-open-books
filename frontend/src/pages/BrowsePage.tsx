@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookCard } from "../components/BookCard";
+import { BookCard, getBookPriceInfo } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
 import { fetchBooks, type BookResponse } from "../api/books";
@@ -44,8 +44,11 @@ export default function BrowsePage() {
 
   const books = useMemo(() => {
     return [...allBooks].sort((a, b) => {
-      const priceA = a.price ?? 0;
-      const priceB = b.price ?? 0;
+      const priceInfoA = getBookPriceInfo(a);
+      const priceInfoB = getBookPriceInfo(b);
+      const priceA = priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceB = priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
+
       switch (sort) {
         case "price-low":
           return priceA - priceB;
