@@ -177,21 +177,18 @@ export default function AddBookPage() {
       .map((a) => a.trim())
       .filter(Boolean);
 
-    if (authorList.length === 0) {
-      setFormError("Book candidate must have at least one author.");
-      setSubmitting(false);
-      return;
-    }
-
     try {
+      const cleanIsbn13 = form.isbn13.replace(/[^0-9]/g, "");
+      const cleanIsbn10 = form.isbn10.replace(/[^0-9Xx]/g, "");
+
       const payload: BookPayload = {
-        title: form.title.trim(),
+        title: (form.title.trim() || "Untitled Book").slice(0, 200),
         authors: authorList,
-        isbn13: form.isbn13.trim(),
-        isbn10: form.isbn10.trim(),
+        isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : form.isbn13.trim(),
+        isbn10: cleanIsbn10.length === 10 ? cleanIsbn10 : form.isbn10.trim(),
         price: form.price != null ? Number(form.price) : null,
-        bookType: form.bookType.trim() || "PAPERBACK",
-        pageNumber: form.pageNumber != null ? Number(form.pageNumber) : null,
+        bookType: (form.bookType.trim() || "PAPERBACK").slice(0, 20),
+        pageNumber: form.pageNumber != null && Number(form.pageNumber) > 0 ? Number(form.pageNumber) : null,
         description: form.description.trim(),
         coverImage: form.coverImage.trim(),
         publishYear: form.publishYear,
@@ -468,11 +465,11 @@ export default function AddBookPage() {
                     </Field>
 
                     {/* Locked Authors */}
-                    <Field label="Authors" required locked className="sm:col-span-2">
+                    <Field label="Authors" locked className="sm:col-span-2">
                       <input
                         readOnly
                         type="text"
-                        value={form.authorNames}
+                        value={form.authorNames || "Unknown Author"}
                         className={lockedInputClass}
                       />
                     </Field>

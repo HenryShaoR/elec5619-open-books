@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
@@ -6,7 +7,8 @@ import { fetchBooks, type BookResponse } from "../api/books";
 import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("search") ?? "";
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
@@ -17,7 +19,7 @@ export default function BrowsePage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetchBooks()
+    fetchBooks(query)
       .then((data) => {
         if (active) {
           setAllBooks(data);
@@ -38,22 +40,10 @@ export default function BrowsePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [query]);
 
   const books = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-
-    const filtered = allBooks.filter((book) => {
-      const authorsStr = (book.authors || []).join(" ").toLowerCase();
-      const matchesQuery =
-        needle === "" ||
-        book.title.toLowerCase().includes(needle) ||
-        authorsStr.includes(needle) ||
-        (book.isbn13 != null && book.isbn13.includes(needle));
-      return matchesQuery;
-    });
-
-    return [...filtered].sort((a, b) => {
+    return [...allBooks].sort((a, b) => {
       const priceA = a.price ?? 0;
       const priceB = b.price ?? 0;
       switch (sort) {
@@ -70,11 +60,20 @@ export default function BrowsePage() {
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
       }
     });
-  }, [allBooks, query, sort]);
+  }, [allBooks, sort]);
+
+  const handleQueryChange = (newQuery: string) => {
+    const trimmed = newQuery.trim();
+    if (trimmed) {
+      setSearchParams({ search: trimmed });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white">
-      <Header query={query} onQueryChange={setQuery} />
+      <Header query={query} onQueryChange={handleQueryChange} />
 
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar

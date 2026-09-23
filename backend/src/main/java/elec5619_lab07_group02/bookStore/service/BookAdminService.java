@@ -135,7 +135,9 @@ public class BookAdminService {
 
 	@Transactional
 	public BookEdition add(BookRequest request, User adminUser) {
-		String isbn13 = blankToNull(request.isbn13());
+		String rawIsbn13 = blankToNull(request.isbn13());
+		String cleanIsbn13 = BookProviderClient.cleanIsbn(rawIsbn13);
+		String isbn13 = (cleanIsbn13 != null && BookProviderClient.isValidIsbn13(cleanIsbn13)) ? cleanIsbn13 : rawIsbn13;
 
 		BookEdition edition;
 
@@ -150,12 +152,31 @@ public class BookAdminService {
 				storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
 			}
 
-			edition = new BookEdition(request.title().trim());
+			String title = request.title().trim();
+			if (title.length() > 200) {
+				title = title.substring(0, 200).trim();
+			}
+
+			String rawIsbn10 = blankToNull(request.isbn10());
+			String cleanIsbn10 = BookProviderClient.cleanIsbn(rawIsbn10);
+			String isbn10 = (cleanIsbn10 != null && BookProviderClient.isValidIsbn10(cleanIsbn10)) ? cleanIsbn10 : rawIsbn10;
+
+			String bookType = blankToNull(request.bookType());
+			if (bookType != null && bookType.length() > 20) {
+				bookType = bookType.substring(0, 20);
+			}
+
+			Integer pageNumber = request.pageNumber();
+			if (pageNumber != null && pageNumber <= 0) {
+				pageNumber = null;
+			}
+
+			edition = new BookEdition(title);
 			edition.setIsbn13(isbn13);
-			edition.setIsbn10(blankToNull(request.isbn10()));
+			edition.setIsbn10(isbn10);
 			edition.setPrice(request.price());
-			edition.setBookType(blankToNull(request.bookType()));
-			edition.setPageNumber(request.pageNumber());
+			edition.setBookType(bookType);
+			edition.setPageNumber(pageNumber);
 			edition.setDescription(blankToNull(request.description()));
 			edition.setCoverImage(storedCover);
 			edition.setAuthors(authorService.resolveAuthors(request.authors()));

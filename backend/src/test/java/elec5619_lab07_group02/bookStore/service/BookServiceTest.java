@@ -37,7 +37,7 @@ class BookServiceTest {
 		Sort expectedSort = Sort.by(Sort.Direction.DESC, "createdAt");
 		when(editions.findAvailable(expectedSort)).thenReturn(List.of(book1, book2));
 
-		List<BookEdition> result = bookService.listAll();
+		List<BookEdition> result = bookService.listAll(null);
 
 		assertThat(result).containsExactly(book1, book2);
 		verify(editions).findAvailable(expectedSort);

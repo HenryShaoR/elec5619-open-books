@@ -34,8 +34,15 @@ public class AuthorService {
 				continue;
 			}
 			String name = raw.trim();
-			resolved.add(authorRepository.findByNameIgnoringCase(name)
-					.orElseGet(() -> authorRepository.save(new Author(name))));
+			if (name.length() > 100) {
+				name = name.substring(0, 100).trim();
+			}
+			if (name.isEmpty()) {
+				continue;
+			}
+			final String finalName = name;
+			resolved.add(authorRepository.findByNameIgnoringCase(finalName)
+					.orElseGet(() -> authorRepository.save(new Author(finalName))));
 		}
 		return resolved;
 	}
