@@ -149,13 +149,16 @@ function BookDetails({ book }: { book: BookResponse }) {
             </p>
           </section>
 
-          <div className="mt-8 flex items-baseline gap-2.5">
+          <div className="mt-8 flex flex-wrap items-baseline gap-2.5">
             <p className="font-sans text-3xl font-bold text-openbook-900">{priceInfo.displayPrice}</p>
             {priceInfo.isUsed && (
               <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
                 Used
               </span>
             )}
+            <Link to={`/gallery/view/${book.id}/prices`} className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800">
+              View more prices
+            </Link>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button

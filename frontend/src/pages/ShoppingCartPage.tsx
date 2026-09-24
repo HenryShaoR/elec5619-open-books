@@ -5,6 +5,7 @@ import { Loading } from "../components/Loading";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo } from "../utils/pricing";
+import { getCartItemPrice } from "../utils/cart";
 import { ShoppingBag } from "lucide-react";
 
 const currency = new Intl.NumberFormat("en-US", {
@@ -45,7 +46,7 @@ export default function ShoppingCartPage() {
     .filter((item): item is (typeof items[number] & { book: BookResponse }) => item !== null);
 
   const subtotal = cartBooks.reduce(
-    (total, item) => total + (getBookPriceInfo(item.book).price ?? item.book.price ?? 0) * item.quantity,
+    (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
     0
   );
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
@@ -99,16 +100,17 @@ export default function ShoppingCartPage() {
         ) : (
           <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_360px]">
             <section aria-label="Cart items" className="space-y-5">
-              {cartBooks.map(({ book, quantity }) => {
+              {cartBooks.map((item) => {
+                const { id, book, quantity, selection } = item;
                 const authorsText = book.authors?.length
                   ? book.authors.join(", ")
                   : "Unknown Author";
                 const priceInfo = getBookPriceInfo(book);
-                const itemPrice = priceInfo.price ?? book.price ?? 0;
+                const itemPrice = getCartItemPrice(item, book);
 
                 return (
                   <article
-                    key={book.id}
+                    key={id}
                     className="grid gap-4 border-b border-openbook-line pb-5 sm:grid-cols-[96px_minmax(0,1fr)_auto]"
                   >
                     {/* Book Cover Thumbnail */}
@@ -143,11 +145,16 @@ export default function ShoppingCartPage() {
                         </Link>
                       </h2>
                       <p className="mt-1 text-[14px] text-openbook-600">{authorsText}</p>
+                      {selection && (
+                        <p className="mt-2 text-sm font-semibold text-openbook-600">
+                          {selection.mode === "borrow" ? "Borrow" : "Buy"} · {selection.isNew ? "New" : "Used"}
+                        </p>
+                      )}
                       <div className="mt-3 flex items-center gap-2">
                         <p className="text-lg font-bold text-openbook-900">
                           {currency.format(itemPrice)}
                         </p>
-                        {priceInfo.isUsed && (
+                        {(selection ? !selection.isNew : priceInfo.isUsed) && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
                             Used
                           </span>
@@ -159,7 +166,7 @@ export default function ShoppingCartPage() {
                       <div className="flex items-center rounded-lg border border-openbook-line">
                         <button
                           type="button"
-                          onClick={() => updateQuantity(String(book.id), quantity - 1)}
+                          onClick={() => updateQuantity(id, quantity - 1)}
                           className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
                           aria-label={`Decrease quantity of ${book.title}`}
                         >
@@ -170,7 +177,7 @@ export default function ShoppingCartPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateQuantity(String(book.id), quantity + 1)}
+                          onClick={() => updateQuantity(id, quantity + 1)}
                           className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
                           aria-label={`Increase quantity of ${book.title}`}
                         >
@@ -184,7 +191,7 @@ export default function ShoppingCartPage() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => remove(String(book.id))}
+                          onClick={() => remove(id)}
                           className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
                         >
                           Remove
