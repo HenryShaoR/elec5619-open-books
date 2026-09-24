@@ -161,4 +161,42 @@ class ModelEntitiesTest {
 		BookCopy empty = new BookCopy();
 		assertThat(empty.isAvailable()).isTrue();
 	}
+
+	@Test
+	void testCommentEntityGettersAndSetters() {
+		BookEdition edition = new BookEdition("Design Patterns");
+		User user = new User("reviewer@test.com", "h", "s", "reviewer");
+		Comment comment = new Comment(edition, user, 5, "Classic book.");
+		ReflectionTestUtils.setField(comment, "id", 300L);
+
+		assertThat(comment.getId()).isEqualTo(300L);
+		assertThat(comment.getEdition()).isSameAs(edition);
+		assertThat(comment.getUser()).isSameAs(user);
+		assertThat(comment.getRating()).isEqualTo(5);
+		assertThat(comment.getCommentText()).isEqualTo("Classic book.");
+
+		comment.setRating(4);
+		assertThat(comment.getRating()).isEqualTo(4);
+
+		comment.setCommentText("Still great.");
+		assertThat(comment.getCommentText()).isEqualTo("Still great.");
+
+		Instant created = Instant.now();
+		ReflectionTestUtils.setField(comment, "createdAt", created);
+		assertThat(comment.getCreatedAt()).isEqualTo(created);
+
+		Comment empty = new Comment();
+		assertThat(empty.getId()).isNull();
+		assertThat(empty.getRating()).isNull();
+	}
+
+	@Test
+	void testBookEditionRatingSetters() {
+		BookEdition edition = new BookEdition("Clean Architecture");
+		edition.setRating(new BigDecimal("4.5"));
+		edition.setRatingNumber(10);
+
+		assertThat(edition.getRating()).isEqualByComparingTo("4.5");
+		assertThat(edition.getRatingNumber()).isEqualTo(10);
+	}
 }
