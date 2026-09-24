@@ -15,11 +15,13 @@ export function Header({ query, onQueryChange }: HeaderProps = {}) {
   const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [prevQuery, setPrevQuery] = useState(query);
   const [localQuery, setLocalQuery] = useState(query ?? "");
 
-  useEffect(() => {
+  if (query !== prevQuery) {
+    setPrevQuery(query);
     setLocalQuery(query ?? "");
-  }, [query]);
+  }
 
   // A click anywhere outside the menu, or Escape, closes it — the listeners
   // only exist while it is open.

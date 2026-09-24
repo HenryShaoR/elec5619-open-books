@@ -14,17 +14,19 @@ const SAMPLE_COMMENTS = [
 
 export default function BookViewPage() {
   const { id } = useParams<{ id: string }>();
+  const [prevId, setPrevId] = useState(id);
   const [book, setBook] = useState<BookResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(id));
+
+  if (id !== prevId) {
+    setPrevId(id);
+    setLoading(Boolean(id));
+  }
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
 
     let active = true;
-    setLoading(true);
     fetchBookById(id)
       .then((data) => {
         if (active) {

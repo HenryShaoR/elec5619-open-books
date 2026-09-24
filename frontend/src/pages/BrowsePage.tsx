@@ -19,13 +19,18 @@ export default function BrowsePage() {
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
+  const [prevQuery, setPrevQuery] = useState(query);
   const [allBooks, setAllBooks] = useState<BookResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setLoading(true);
+  }
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
     fetchBooks(query)
       .then((data) => {
         if (active) {

@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { StarRating } from "./StarRating";
 import { useCart } from "../hooks/useCart";
-import { getBookPriceInfo, type BookPriceInfo, type PriceableBook } from "../utils/pricing";
+import { getBookPriceInfo, type PriceableBook } from "../utils/pricing";
 
-export { getBookPriceInfo, type BookPriceInfo, type PriceableBook };
+
 
 export interface BookCardItem extends PriceableBook {
   id: string | number;

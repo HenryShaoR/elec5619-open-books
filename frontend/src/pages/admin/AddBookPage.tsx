@@ -12,7 +12,20 @@ import { ApiError } from "../../api/auth";
 import {BookOpen, Check, Lock, Search, Trash, X} from "lucide-react";
 import {Loading} from "../../components/Loading.tsx";
 
-const EMPTY_FORM: BookPayload & { authorNames: string } = {
+interface FormCopyRow {
+  isNew: boolean;
+  amount: number | string;
+  buyPrice: number | string | null;
+  rentPrice: number | string | null;
+  canBorrow?: boolean;
+}
+
+interface FormState extends Omit<BookPayload, "copies"> {
+  authorNames: string;
+  copies: FormCopyRow[];
+}
+
+const EMPTY_FORM: FormState = {
   title: "",
   authors: [],
   authorNames: "",
@@ -45,9 +58,6 @@ export default function AddBookPage() {
   const [formError, setFormError] = useState("");
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   async function handleSearch(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -92,7 +102,7 @@ export default function AddBookPage() {
       coverImage: candidate.coverImage || "",
       publishYear: candidate.publishYear || null,
       publisher: candidate.publisher || null,
-      price: (candidate as any).price || null,
+      price: (candidate as BookCandidate & { price?: number | null }).price ?? null,
       copies: [],
     });
     setFormError("");
@@ -145,10 +155,14 @@ export default function AddBookPage() {
     }));
   }
 
-  function updateCopyRow(index: number, field: string, value: any) {
+  function updateCopyRow<K extends keyof FormCopyRow>(
+    index: number,
+    field: K,
+    value: FormCopyRow[K]
+  ) {
     setForm((prev) => {
       const newCopies = [...prev.copies];
-      (newCopies[index] as any)[field] = value;
+      newCopies[index] = { ...newCopies[index], [field]: value };
       // If turning off canBorrow, clear rentPrice
       if (field === "canBorrow" && value === false) {
         newCopies[index].rentPrice = null;
@@ -193,7 +207,7 @@ export default function AddBookPage() {
         coverImage: form.coverImage.trim(),
         publishYear: form.publishYear,
         publisher: form.publisher,
-        copies: form.copies.map((c: any) => ({
+        copies: form.copies.map((c) => ({
           isNew: c.isNew,
           amount: Math.max(1, parseInt(String(c.amount || 1), 10) || 1),
           buyPrice: c.buyPrice !== "" && c.buyPrice != null ? Number(c.buyPrice) : null,
@@ -212,6 +226,9 @@ export default function AddBookPage() {
   }
 
   const isLocalDb = selectedCandidate?.provider === "Local Database";
+
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   return (
     <div className="min-h-screen bg-openbook-50 pb-16">
