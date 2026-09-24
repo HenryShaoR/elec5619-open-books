@@ -4,13 +4,11 @@ import { Header } from "../components/Header";
 import { StarRating } from "../components/StarRating";
 import { Loading } from "../components/Loading";
 import { getBookPriceInfo } from "../utils/pricing";
-import { fetchBookById, type BookResponse } from "../api/books";
+import { fetchBookById, fetchComments, postComment, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
-
-const SAMPLE_COMMENTS = [
-  { name: "Alex", rating: 5, text: "An engaging read that kept me coming back. I'm glad I picked this one up." },
-  { name: "Sam", rating: 4, text: "Plenty to think about after the final page. A great choice for our next book club discussion." },
-];
+import { useAuth } from "../hooks/useAuth";
+import { BookCard } from "../components/BookCard";
+import type { CommentResponse } from "../types/book";
 
 export default function BookViewPage() {
   const { id } = useParams<{ id: string }>();
@@ -79,6 +77,18 @@ export default function BookViewPage() {
 function BookDetails({ book }: { book: BookResponse }) {
   const { add } = useCart();
   const [addedCount, setAddedCount] = useState(0);
+  const { user } = useAuth();
+  
+  const [activeTab, setActiveTab] = useState<"description" | "details">("description");
+  
+  const [comments, setComments] = useState<CommentResponse[]>([]);
+  const [commentText, setCommentText] = useState("");
+  const [commentRating, setCommentRating] = useState(5);
+  const [submitting, setSubmitting] = useState(false);
+  
+  useEffect(() => {
+    fetchComments(book.id).then(setComments).catch(console.error);
+  }, [book.id]);
 
   const authorsText = book.authors?.length ? book.authors.join(", ") : "Unknown Author";
   const priceInfo = getBookPriceInfo(book);
@@ -113,86 +123,206 @@ function BookDetails({ book }: { book: BookResponse }) {
         </div>
 
         {/* Book Info */}
-        <div>
-          {book.bookType && (
-            <p className="text-xs font-bold tracking-widest text-openbook-500 uppercase">{book.bookType}</p>
-          )}
-          <h1 className="mt-2 font-sans text-3xl sm:text-4xl font-bold text-openbook-900 leading-tight">
-            {book.title}
-          </h1>
-          <p className="mt-3 text-base text-openbook-600">by <span className="font-semibold text-openbook-800">{authorsText}</span></p>
+        <div className="flex flex-col h-full">
+          <div>
+            {book.bookType && (
+              <p className="text-xs font-bold tracking-widest text-openbook-500 uppercase">{book.bookType}</p>
+            )}
+            <h1 className="mt-2 font-sans text-3xl sm:text-4xl font-bold text-openbook-900 leading-tight">
+              {book.title}
+            </h1>
+            <p className="mt-3 text-base text-openbook-600">by <span className="font-semibold text-openbook-800">{authorsText}</span></p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <StarRating rating={book.rating ?? 5.0} size={18} />
-            <span className="font-semibold text-sm">{(book.rating ?? 5.0).toFixed(1)} / 5</span>
-            <span className="text-xs text-openbook-500">({book.ratingNumber || 0} reviews)</span>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <StarRating rating={book.rating ?? 5.0} size={18} />
+              <span className="font-semibold text-sm">{(book.rating ?? 5.0).toFixed(1)} / 5</span>
+              <span className="text-xs text-openbook-500">({book.ratingNumber || 0} reviews)</span>
+            </div>
           </div>
 
-          {/* Metadata Specs Pill Row */}
-          <div className="mt-5 flex flex-wrap gap-2 text-xs text-openbook-700">
-            {book.isbn13 && (
-              <span className="rounded-md border border-openbook-200 bg-openbook-50 px-2.5 py-1 font-mono">
-                ISBN-13: {book.isbn13}
-              </span>
-            )}
-            {book.pageNumber && (
-              <span className="rounded-md border border-openbook-200 bg-openbook-50 px-2.5 py-1">
-                {book.pageNumber} pages
-              </span>
-            )}
+          <div className="mt-auto pt-8">
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <p className="font-sans text-3xl font-bold text-openbook-900">{priceInfo.displayPrice}</p>
+              {priceInfo.isUsed && (
+                <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  Used
+                </span>
+              )}
+              <Link to={`/gallery/view/${book.id}/prices`} className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800">
+                View more prices
+              </Link>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  add(String(book.id));
+                  setAddedCount((count) => count + 1);
+                }}
+                className="w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
+              >
+                Add to shopping cart
+              </button>
+              <Link to="/shopping-cart" className="font-semibold text-openbook-600 underline underline-offset-4 text-sm">
+                View cart
+              </Link>
+            </div>
+            <p role="status" className="mt-3 min-h-6 text-xs text-openbook-600">
+              {addedCount > 0 && `${addedCount} ${addedCount === 1 ? "copy" : "copies"} of ${book.title} added to your cart.`}
+            </p>
           </div>
+        </div>
+      </section>
 
-          <section className="mt-6 border-t border-openbook-line pt-6" aria-labelledby="description-heading">
-            <h2 id="description-heading" className="font-sans text-xl font-bold text-openbook-900">Description</h2>
-            <p className="mt-3 leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base">
+      <section className="mt-14">
+        <div className="border-b border-openbook-line">
+          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+            <button
+              onClick={() => setActiveTab("description")}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors ${
+                activeTab === "description"
+                  ? "border-openbook-900 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
+            >
+              Description
+            </button>
+            <button
+              onClick={() => setActiveTab("details")}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors ${
+                activeTab === "details"
+                  ? "border-openbook-900 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
+            >
+              Product Details
+            </button>
+          </nav>
+        </div>
+
+        <div className="mt-6">
+          {activeTab === "description" && (
+            <p className="leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base">
               {book.description || "No synopsis available for this catalogue edition."}
             </p>
-          </section>
+          )}
+          {activeTab === "details" && (
+            <div className="flex flex-col gap-1.5 text-base text-openbook-900">
+              {book.isbn13 && (
+                <div>
+                  <span className="font-bold">ISBN:</span> {book.isbn13}
+                </div>
+              )}
+              {book.isbn10 && (
+                <div>
+                  <span className="font-bold">ISBN-10:</span> {book.isbn10}
+                </div>
+              )}
+              {book.bookType && (
+                <div>
+                  <span className="font-bold">Format:</span> {book.bookType}
+                </div>
+              )}
+              {book.pageNumber && (
+                <div>
+                  <span className="font-bold">Number of Pages:</span> {book.pageNumber}
+                </div>
+              )}
+              {book.publisher && (
+                <div>
+                  <span className="font-bold">Publisher:</span> {book.publisher}
+                </div>
+              )}
+              {book.publishDate && (
+                <div>
+                  <span className="font-bold">Publication Date:</span> {new Date(book.publishDate).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                </div>
+              )}
+              {book.createdAt && (
+                <div>
+                  <span className="font-bold">Added to Catalogue:</span> {new Date(book.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
-          <div className="mt-8 flex flex-wrap items-baseline gap-2.5">
-            <p className="font-sans text-3xl font-bold text-openbook-900">{priceInfo.displayPrice}</p>
-            {priceInfo.isUsed && (
-              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
-                Used
-              </span>
-            )}
-            <Link to={`/gallery/view/${book.id}/prices`} className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800">
-              View more prices
-            </Link>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                add(String(book.id));
-                setAddedCount((count) => count + 1);
-              }}
-              className="w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
-            >
-              Add to shopping cart
-            </button>
-            <Link to="/shopping-cart" className="font-semibold text-openbook-600 underline underline-offset-4 text-sm">
-              View cart
-            </Link>
-          </div>
-          <p role="status" className="mt-3 min-h-6 text-xs text-openbook-600">
-            {addedCount > 0 && `${addedCount} ${addedCount === 1 ? "copy" : "copies"} of ${book.title} added to your cart.`}
-          </p>
+      <section className="mt-14 border-t border-openbook-line pt-8" aria-labelledby="recommended-heading">
+        <h2 id="recommended-heading" className="font-sans text-2xl font-bold text-openbook-900">Also for you</h2>
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 md:gap-6">
+          {(book.recommendations || []).map((b) => (
+            <div key={b.id} className="w-full">
+              <BookCard book={b} minimal />
+            </div>
+          ))}
         </div>
       </section>
 
       <section className="mt-14 border-t border-openbook-line pt-8" aria-labelledby="comments-heading">
         <h2 id="comments-heading" className="font-sans text-2xl font-bold text-openbook-900">Customer Comments</h2>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          {SAMPLE_COMMENTS.map((comment) => (
-            <article key={comment.name} className="rounded-xl border border-openbook-line bg-openbook-50 p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold text-openbook-900">{comment.name}</h3>
-                <StarRating rating={comment.rating} />
-              </div>
-              <p className="mt-4 leading-relaxed text-sm text-openbook-800">{comment.text}</p>
-            </article>
-          ))}
+        
+        {user && (
+          <form className="mt-6 mb-8 rounded-xl border border-openbook-line bg-openbook-50 p-6" onSubmit={(e) => {
+            e.preventDefault();
+            setSubmitting(true);
+            postComment(book.id, { rating: commentRating, text: commentText })
+              .then(() => fetchComments(book.id))
+              .then(setComments)
+              .then(() => setCommentText(""))
+              .catch(console.error)
+              .finally(() => setSubmitting(false));
+          }}>
+            <h3 className="font-semibold text-openbook-900 mb-4">Leave a comment</h3>
+            <div className="flex items-center gap-2 mb-4">
+              <label className="text-sm font-medium">Rating:</label>
+              <select 
+                value={commentRating} 
+                onChange={e => setCommentRating(Number(e.target.value))}
+                className="border rounded p-1 text-sm"
+              >
+                <option value="5">5 - Excellent</option>
+                <option value="4">4 - Good</option>
+                <option value="3">3 - Average</option>
+                <option value="2">2 - Poor</option>
+                <option value="1">1 - Terrible</option>
+              </select>
+            </div>
+            <textarea
+              className="w-full border rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-openbook-600 mb-4"
+              rows={3}
+              placeholder="What did you think of this book?"
+              value={commentText}
+              onChange={e => setCommentText(e.target.value)}
+              required
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-lg bg-openbook-600 px-4 py-2 text-sm font-semibold text-white hover:bg-openbook-700 disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : "Submit Comment"}
+            </button>
+          </form>
+        )}
+
+        <div className="mt-6 flex flex-col gap-5">
+          {comments.length === 0 ? (
+            <p className="text-sm text-openbook-600">No comments yet. {user ? "Be the first to share your thoughts!" : ""}</p>
+          ) : (
+            comments.map((comment) => (
+              <article key={comment.id} className="rounded-xl border border-openbook-line bg-openbook-50 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold text-openbook-900">{comment.userName}</h3>
+                    <span className="text-xs text-openbook-500">{comment.createdAt ? new Date(comment.createdAt).toLocaleDateString() : ""}</span>
+                  </div>
+                  <StarRating rating={comment.rating} />
+                </div>
+                <p className="mt-4 leading-relaxed text-sm text-openbook-800">{comment.text}</p>
+              </article>
+            ))
+          )}
         </div>
       </section>
     </>

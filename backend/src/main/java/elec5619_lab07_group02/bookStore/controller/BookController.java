@@ -39,7 +39,15 @@ public class BookController {
 	@GetMapping("/{id:[0-9]+}")
 	public ResponseEntity<BookResponse> getById(@PathVariable Long id) {
 		return bookService.findById(id)
-				.map(edition -> ResponseEntity.ok(BookResponse.from(edition)))
+				.map(edition -> {
+					BookResponse response = BookResponse.from(edition);
+					List<BookResponse> recommended = bookService.listAll(null).stream()
+							.filter(e -> !e.getId().equals(id))
+							.limit(5)
+							.map(BookResponse::from)
+							.toList();
+					return ResponseEntity.ok(response.withRecommendations(recommended));
+				})
 				.orElseGet(() -> ResponseEntity.notFound().build());
 	}
 
