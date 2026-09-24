@@ -25,3 +25,7 @@ export function fetchComments(id: number | string): Promise<import("../types/boo
 export function postComment(id: number | string, data: { rating: number; text: string }): Promise<import("../types/book").CommentResponse> {
   return send<import("../types/book").CommentResponse>("POST", `/api/books/${id}/comments`, data);
 }
+
+export function deleteComment(bookId: number | string, commentId: number | string): Promise<void> {
+  return send<void>("DELETE", `/api/books/${bookId}/comments/${commentId}`);
+}

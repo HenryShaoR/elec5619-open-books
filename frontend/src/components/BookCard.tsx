@@ -14,6 +14,7 @@ export interface BookCardItem extends PriceableBook {
   coverImage?: string | null;
   bookType?: string | null;
   rating?: number | null;
+  ratingNumber?: number;
 }
 
 export function BookCard({ book, minimal = false }: { book: BookCardItem, minimal?: boolean }) {

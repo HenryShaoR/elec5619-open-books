@@ -108,6 +108,7 @@ export type GroupedCopy = AdminCopyResponse & {
 
 export interface CommentResponse {
   id: number;
+  userId?: number;
   userName: string;
   rating: number;
   text: string;

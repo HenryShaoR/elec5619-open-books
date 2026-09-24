@@ -42,6 +42,41 @@ public class CommentService {
         comment.setRating(request.rating());
         comment.setCommentText(request.text());
 
-        return commentRepository.save(comment);
+        Comment saved = commentRepository.save(comment);
+        updateBookRating(editionId);
+        return saved;
+    }
+
+    @Transactional
+    public void deleteComment(Long commentId, Long userId) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new IllegalArgumentException("Comment not found"));
+        if (!comment.getUser().getId().equals(userId)) {
+            throw new SecurityException("You can only delete your own comment");
+        }
+        Long editionId = comment.getEdition().getId();
+        commentRepository.delete(comment);
+        commentRepository.flush();
+        updateBookRating(editionId);
+    }
+
+    private void updateBookRating(Long editionId) {
+        List<Comment> comments = commentRepository.findByEditionIdOrderByCreatedAtDesc(editionId);
+        BookEdition edition = bookEditionRepository.findById(editionId).orElse(null);
+        if (edition == null) return;
+
+        if (comments.isEmpty()) {
+            edition.setRating(null);
+            edition.setRatingNumber(0);
+        } else {
+            double avg = comments.stream()
+                    .mapToInt(Comment::getRating)
+                    .average()
+                    .orElse(0.0);
+            java.math.BigDecimal rounded = java.math.BigDecimal.valueOf(avg).setScale(1, java.math.RoundingMode.HALF_UP);
+            edition.setRating(rounded);
+            edition.setRatingNumber(comments.size());
+        }
+        bookEditionRepository.save(edition);
     }
 }

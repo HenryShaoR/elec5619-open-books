@@ -3,6 +3,7 @@ package elec5619_lab07_group02.bookStore.controller;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,5 +52,26 @@ public class CommentController {
 
         CommentResponse response = CommentResponse.from(commentService.addOrUpdateComment(id, userId, request));
         return ResponseEntity.ok(response);
+    }
+
+    @DeleteMapping("/{bookId:[0-9]+}/comments/{commentId:[0-9]+}")
+    public ResponseEntity<Void> deleteComment(
+            @PathVariable Long bookId,
+            @PathVariable Long commentId,
+            HttpServletRequest httpRequest) {
+        
+        Long userId = (Long) httpRequest.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        try {
+            commentService.deleteComment(commentId, userId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
     }
 }
