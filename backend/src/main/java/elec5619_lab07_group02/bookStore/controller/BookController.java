@@ -29,8 +29,8 @@ public class BookController {
 	}
 
 	@GetMapping
-	public ResponseEntity<List<BookResponse>> list() {
-		List<BookResponse> books = bookService.listAll().stream()
+	public ResponseEntity<List<BookResponse>> list(@org.springframework.web.bind.annotation.RequestParam(required = false) String search) {
+		List<BookResponse> books = bookService.listAll(search).stream()
 				.map(BookResponse::from)
 				.toList();
 		return ResponseEntity.ok(books);

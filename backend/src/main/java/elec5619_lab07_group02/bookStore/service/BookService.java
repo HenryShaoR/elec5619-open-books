@@ -23,7 +23,10 @@ public class BookService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<BookEdition> listAll() {
+	public List<BookEdition> listAll(String search) {
+		if (search != null && !search.trim().isEmpty()) {
+			return editions.searchAvailable(search.trim(), Sort.by(Sort.Direction.DESC, "createdAt"));
+		}
 		return editions.findAvailable(Sort.by(Sort.Direction.DESC, "createdAt"));
 	}
 

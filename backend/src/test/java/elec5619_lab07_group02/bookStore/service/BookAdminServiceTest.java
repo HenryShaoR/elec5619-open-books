@@ -494,5 +494,30 @@ class BookAdminServiceTest {
 		assertThat(saved.getPublishDate()).isEqualTo(java.time.Instant.parse("2022-01-01T00:00:00Z"));
 		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/book_123.jpg");
 	}
+
+	@Test
+	void addBookWithEmptyAuthorsSucceeds() {
+		savesWhateverItIsGiven();
+
+		BookRequest req = new BookRequest(
+				"Book Without Author",
+				List.of(),
+				"9780123456789",
+				"",
+				new BigDecimal("10.00"),
+				"PAPERBACK",
+				150,
+				"A book with no author",
+				"",
+				"2020",
+				"Self Published",
+				List.of()
+		);
+
+		BookEdition saved = service.add(req);
+
+		assertThat(saved.getTitle()).isEqualTo("Book Without Author");
+		assertThat(saved.getAuthors()).isEmpty();
+	}
 }
 

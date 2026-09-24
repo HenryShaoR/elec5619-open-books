@@ -12,7 +12,20 @@ import { ApiError } from "../../api/auth";
 import {BookOpen, Check, Lock, Search, Trash, X} from "lucide-react";
 import {Loading} from "../../components/Loading.tsx";
 
-const EMPTY_FORM: BookPayload & { authorNames: string } = {
+interface FormCopyRow {
+  isNew: boolean;
+  amount: number | string;
+  buyPrice: number | string | null;
+  rentPrice: number | string | null;
+  canBorrow?: boolean;
+}
+
+interface FormState extends Omit<BookPayload, "copies"> {
+  authorNames: string;
+  copies: FormCopyRow[];
+}
+
+const EMPTY_FORM: FormState = {
   title: "",
   authors: [],
   authorNames: "",
@@ -45,9 +58,6 @@ export default function AddBookPage() {
   const [formError, setFormError] = useState("");
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   async function handleSearch(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -92,7 +102,7 @@ export default function AddBookPage() {
       coverImage: candidate.coverImage || "",
       publishYear: candidate.publishYear || null,
       publisher: candidate.publisher || null,
-      price: (candidate as any).price || null,
+      price: (candidate as BookCandidate & { price?: number | null }).price ?? null,
       copies: [],
     });
     setFormError("");
@@ -145,10 +155,14 @@ export default function AddBookPage() {
     }));
   }
 
-  function updateCopyRow(index: number, field: string, value: any) {
+  function updateCopyRow<K extends keyof FormCopyRow>(
+    index: number,
+    field: K,
+    value: FormCopyRow[K]
+  ) {
     setForm((prev) => {
       const newCopies = [...prev.copies];
-      (newCopies[index] as any)[field] = value;
+      newCopies[index] = { ...newCopies[index], [field]: value };
       // If turning off canBorrow, clear rentPrice
       if (field === "canBorrow" && value === false) {
         newCopies[index].rentPrice = null;
@@ -177,26 +191,23 @@ export default function AddBookPage() {
       .map((a) => a.trim())
       .filter(Boolean);
 
-    if (authorList.length === 0) {
-      setFormError("Book candidate must have at least one author.");
-      setSubmitting(false);
-      return;
-    }
-
     try {
+      const cleanIsbn13 = form.isbn13.replace(/[^0-9]/g, "");
+      const cleanIsbn10 = form.isbn10.replace(/[^0-9Xx]/g, "");
+
       const payload: BookPayload = {
-        title: form.title.trim(),
+        title: (form.title.trim() || "Untitled Book").slice(0, 200),
         authors: authorList,
-        isbn13: form.isbn13.trim(),
-        isbn10: form.isbn10.trim(),
+        isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : form.isbn13.trim(),
+        isbn10: cleanIsbn10.length === 10 ? cleanIsbn10 : form.isbn10.trim(),
         price: form.price != null ? Number(form.price) : null,
-        bookType: form.bookType.trim() || "PAPERBACK",
-        pageNumber: form.pageNumber != null ? Number(form.pageNumber) : null,
+        bookType: (form.bookType.trim() || "PAPERBACK").slice(0, 20),
+        pageNumber: form.pageNumber != null && Number(form.pageNumber) > 0 ? Number(form.pageNumber) : null,
         description: form.description.trim(),
         coverImage: form.coverImage.trim(),
         publishYear: form.publishYear,
         publisher: form.publisher,
-        copies: form.copies.map((c: any) => ({
+        copies: form.copies.map((c) => ({
           isNew: c.isNew,
           amount: Math.max(1, parseInt(String(c.amount || 1), 10) || 1),
           buyPrice: c.buyPrice !== "" && c.buyPrice != null ? Number(c.buyPrice) : null,
@@ -215,6 +226,9 @@ export default function AddBookPage() {
   }
 
   const isLocalDb = selectedCandidate?.provider === "Local Database";
+
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   return (
     <div className="min-h-screen bg-openbook-50 pb-16">
@@ -468,11 +482,11 @@ export default function AddBookPage() {
                     </Field>
 
                     {/* Locked Authors */}
-                    <Field label="Authors" required locked className="sm:col-span-2">
+                    <Field label="Authors" locked className="sm:col-span-2">
                       <input
                         readOnly
                         type="text"
-                        value={form.authorNames}
+                        value={form.authorNames || "Unknown Author"}
                         className={lockedInputClass}
                       />
                     </Field>

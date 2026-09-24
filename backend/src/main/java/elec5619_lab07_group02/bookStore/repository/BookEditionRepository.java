@@ -20,6 +20,9 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.copies c WHERE c.available = true")
 	java.util.List<BookEdition> findAvailable(org.springframework.data.domain.Sort sort);
 
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.copies c WHERE c.available = true AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
+	java.util.List<BookEdition> searchAvailable(@Param("search") String search, org.springframework.data.domain.Sort sort);
+
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors")
 	java.util.List<BookEdition> findAllWithAuthors(org.springframework.data.domain.Sort sort);
 }

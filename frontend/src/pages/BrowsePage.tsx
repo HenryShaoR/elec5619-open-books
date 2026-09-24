@@ -1,23 +1,37 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Header } from "../components/Header";
+import { Loading } from "../components/Loading";
+import { Pagination } from "../components/Pagination";
 import { fetchBooks, type BookResponse } from "../api/books";
+import { getBookPriceInfo } from "../utils/pricing";
 import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
-  const [query, setQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("search") ?? "";
+  const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
+  const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
+
+  const PAGE_SIZE = 24; // 6 books per row × 4 rows = 24 per page
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
+  const [prevQuery, setPrevQuery] = useState(query);
   const [allBooks, setAllBooks] = useState<BookResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setLoading(true);
+  }
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    fetchBooks()
+    fetchBooks(query)
       .then((data) => {
         if (active) {
           setAllBooks(data);
@@ -38,24 +52,15 @@ export default function BrowsePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [query]);
 
   const books = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    return [...allBooks].sort((a, b) => {
+      const priceInfoA = getBookPriceInfo(a);
+      const priceInfoB = getBookPriceInfo(b);
+      const priceA = priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceB = priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
 
-    const filtered = allBooks.filter((book) => {
-      const authorsStr = (book.authors || []).join(" ").toLowerCase();
-      const matchesQuery =
-        needle === "" ||
-        book.title.toLowerCase().includes(needle) ||
-        authorsStr.includes(needle) ||
-        (book.isbn13 != null && book.isbn13.includes(needle));
-      return matchesQuery;
-    });
-
-    return [...filtered].sort((a, b) => {
-      const priceA = a.price ?? 0;
-      const priceB = b.price ?? 0;
       switch (sort) {
         case "price-low":
           return priceA - priceB;
@@ -70,11 +75,39 @@ export default function BrowsePage() {
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
       }
     });
-  }, [allBooks, query, sort]);
+  }, [allBooks, sort]);
+
+  // Pagination calculation (4 rows × 6 columns = 24 books per page)
+  const totalItems = books.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const currentPage = Math.min(parsedPage, totalPages);
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const displayedBooks = books.slice(startIndex, startIndex + PAGE_SIZE);
+
+  const handlePageChange = (newPage: number) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newPage > 1) {
+      nextParams.set("page", String(newPage));
+    } else {
+      nextParams.delete("page");
+    }
+    setSearchParams(nextParams);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleQueryChange = (newQuery: string) => {
+    const trimmed = newQuery.trim();
+    const nextParams = new URLSearchParams();
+    if (trimmed) {
+      nextParams.set("search", trimmed);
+    }
+    // Search resets to page 1
+    setSearchParams(nextParams);
+  };
 
   return (
     <div className="min-h-screen bg-white">
-      <Header query={query} onQueryChange={setQuery} />
+      <Header query={query} onQueryChange={handleQueryChange} />
 
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar
@@ -85,10 +118,11 @@ export default function BrowsePage() {
         />
 
         {loading ? (
-          <div className="my-24 flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
-            <p className="text-sm font-medium text-openbook-600">Loading bookstore catalogue…</p>
-          </div>
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading bookstore catalogue…"
+          />
         ) : error ? (
           <div className="my-20 mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
             <p className="text-sm font-semibold text-openbook-badge">{error}</p>
@@ -116,11 +150,21 @@ export default function BrowsePage() {
             </p>
           </div>
         ) : (
-          <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {books.map((book) => (
-              <BookCard key={book.id} book={book} />
-            ))}
-          </div>
+          <>
+            <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+              {displayedBooks.map((book) => (
+                <BookCard key={book.id} book={book} />
+              ))}
+            </div>
+
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={PAGE_SIZE}
+              onPageChange={handlePageChange}
+            />
+          </>
         )}
       </main>
     </div>
