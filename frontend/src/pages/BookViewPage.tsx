@@ -5,6 +5,7 @@ import { StarRating } from "../components/StarRating";
 import { Loading } from "../components/Loading";
 import { getBookPriceInfo } from "../utils/pricing";
 import { fetchBookById, type BookResponse } from "../api/books";
+import { getDefaultCartSelection, remainingStock } from "../utils/cart";
 import { useCart } from "../hooks/useCart";
 
 const SAMPLE_COMMENTS = [
@@ -77,11 +78,13 @@ export default function BookViewPage() {
 }
 
 function BookDetails({ book }: { book: BookResponse }) {
-  const { add } = useCart();
+  const { add, items } = useCart();
   const [addedCount, setAddedCount] = useState(0);
 
   const authorsText = book.authors?.length ? book.authors.join(", ") : "Unknown Author";
   const priceInfo = getBookPriceInfo(book);
+  const selection = getDefaultCartSelection(book);
+  const canAdd = selection != null && remainingStock(items, String(book.id), selection) > 0;
 
   return (
     <>
@@ -163,11 +166,13 @@ function BookDetails({ book }: { book: BookResponse }) {
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button
               type="button"
+              disabled={!canAdd}
               onClick={() => {
-                add(String(book.id));
+                if (!canAdd) return;
+                add(String(book.id), selection);
                 setAddedCount((count) => count + 1);
               }}
-              className="w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
+              className="disabled:cursor-not-allowed disabled:opacity-50 w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
             >
               Add to shopping cart
             </button>
