@@ -13,7 +13,10 @@ export function StarRating({
   const rounded = Math.round(currentRating);
 
   return (
-    <div className={`flex items-center gap-0.5 ${className}`} aria-label={`Rated ${currentRating.toFixed(1)} out of 5`}>
+    <div
+      className={`flex items-center gap-0.5 ${className}`}
+      aria-label={`Rated ${currentRating.toFixed(1)} out of 5`}
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}

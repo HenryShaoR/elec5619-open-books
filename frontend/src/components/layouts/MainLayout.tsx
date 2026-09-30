@@ -30,7 +30,6 @@ function initial(username: string) {
   return Array.from(username.trim())[0] ?? "?";
 }
 
-
 export default function MainLayout() {
   const { count } = useCart();
   const { user, signOut } = useAuth();
@@ -73,7 +72,10 @@ export default function MainLayout() {
             <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
               <label className="relative block">
                 <span className="sr-only">Search books</span>
-                <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-openbook-500" aria-hidden="true" />
+                <Search
+                  className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-openbook-500"
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
                   value={query}
@@ -117,7 +119,9 @@ export default function MainLayout() {
                         <p className="truncate text-[15px] font-semibold text-openbook-900">
                           {user.username}
                         </p>
-                        <p className="truncate text-xs text-openbook-500">{user.email}</p>
+                        <p className="truncate text-xs text-openbook-500">
+                          {user.email}
+                        </p>
                       </div>
 
                       <span className="mx-1 block h-px bg-openbook-line" />

@@ -5,8 +5,6 @@ import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo, type PriceableBook } from "../utils/pricing";
 import type { BookResponse } from "../types/book";
 
-
-
 export interface BookCardItem extends PriceableBook {
   price: BookResponse["price"];
   availableCopies?: BookResponse["availableCopies"];
@@ -21,7 +19,13 @@ export interface BookCardItem extends PriceableBook {
   ratingNumber?: number;
 }
 
-export function BookCard({ book, minimal = false }: { book: BookCardItem, minimal?: boolean }) {
+export function BookCard({
+  book,
+  minimal = false,
+}: {
+  book: BookCardItem;
+  minimal?: boolean;
+}) {
   const { add, items } = useCart();
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
@@ -29,8 +33,10 @@ export function BookCard({ book, minimal = false }: { book: BookCardItem, minima
 
   const priceInfo = getBookPriceInfo(book);
   const selection = getDefaultCartSelection(book);
-  const canAdd = selection != null && remainingStock(items, String(book.id), selection) > 0;
-  const coverClass = book.cover || "bg-gradient-to-br from-openbook-800 to-openbook-950";
+  const canAdd =
+    selection != null && remainingStock(items, String(book.id), selection) > 0;
+  const coverClass =
+    book.cover || "bg-gradient-to-br from-openbook-800 to-openbook-950";
 
   return (
     <Link
@@ -48,7 +54,9 @@ export function BookCard({ book, minimal = false }: { book: BookCardItem, minima
             }}
           />
         ) : (
-          <div className={`flex h-full w-full flex-col justify-end p-5 text-white ${coverClass}`}>
+          <div
+            className={`flex h-full w-full flex-col justify-end p-5 text-white ${coverClass}`}
+          >
             {book.bookType && (
               <span className="text-[11px] font-semibold uppercase tracking-wider text-openbook-300">
                 {book.bookType}

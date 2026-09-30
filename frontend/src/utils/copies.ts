@@ -1,8 +1,22 @@
-import type { AdminCopyResponse, BookResponse, GroupedCopy } from "../types/book";
+import type {
+  AdminCopyResponse,
+  BookResponse,
+  GroupedCopy,
+} from "../types/book";
 
 /** Combine public inventory groups by condition and both prices, regardless of uploader. */
-export function groupAvailableCopies(copies: BookResponse["availableCopies"] = []) {
-  const groups = new Map<string, { isNew: boolean; buyPrice: number | null; rentPrice: number | null; amount: number }>();
+export function groupAvailableCopies(
+  copies: BookResponse["availableCopies"] = [],
+) {
+  const groups = new Map<
+    string,
+    {
+      isNew: boolean;
+      buyPrice: number | null;
+      rentPrice: number | null;
+      amount: number;
+    }
+  >();
   for (const copy of copies) {
     if (copy.amount <= 0) continue;
     const buyPrice = copy.buyPrice == null ? null : Number(copy.buyPrice);
@@ -10,10 +24,19 @@ export function groupAvailableCopies(copies: BookResponse["availableCopies"] = [
     const key = `${copy.isNew}|${buyPrice}|${rentPrice}`;
     const existing = groups.get(key);
     if (existing) existing.amount += copy.amount;
-    else groups.set(key, { isNew: copy.isNew, buyPrice, rentPrice, amount: copy.amount });
+    else
+      groups.set(key, {
+        isNew: copy.isNew,
+        buyPrice,
+        rentPrice,
+        amount: copy.amount,
+      });
   }
-  return [...groups.values()].sort((a, b) =>
-    Number(b.isNew) - Number(a.isNew) || (a.buyPrice ?? Infinity) - (b.buyPrice ?? Infinity));
+  return [...groups.values()].sort(
+    (a, b) =>
+      Number(b.isNew) - Number(a.isNew) ||
+      (a.buyPrice ?? Infinity) - (b.buyPrice ?? Infinity),
+  );
 }
 
 /**

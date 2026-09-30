@@ -1,7 +1,7 @@
 import { CATEGORIES } from "../data/books";
 import { SORT_OPTIONS } from "../data/sortOptions";
 import type { Category, SortKey } from "../types/book";
-import {ChevronDownIcon} from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 
 interface FilterBarProps {
   category: Category | "All";
@@ -10,7 +10,12 @@ interface FilterBarProps {
   onSortChange: (sort: SortKey) => void;
 }
 
-export function FilterBar({ category, onCategoryChange, sort, onSortChange }: FilterBarProps) {
+export function FilterBar({
+  category,
+  onCategoryChange,
+  sort,
+  onSortChange,
+}: FilterBarProps) {
   const options: (Category | "All")[] = ["All", ...CATEGORIES];
 
   return (

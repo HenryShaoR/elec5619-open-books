@@ -32,7 +32,10 @@ export function getBookPriceInfo(book: PriceableBook): BookPriceInfo {
 
   if (brandNewWithPrice.length > 0) {
     const positive = brandNewWithPrice.filter((p) => p > 0);
-    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...brandNewWithPrice);
+    const minPrice =
+      positive.length > 0
+        ? Math.min(...positive)
+        : Math.min(...brandNewWithPrice);
     return {
       price: minPrice,
       isUsed: false,
@@ -42,7 +45,8 @@ export function getBookPriceInfo(book: PriceableBook): BookPriceInfo {
 
   if (usedWithPrice.length > 0) {
     const positive = usedWithPrice.filter((p) => p > 0);
-    const minPrice = positive.length > 0 ? Math.min(...positive) : Math.min(...usedWithPrice);
+    const minPrice =
+      positive.length > 0 ? Math.min(...positive) : Math.min(...usedWithPrice);
     return {
       price: minPrice,
       isUsed: true,

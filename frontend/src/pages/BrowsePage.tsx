@@ -39,7 +39,9 @@ export default function BrowsePage() {
       })
       .catch((err) => {
         if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load catalogue");
+          setError(
+            err instanceof Error ? err.message : "Failed to load catalogue",
+          );
         }
       })
       .finally(() => {
@@ -57,8 +59,10 @@ export default function BrowsePage() {
     return [...allBooks].sort((a, b) => {
       const priceInfoA = getBookPriceInfo(a);
       const priceInfoB = getBookPriceInfo(b);
-      const priceA = priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
-      const priceB = priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceA =
+        priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceB =
+        priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
 
       switch (sort) {
         case "price-low":
@@ -68,7 +72,9 @@ export default function BrowsePage() {
         case "title":
           return a.title.localeCompare(b.title);
         case "newest":
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
         case "top-rated":
         default:
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
@@ -124,13 +130,13 @@ export default function BrowsePage() {
         ) : books.length === 0 ? (
           <div className="my-24 text-center">
             <p className="text-lg font-semibold text-openbook-900">
-              {allBooks.length === 0 ? "No books in the catalogue yet" : "No books match your search"}
+              {allBooks.length === 0
+                ? "No books in the catalogue yet"
+                : "No books match your search"}
             </p>
             <p className="mt-2 text-sm text-openbook-600">
               {allBooks.length === 0 ? (
-                <>
-                  No books available right now.
-                </>
+                <>No books available right now.</>
               ) : (
                 "Try searching for another title, author, or ISBN."
               )}

@@ -2,14 +2,15 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, login } from "../api/auth";
 import { useAuth } from "../hooks/useAuth";
-import {Eye, EyeOff} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { signIn } = useAuth();
   // Set by RegisterPage after a successful sign-up.
-  const registered = (location.state as { registered?: string } | null)?.registered;
+  const registered = (location.state as { registered?: string } | null)
+    ?.registered;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -46,8 +47,12 @@ export default function SignInPage() {
 
   return (
     <main className="mt-8 w-full max-w-[400px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
-      <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">Welcome back</h1>
-      <p className="mt-2 text-[15px] text-openbook-500">Sign in to your reading account</p>
+      <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
+        Welcome back
+      </h1>
+      <p className="mt-2 text-[15px] text-openbook-500">
+        Sign in to your reading account
+      </p>
 
       {registered && (
         <p className="mt-5 rounded-lg bg-openbook-50 px-4 py-3 text-sm text-openbook-600">
@@ -56,7 +61,10 @@ export default function SignInPage() {
       )}
 
       <form className="mt-7" onSubmit={handleSubmit} noValidate>
-        <label htmlFor="email" className="block text-xs font-semibold tracking-wider text-openbook-600">
+        <label
+          htmlFor="email"
+          className="block text-xs font-semibold tracking-wider text-openbook-600"
+        >
           EMAIL
         </label>
         <input
@@ -99,14 +107,19 @@ export default function SignInPage() {
             aria-label={showPassword ? "Hide password" : "Show password"}
             className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
           >
-            { showPassword ?
-              <EyeOff className="w-4 h-4"/> :
-              <Eye className="w-4 h-4"/>
-            }
+            {showPassword ? (
+              <EyeOff className="w-4 h-4" />
+            ) : (
+              <Eye className="w-4 h-4" />
+            )}
           </button>
         </div>
 
-        {error && <p className="mt-4 text-sm font-medium text-openbook-badge">{error}</p>}
+        {error && (
+          <p className="mt-4 text-sm font-medium text-openbook-badge">
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
@@ -125,7 +138,10 @@ export default function SignInPage() {
 
       <p className="mt-6 text-center text-sm text-openbook-500">
         New to OpenBooks?{" "}
-        <Link to="/register" className="font-bold text-openbook-900 hover:underline">
+        <Link
+          to="/register"
+          className="font-bold text-openbook-900 hover:underline"
+        >
           Create an account
         </Link>
       </p>

@@ -28,11 +28,15 @@ export default function AdminLayout() {
               Back to Store
             </Link>
             <span className="h-4 w-px bg-openbook-line" />
-            <span className="text-openbook-700 font-mono text-xs">{user.email}</span>
+            <span className="text-openbook-700 font-mono text-xs">
+              {user.email}
+            </span>
             <button
               type="button"
               onClick={() => {
-                void signOut().then(() => navigate("/signin", { replace: true }));
+                void signOut().then(() =>
+                  navigate("/signin", { replace: true }),
+                );
               }}
               className="cursor-pointer rounded-lg border border-openbook-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100"
             >

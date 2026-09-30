@@ -7,17 +7,27 @@ import {
   validateEmail,
   validatePassword,
 } from "../api/validation";
-import {Eye, EyeOff} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 const RESEND_SECONDS = 60;
 
-type Fields = { username: string; email: string; code: string; password: string };
+type Fields = {
+  username: string;
+  email: string;
+  code: string;
+  password: string;
+};
 type Errors = Partial<Record<keyof Fields, string>>;
 
 export default function RegisterPage() {
   const navigate = useNavigate();
 
-  const [form, setForm] = useState<Fields>({ username: "", email: "", code: "", password: "" });
+  const [form, setForm] = useState<Fields>({
+    username: "",
+    email: "",
+    code: "",
+    password: "",
+  });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [sendingCode, setSendingCode] = useState(false);
@@ -43,13 +53,15 @@ export default function RegisterPage() {
     const username = form.username.trim();
     if (!username) next.username = "Username is required";
     else if (username.length < 2) next.username = "Use at least 2 characters";
-    else if (username.length > 100) next.username = "Use at most 100 characters";
+    else if (username.length > 100)
+      next.username = "Use at most 100 characters";
 
     const email = validateEmail(form.email);
     if (email) next.email = email;
 
     if (!form.code.trim()) next.code = "Enter the code we emailed you";
-    else if (!/^\d{6}$/.test(form.code.trim())) next.code = "The code is 6 digits";
+    else if (!/^\d{6}$/.test(form.code.trim()))
+      next.code = "The code is 6 digits";
 
     const password = validatePassword(form.password);
     if (password) next.password = password;
@@ -60,7 +72,10 @@ export default function RegisterPage() {
   async function handleSendCode() {
     const email = form.email.trim();
     if (!isValidEmail(email)) {
-      setErrors((current) => ({ ...current, email: "Enter a valid email address first" }));
+      setErrors((current) => ({
+        ...current,
+        email: "Enter a valid email address first",
+      }));
       return;
     }
 
@@ -72,7 +87,8 @@ export default function RegisterPage() {
       setCooldown(RESEND_SECONDS);
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.fields.email) setErrors((current) => ({ ...current, email: error.fields.email }));
+        if (error.fields.email)
+          setErrors((current) => ({ ...current, email: error.fields.email }));
         else setFormError(error.message);
       } else {
         setFormError("Couldn't send the code. Please try again.");
@@ -100,7 +116,9 @@ export default function RegisterPage() {
         password: form.password,
       });
       navigate("/signin", {
-        state: { registered: "Your account is ready. Sign in to start reading." },
+        state: {
+          registered: "Your account is ready. Sign in to start reading.",
+        },
       });
     } catch (error) {
       if (error instanceof ApiError) {
@@ -116,14 +134,21 @@ export default function RegisterPage() {
     }
   }
 
-  const codeButtonLabel = cooldown > 0 ? `Resend ${cooldown}s` : sendingCode ? "Sending…" : "Send code";
+  const codeButtonLabel =
+    cooldown > 0
+      ? `Resend ${cooldown}s`
+      : sendingCode
+        ? "Sending…"
+        : "Send code";
 
   return (
     <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
       <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
         Create your account
       </h1>
-      <p className="mt-2 text-[15px] text-openbook-500">Join OpenBooks and start collecting books</p>
+      <p className="mt-2 text-[15px] text-openbook-500">
+        Join OpenBooks and start collecting books
+      </p>
 
       <form className="mt-7" onSubmit={handleSubmit} noValidate>
         <Field label="EMAIL" htmlFor="email" error={errors.email}>
@@ -137,7 +162,12 @@ export default function RegisterPage() {
           />
         </Field>
 
-        <Field label="VERIFICATION CODE" htmlFor="code" error={errors.code} className="mt-5">
+        <Field
+          label="VERIFICATION CODE"
+          htmlFor="code"
+          error={errors.code}
+          className="mt-5"
+        >
           <div className="flex gap-2">
             <input
               id="code"
@@ -146,7 +176,9 @@ export default function RegisterPage() {
               autoComplete="one-time-code"
               maxLength={6}
               value={form.code}
-              onChange={(event) => update("code", event.target.value.replace(/\D/g, ""))}
+              onChange={(event) =>
+                update("code", event.target.value.replace(/\D/g, ""))
+              }
               className={`${inputClass(errors.code)} tracking-[0.4em]`}
             />
             <button
@@ -160,7 +192,12 @@ export default function RegisterPage() {
           </div>
         </Field>
 
-        <Field label="USERNAME" htmlFor="username" error={errors.username} className="mt-5">
+        <Field
+          label="USERNAME"
+          htmlFor="username"
+          error={errors.username}
+          className="mt-5"
+        >
           <input
             id="username"
             type="text"
@@ -171,7 +208,12 @@ export default function RegisterPage() {
           />
         </Field>
 
-        <Field label="PASSWORD" htmlFor="password" error={errors.password} className="mt-5">
+        <Field
+          label="PASSWORD"
+          htmlFor="password"
+          error={errors.password}
+          className="mt-5"
+        >
           <div className="relative">
             <input
               id="password"
@@ -187,18 +229,25 @@ export default function RegisterPage() {
               aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
             >
-              { showPassword ?
-                <EyeOff className="w-4 h-4"/> :
-                <Eye className="w-4 h-4"/>
-              }
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
             </button>
           </div>
           {!errors.password && (
-            <p className="mt-1.5 text-xs leading-relaxed text-openbook-500">{PASSWORD_HINT}</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-openbook-500">
+              {PASSWORD_HINT}
+            </p>
           )}
         </Field>
 
-        {formError && <p className="mt-5 text-sm font-medium text-openbook-badge">{formError}</p>}
+        {formError && (
+          <p className="mt-5 text-sm font-medium text-openbook-badge">
+            {formError}
+          </p>
+        )}
 
         <button
           type="submit"
@@ -211,7 +260,10 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-sm text-openbook-500">
         Already have an account?{" "}
-        <Link to="/signin" className="font-bold text-openbook-900 hover:underline">
+        <Link
+          to="/signin"
+          className="font-bold text-openbook-900 hover:underline"
+        >
           Sign in
         </Link>
       </p>
@@ -242,11 +294,18 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="block text-xs font-semibold tracking-wider text-openbook-600">
+      <label
+        htmlFor={htmlFor}
+        className="block text-xs font-semibold tracking-wider text-openbook-600"
+      >
         {label}
       </label>
       <div className="mt-2">{children}</div>
-      {error && <p className="mt-1.5 text-xs font-medium text-openbook-badge">{error}</p>}
+      {error && (
+        <p className="mt-1.5 text-xs font-medium text-openbook-badge">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { AuthContext, type AuthValue } from "./authContext";
 import { logout, me, type UserResponse } from "../api/auth";
+import { useCart } from "../hooks/useCart";
 
 const STORAGE_KEY = "openbook.user";
 
@@ -15,6 +22,7 @@ const STORAGE_KEY = "openbook.user";
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(readStoredUser);
+  const { clear } = useCart();
 
   // Reconcile the remembered account against the session that actually
   // exists. Runs once on mount; every later request slides the expiry out.
@@ -43,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
+      clear();
       await logout();
     } catch {
       // The network call failing does not keep this tab signed in; the cookie
@@ -51,9 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       write(null);
     }
-  }, []);
+  }, [clear]);
 
-  const value = useMemo<AuthValue>(() => ({ user, signIn, signOut }), [user, signIn, signOut]);
+  const value = useMemo<AuthValue>(
+    () => ({ user, signIn, signOut }),
+    [user, signIn, signOut],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { BookResponse } from "../../types/book";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { AdminTableShell } from "../../components/admin/AdminTableShell";
-import {BookOpen, Plus, X} from "lucide-react";
+import { BookOpen, Plus, X } from "lucide-react";
 
 export function BooksPanel({
   books,
@@ -39,7 +39,9 @@ export function BooksPanel({
   const emptyState = (
     <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
       <BookOpen className="mx-auto h-12 w-12 text-openbook-300" />
-      <p className="mt-3 text-base font-semibold text-openbook-800">No book categories in catalogue</p>
+      <p className="mt-3 text-base font-semibold text-openbook-800">
+        No book categories in catalogue
+      </p>
       <p className="mt-1 text-sm text-openbook-500">
         Use the "Add Book" button to import or create book editions.
       </p>
@@ -61,8 +63,12 @@ export function BooksPanel({
             <tr>
               <th className="px-5 py-3.5 text-left font-semibold">Title</th>
               <th className="px-5 py-3.5 text-left font-semibold">Authors</th>
-              <th className="w-37.5 px-3 py-3.5 text-center font-semibold whitespace-nowrap">ISBN-13</th>
-              <th className="w-27.5 px-3 py-3.5 text-center font-semibold whitespace-nowrap">Price</th>
+              <th className="w-37.5 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
+                ISBN-13
+              </th>
+              <th className="w-27.5 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
+                Price
+              </th>
               <th className="w-15 px-2 py-3.5" />
             </tr>
           </thead>
@@ -76,13 +82,17 @@ export function BooksPanel({
                   {book.title}
                 </td>
                 <td className="px-5 py-3.5 text-left text-openbook-700">
-                  {book.authors && book.authors.length > 0 ? book.authors.join(", ") : "—"}
+                  {book.authors && book.authors.length > 0
+                    ? book.authors.join(", ")
+                    : "—"}
                 </td>
                 <td className="px-3 py-3.5 text-center font-mono text-xs text-openbook-700 whitespace-nowrap">
                   {book.isbn13 ?? "—"}
                 </td>
                 <td className="px-3 py-3.5 text-center font-medium text-openbook-800 whitespace-nowrap">
-                  {book.price == null ? "—" : `$${Number(book.price).toFixed(2)}`}
+                  {book.price == null
+                    ? "—"
+                    : `$${Number(book.price).toFixed(2)}`}
                 </td>
                 <td className="px-2 py-3.5 text-center whitespace-nowrap">
                   <button
@@ -117,7 +127,10 @@ export function BooksPanel({
             <div className="space-y-3">
               <p>
                 Are you sure you want to delete{" "}
-                <span className="font-semibold text-openbook-900">{bookToDelete.title}</span> from the catalogue?
+                <span className="font-semibold text-openbook-900">
+                  {bookToDelete.title}
+                </span>{" "}
+                from the catalogue?
               </p>
               <div className="rounded-xl bg-openbook-50/70 p-3.5 text-xs text-openbook-700 border border-openbook-line space-y-1.5">
                 <div className="flex justify-between">
@@ -130,17 +143,22 @@ export function BooksPanel({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">ISBN-13:</span>
-                  <span className="font-mono text-openbook-900">{bookToDelete.isbn13 ?? "—"}</span>
+                  <span className="font-mono text-openbook-900">
+                    {bookToDelete.isbn13 ?? "—"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">Price:</span>
                   <span className="font-medium text-openbook-900">
-                    {bookToDelete.price == null ? "—" : `$${Number(bookToDelete.price).toFixed(2)}`}
+                    {bookToDelete.price == null
+                      ? "—"
+                      : `$${Number(bookToDelete.price).toFixed(2)}`}
                   </span>
                 </div>
               </div>
               <p className="text-xs text-openbook-500">
-                This action removes the title and its catalogue category. This cannot be undone.
+                This action removes the title and its catalogue category. This
+                cannot be undone.
               </p>
             </div>
           )

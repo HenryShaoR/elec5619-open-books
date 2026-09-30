@@ -16,8 +16,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { BooksPanel } from "./BooksPanel";
 import { CopiesPanel } from "./CopiesPanel";
 import { UsersPanel } from "./UsersPanel";
-import {CircleAlert} from "lucide-react";
-import {Loading} from "../../components/Loading.tsx";
+import { CircleAlert } from "lucide-react";
+import { Loading } from "../../components/Loading.tsx";
 
 type Tab = "stock" | "catalogue" | "users";
 
@@ -45,7 +45,11 @@ export default function AdminPage() {
       })
       .catch((failure: unknown) => {
         if (cancelled) return;
-        setError(failure instanceof ApiError ? failure.message : "Couldn't load the console.");
+        setError(
+          failure instanceof ApiError
+            ? failure.message
+            : "Couldn't load the console.",
+        );
         setLoading(false);
       });
 
@@ -62,7 +66,9 @@ export default function AdminPage() {
     try {
       apply(await action());
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : "That didn't work.");
+      setError(
+        failure instanceof ApiError ? failure.message : "That didn't work.",
+      );
     }
   }
 
@@ -70,128 +76,144 @@ export default function AdminPage() {
     <>
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line pb-4">
-          <nav className="flex flex-wrap gap-2" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "stock"}
-              onClick={() => setTab("stock")}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+        <nav className="flex flex-wrap gap-2" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "stock"}
+            onClick={() => setTab("stock")}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+              tab === "stock"
+                ? "bg-openbook-600 text-white shadow-xs"
+                : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+            }`}
+          >
+            <span>Books in Stock</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 tab === "stock"
-                  ? "bg-openbook-600 text-white shadow-xs"
-                  : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+                  ? "bg-white/20 text-white"
+                  : "bg-openbook-100 text-openbook-700"
               }`}
             >
-              <span>Books in Stock</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  tab === "stock" ? "bg-white/20 text-white" : "bg-openbook-100 text-openbook-700"
-                }`}
-              >
-                {copies.length}
-              </span>
-            </button>
+              {copies.length}
+            </span>
+          </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "catalogue"}
-              onClick={() => setTab("catalogue")}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "catalogue"}
+            onClick={() => setTab("catalogue")}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+              tab === "catalogue"
+                ? "bg-openbook-600 text-white shadow-xs"
+                : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+            }`}
+          >
+            <span>Category List</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 tab === "catalogue"
-                  ? "bg-openbook-600 text-white shadow-xs"
-                  : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+                  ? "bg-white/20 text-white"
+                  : "bg-openbook-100 text-openbook-700"
               }`}
             >
-              <span>Category List</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  tab === "catalogue" ? "bg-white/20 text-white" : "bg-openbook-100 text-openbook-700"
-                }`}
-              >
-                {books.length}
-              </span>
-            </button>
+              {books.length}
+            </span>
+          </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "users"}
-              onClick={() => setTab("users")}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "users"}
+            onClick={() => setTab("users")}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+              tab === "users"
+                ? "bg-openbook-600 text-white shadow-xs"
+                : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+            }`}
+          >
+            <span>User Accounts</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 tab === "users"
-                  ? "bg-openbook-600 text-white shadow-xs"
-                  : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+                  ? "bg-white/20 text-white"
+                  : "bg-openbook-100 text-openbook-700"
               }`}
             >
-              <span>User Accounts</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  tab === "users" ? "bg-white/20 text-white" : "bg-openbook-100 text-openbook-700"
-                }`}
-              >
-                {users.length}
-              </span>
-            </button>
-          </nav>
-        </div>
+              {users.length}
+            </span>
+          </button>
+        </nav>
+      </div>
 
-        {/* Error notification */}
-        {error && (
-          <div className="mt-6 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 shadow-xs">
-            <div className="flex items-center gap-2">
-              <CircleAlert />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setError("")}
-              className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
-            >
-              ✕
-            </button>
+      {/* Error notification */}
+      {error && (
+        <div className="mt-6 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 shadow-xs">
+          <div className="flex items-center gap-2">
+            <CircleAlert />
+            <span>{error}</span>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
-        {/* Content Body */}
-        {loading ? (
-          <Loading
-            className="mt-12 flex flex-col items-center justify-center gap-3 py-16 text-openbook-500"
-            spinnerClassName="h-8 w-8 text-openbook-600"
-            message="Loading console data…"
-          />
-        ) : tab === "stock" ? (
-          <CopiesPanel
-            copies={copies}
-            onRemove={(id) =>
-              act(
-                () => removeCopy(id),
-                () => setCopies((current) => current.filter((copy) => copy.id !== id)),
-              )
-            }
-          />
-        ) : tab === "catalogue" ? (
-          <BooksPanel
-            books={books}
-            onRemove={(id) =>
-              act(
-                () => removeBook(id),
-                () => setBooks((current) => current.filter((book) => book.id !== id)),
-              )
-            }
-          />
-        ) : (
-          <UsersPanel
-            users={users}
-            currentUserId={user.id}
-            onSuspend={(id) =>
-              act(() => suspendUser(id), (updated) => replaceUser(setUsers, updated))
-            }
-            onActivate={(id) =>
-              act(() => activateUser(id), (updated) => replaceUser(setUsers, updated))
-            }
-          />
-        )}
+      {/* Content Body */}
+      {loading ? (
+        <Loading
+          className="mt-12 flex flex-col items-center justify-center gap-3 py-16 text-openbook-500"
+          spinnerClassName="h-8 w-8 text-openbook-600"
+          message="Loading console data…"
+        />
+      ) : tab === "stock" ? (
+        <CopiesPanel
+          copies={copies}
+          onRemove={(id) =>
+            act(
+              () => removeCopy(id),
+              () =>
+                setCopies((current) =>
+                  current.filter((copy) => copy.id !== id),
+                ),
+            )
+          }
+        />
+      ) : tab === "catalogue" ? (
+        <BooksPanel
+          books={books}
+          onRemove={(id) =>
+            act(
+              () => removeBook(id),
+              () =>
+                setBooks((current) => current.filter((book) => book.id !== id)),
+            )
+          }
+        />
+      ) : (
+        <UsersPanel
+          users={users}
+          currentUserId={user.id}
+          onSuspend={(id) =>
+            act(
+              () => suspendUser(id),
+              (updated) => replaceUser(setUsers, updated),
+            )
+          }
+          onActivate={(id) =>
+            act(
+              () => activateUser(id),
+              (updated) => replaceUser(setUsers, updated),
+            )
+          }
+        />
+      )}
     </>
   );
 }

@@ -4,7 +4,7 @@ import type { AdminCopyResponse, GroupedCopy } from "../../types/book";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { AdminTableShell } from "../../components/admin/AdminTableShell";
 import { groupCopies } from "../../utils/copies";
-import {BookOpen, Plus, X} from "lucide-react";
+import { BookOpen, Plus, X } from "lucide-react";
 
 export function CopiesPanel({
   copies,
@@ -16,7 +16,10 @@ export function CopiesPanel({
   const [copyToDelete, setCopyToDelete] = useState<GroupedCopy | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const groupedCopies: GroupedCopy[] = useMemo(() => groupCopies(copies), [copies]);
+  const groupedCopies: GroupedCopy[] = useMemo(
+    () => groupCopies(copies),
+    [copies],
+  );
 
   const handleConfirmDelete = async () => {
     if (!copyToDelete || copyToDelete.copyIds.length === 0) return;
@@ -42,9 +45,12 @@ export function CopiesPanel({
   const emptyState = (
     <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
       <BookOpen className="mx-auto h-12 w-12 text-openbook-300" />
-      <p className="mt-3 text-base font-semibold text-openbook-800">No book copies in stock</p>
+      <p className="mt-3 text-base font-semibold text-openbook-800">
+        No book copies in stock
+      </p>
       <p className="mt-1 text-sm text-openbook-500">
-        Use the "Add Book Copy" button above to add new inventory into the store.
+        Use the "Add Book Copy" button above to add new inventory into the
+        store.
       </p>
     </div>
   );
@@ -63,12 +69,24 @@ export function CopiesPanel({
             <tr>
               <th className="px-4 py-3.5 text-left font-semibold">Uploader</th>
               <th className="px-4 py-3.5 text-left font-semibold">Title</th>
-              <th className="w-35 px-3 py-3.5 text-center font-semibold whitespace-nowrap">ISBN-13</th>
-              <th className="w-24 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">Condition</th>
-              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">Buy Price</th>
-              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">Rent Price</th>
-              <th className="w-31.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">Status</th>
-              <th className="w-21.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">In Stock</th>
+              <th className="w-35 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
+                ISBN-13
+              </th>
+              <th className="w-24 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">
+                Condition
+              </th>
+              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
+                Buy Price
+              </th>
+              <th className="w-26.25 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
+                Rent Price
+              </th>
+              <th className="w-31.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">
+                Status
+              </th>
+              <th className="w-21.25 px-2.5 py-3.5 text-center font-semibold whitespace-nowrap">
+                In Stock
+              </th>
               <th className="w-15 px-2 py-3.5" />
             </tr>
           </thead>
@@ -80,7 +98,10 @@ export function CopiesPanel({
               >
                 {/* Uploader */}
                 <td className="px-4 py-3.5 text-left text-xs font-mono text-openbook-600">
-                  <span className="inline-block max-w-45 truncate align-middle" title={group.uploadedByEmail}>
+                  <span
+                    className="inline-block max-w-45 truncate align-middle"
+                    title={group.uploadedByEmail}
+                  >
                     {group.uploadedByEmail}
                   </span>
                 </td>
@@ -110,12 +131,16 @@ export function CopiesPanel({
 
                 {/* Buy Price */}
                 <td className="px-3 py-3.5 text-center font-medium text-openbook-800 whitespace-nowrap">
-                  {group.buyPrice == null ? "—" : `$${Number(group.buyPrice).toFixed(2)}`}
+                  {group.buyPrice == null
+                    ? "—"
+                    : `$${Number(group.buyPrice).toFixed(2)}`}
                 </td>
 
                 {/* Rent Price */}
                 <td className="px-3 py-3.5 text-center font-medium text-openbook-800 whitespace-nowrap">
-                  {group.rentPrice == null ? "—" : `$${Number(group.rentPrice).toFixed(2)}`}
+                  {group.rentPrice == null
+                    ? "—"
+                    : `$${Number(group.rentPrice).toFixed(2)}`}
                 </td>
 
                 {/* Status */}
@@ -174,7 +199,10 @@ export function CopiesPanel({
             <div className="space-y-3">
               <p>
                 Are you sure you want to delete a copy of{" "}
-                <span className="font-semibold text-openbook-900">{copyToDelete.title}</span>?
+                <span className="font-semibold text-openbook-900">
+                  {copyToDelete.title}
+                </span>
+                ?
               </p>
               <div className="rounded-xl bg-openbook-50/70 p-3.5 text-xs text-openbook-700 border border-openbook-line space-y-1.5">
                 <div className="flex justify-between">
@@ -185,11 +213,15 @@ export function CopiesPanel({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">ISBN-13:</span>
-                  <span className="font-mono text-openbook-900">{copyToDelete.isbn13 ?? "—"}</span>
+                  <span className="font-mono text-openbook-900">
+                    {copyToDelete.isbn13 ?? "—"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">Condition:</span>
-                  <span className="font-medium text-openbook-900">{copyToDelete.isNew ? "New" : "Used"}</span>
+                  <span className="font-medium text-openbook-900">
+                    {copyToDelete.isNew ? "New" : "Used"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">Stock effect:</span>
