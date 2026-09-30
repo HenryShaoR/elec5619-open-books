@@ -44,13 +44,23 @@ function EditionPrices({ id }: { id: string | undefined }) {
     return () => { active = false; };
   }, [id]);
 
-  if (loading) return <Loading className="my-24 flex flex-col items-center gap-3 text-openbook-600" message="Loading available copies…" />;
-  if (!book) return (
-    <section className="py-20 text-center">
-      <h1 className="text-3xl font-bold text-openbook-900">Unable to load book prices</h1>
-      <p className="mt-4 text-openbook-600">This edition could not be loaded. Please try again later.</p>
-    </section>
-  );
+  if (loading) {
+    return (
+      <Loading
+        className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+        spinnerClassName="h-8 w-8 text-openbook-600"
+        message="Loading bookstore catalogue…"
+      />
+    );
+  }
+  if (!book) {
+    return (
+      <section className="py-20 text-center">
+        <h1 className="text-3xl font-bold text-openbook-900">Unable to load book prices</h1>
+        <p className="mt-4 text-openbook-600">This edition could not be loaded. Please try again later.</p>
+      </section>
+    );
+  }
 
   const groups = groupAvailableCopies(book.availableCopies);
   const visibleGroups = groups.filter((group) =>

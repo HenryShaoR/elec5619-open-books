@@ -41,6 +41,8 @@ export interface BookResponse {
   rating: number | null;
   ratingNumber: number;
   createdAt: string;
+  publisher: string | null;
+  publishDate: string | null;
   availableCopies?: {
     isNew: boolean;
     buyPrice: number | null;
@@ -48,6 +50,7 @@ export interface BookResponse {
     isPlatformUpload: boolean;
     amount: number;
   }[];
+  recommendations?: BookResponse[];
 }
 
 export interface AdminCopyResponse {
@@ -102,4 +105,13 @@ export type GroupedCopy = AdminCopyResponse & {
   amount: number;
   copyIds: number[];
 };
+
+export interface CommentResponse {
+  id: number;
+  userId?: number;
+  userName: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+}
 

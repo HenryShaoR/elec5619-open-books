@@ -25,7 +25,14 @@ public record BookResponse(
 		BigDecimal rating,
 		Integer ratingNumber,
 		Instant createdAt,
-		List<CopyGroupResponse> availableCopies) {
+		String publisher,
+		Instant publishDate,
+		List<CopyGroupResponse> availableCopies,
+		List<BookResponse> recommendations) {
+
+	public BookResponse withRecommendations(List<BookResponse> newRecommendations) {
+		return new BookResponse(id, title, authors, isbn13, isbn10, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
+	}
 
 	public static BookResponse from(BookEdition edition) {
 		String cover = edition.getCoverImage();
@@ -69,6 +76,9 @@ public record BookResponse(
 				edition.getRating(),
 				edition.getRatingNumber(),
 				edition.getCreatedAt(),
-				availableCopies);
+				edition.getPublisher(),
+				edition.getPublishDate(),
+				availableCopies,
+				null);
 	}
 }
