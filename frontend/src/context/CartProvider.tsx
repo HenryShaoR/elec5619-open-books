@@ -1,12 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CartContext, type CartItem, type CartSelection, type CartValue } from "./cartContext";
-
-function remainingStock(items: CartItem[], bookId: string, selection: CartSelection, excludeId?: string) {
-  return Math.max(0, selection.stock - items.reduce((total, item) =>
-    item.id !== excludeId && item.bookId === bookId &&
-    item.selection?.isNew === selection.isNew && item.selection?.buyPrice === selection.buyPrice && item.selection?.rentPrice === selection.rentPrice
-      ? total + item.quantity : total, 0));
-}
+import { remainingStock } from "../utils/cart";
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -15,6 +9,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (selection && (selection.mode === "borrow" ? selection.rentPrice : selection.buyPrice) == null) return;
     const id = selection ? `${bookId}|${selection.isNew}|${selection.buyPrice}|${selection.rentPrice}|${selection.mode}` : bookId;
     setItems((current) => {
+      if (selection?.mode === "borrow" && current.some((item) => item.selection?.mode === "borrow")) return current;
       if (selection && remainingStock(current, bookId, selection) === 0) return current;
       const existing = current.find((item) => item.id === id);
       if (existing) {
@@ -31,6 +26,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       current
         .map((item) =>
           item.id === itemId ? { ...item, quantity: Math.max(0, Math.min(quantity,
+            item.selection?.mode === "borrow" ? 1 : Infinity,
             item.selection ? remainingStock(current, item.bookId, item.selection, item.id) : Infinity)) } : item,
         )
         .filter((item) => item.quantity > 0),

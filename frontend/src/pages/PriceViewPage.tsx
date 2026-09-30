@@ -6,6 +6,7 @@ import { Header } from "../components/Header";
 import { Loading } from "../components/Loading";
 import { AdminTableShell } from "../components/admin/AdminTableShell";
 import { useCart } from "../hooks/useCart";
+import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 
 type PriceSort = { column: "buyPrice" | "rentPrice"; direction: "asc" | "desc" };
@@ -32,7 +33,8 @@ function EditionPrices({ id }: { id: string | undefined }) {
   const [condition, setCondition] = useState("all");
   const [borrowing, setBorrowing] = useState("all");
   const [sort, setSort] = useState<PriceSort | null>(null);
-  const { add, items } = useCart();
+  const { add, items, updateQuantity } = useCart();
+  const hasBorrowedBook = items.some((item) => item.selection?.mode === "borrow");
 
   useEffect(() => {
     if (!id) return;
@@ -146,10 +148,14 @@ function EditionPrices({ id }: { id: string | undefined }) {
               <tr><td colSpan={5} className="px-4 py-10 text-center text-openbook-600">No copies match these filters. Try changing your selections.</td></tr>
             )}
             {visibleGroups.map((group) => {
-              const inCart = items.reduce((total, item) => item.bookId === String(book.id) &&
-                item.selection?.isNew === group.isNew && item.selection?.buyPrice === group.buyPrice && item.selection?.rentPrice === group.rentPrice
-                ? total + item.quantity : total, 0);
-              const outOfStock = inCart >= group.amount;
+              const selection = { ...group, stock: group.amount, mode: "buy" as const };
+              const buyItem = items.find((item) => matchesSelection(item, String(book.id), selection) && item.selection?.mode === "buy");
+              const stock = remainingStock(items, String(book.id), selection);
+              const outOfStock = stock === 0;
+              const addCopy = (mode: "buy" | "borrow") => {
+                add(String(book.id), { ...selection, mode });
+                setMessage(`${group.isNew ? "New" : "Used"} copy added to cart to ${mode}.`);
+              };
               return (
                 <tr key={`${group.isNew}|${group.buyPrice}|${group.rentPrice}`} className="transition-colors hover:bg-openbook-50/40">
                   <td className="px-4 py-3.5 text-center">
@@ -160,20 +166,40 @@ function EditionPrices({ id }: { id: string | undefined }) {
                   <td className="px-4 py-3.5 text-center font-medium text-openbook-800">{group.buyPrice == null ? "—" : `$${group.buyPrice.toFixed(2)}`}</td>
                   <td className="px-4 py-3.5 text-center font-medium text-openbook-800">{group.rentPrice == null ? "NA" : `$${group.rentPrice.toFixed(2)}`}</td>
                   <td className="px-4 py-3.5 text-center">
-                    <span className="inline-flex min-w-7 justify-center rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">{group.amount}</span>
+                    <span className="inline-flex min-w-7 justify-center rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">{stock}</span>
                   </td>
                   <td className="px-4 py-3.5 text-center">
-                    <div className="mx-auto grid w-44 grid-cols-2 gap-2">
-                      {(["buy", "borrow"] as const).filter((mode) => mode === "buy" || group.rentPrice != null).map((mode) => (
-                        <button key={mode} type="button" disabled={outOfStock || (mode === "buy" && group.buyPrice == null)}
-                          onClick={() => {
-                            if ((mode === "borrow" ? group.rentPrice : group.buyPrice) == null) return;
-                            add(String(book.id), { isNew: group.isNew, buyPrice: group.buyPrice, rentPrice: group.rentPrice, stock: group.amount, mode });
-                            setMessage(`${group.isNew ? "New" : "Used"} copy added to cart to ${mode}.`);
-                          }}
-                          className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${mode === "buy" ? "bg-openbook-600 text-white hover:bg-openbook-700" : "border border-openbook-600 text-openbook-600 hover:bg-openbook-100"}`}
-                        >{mode === "buy" ? "Buy" : "Borrow"}</button>
-                      ))}
+                    <div className="mx-auto grid w-max grid-cols-[5rem_7rem_5rem] items-center gap-3">
+                      <div>
+                        {group.rentPrice != null && (
+                          <button type="button" disabled={outOfStock || hasBorrowedBook}
+                            onClick={() => addCopy("borrow")}
+                            title={hasBorrowedBook ? "Only one book can be borrowed at a time" : "Borrow this copy"}
+                            className="cursor-pointer text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800 disabled:cursor-not-allowed disabled:text-gray-400">
+                            Borrow
+                          </button>
+                        )}
+                      </div>
+                      {buyItem ? (
+                        <div role="group" aria-label="Purchase quantity" className="grid grid-cols-3 overflow-hidden rounded-lg border border-openbook-line">
+                          <button type="button" aria-label="Decrease purchase quantity"
+                            onClick={() => {
+                              updateQuantity(buyItem.id, buyItem.quantity - 1);
+                              setMessage("One purchase copy removed from your cart.");
+                            }}
+                            className="h-9 cursor-pointer text-lg text-openbook-600 hover:bg-openbook-100">−</button>
+                          <span aria-live="polite" className="flex items-center justify-center border-x border-openbook-line text-sm font-semibold text-openbook-900">{buyItem.quantity}</span>
+                          <button type="button" aria-label="Increase purchase quantity" disabled={outOfStock}
+                            onClick={() => addCopy("buy")}
+                            className="h-9 cursor-pointer text-lg text-openbook-600 hover:bg-openbook-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400">+</button>
+                        </div>
+                      ) : (
+                        <button type="button" disabled={outOfStock || group.buyPrice == null}
+                          onClick={() => addCopy("buy")}
+                          className="h-9 cursor-pointer rounded-lg bg-openbook-600 px-4 text-sm font-semibold text-white hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500">
+                          Buy
+                        </button>
+                      )}
                     </div>
                     {outOfStock && <p className="mt-2 text-xs text-openbook-500">All stock in your cart</p>}
                   </td>
