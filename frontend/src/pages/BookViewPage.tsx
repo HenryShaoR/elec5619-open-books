@@ -251,18 +251,18 @@ function BookDetails({ book }: { book: BookResponse }) {
           <nav className="-mb-px flex space-x-8" aria-label="Tabs">
             <button
               onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors ${activeTab === "description"
-                  ? "border-openbook-900 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "description"
+                ? "border-openbook-900 text-openbook-900"
+                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
                 }`}
             >
               Description
             </button>
             <button
               onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors ${activeTab === "details"
-                  ? "border-openbook-900 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "details"
+                ? "border-openbook-900 text-openbook-900"
+                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
                 }`}
             >
               Product Details
@@ -277,43 +277,15 @@ function BookDetails({ book }: { book: BookResponse }) {
             </p>
           )}
           {activeTab === "details" && (
-            <div className="flex flex-col gap-1.5 text-base text-openbook-900">
-              {book.isbn13 && (
-                <div>
-                  <span className="font-bold">ISBN:</span> {book.isbn13}
-                </div>
-              )}
-              {book.isbn10 && (
-                <div>
-                  <span className="font-bold">ISBN-10:</span> {book.isbn10}
-                </div>
-              )}
-              {book.bookType && (
-                <div>
-                  <span className="font-bold">Format:</span> {book.bookType}
-                </div>
-              )}
-              {book.pageNumber && (
-                <div>
-                  <span className="font-bold">Number of Pages:</span> {book.pageNumber}
-                </div>
-              )}
-              {book.publisher && (
-                <div>
-                  <span className="font-bold">Publisher:</span> {book.publisher}
-                </div>
-              )}
-              {book.publishDate && (
-                <div>
-                  <span className="font-bold">Publication Date:</span> {new Date(book.publishDate).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
-                </div>
-              )}
-              {book.createdAt && (
-                <div>
-                  <span className="font-bold">Added to Catalogue:</span> {new Date(book.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
-                </div>
-              )}
-            </div>
+            <ul className="flex flex-col gap-1.5 text-base text-openbook-900">
+              <BookDetailsRow attr="ISBN" value={book.isbn13} />
+              <BookDetailsRow attr="ISBN-10" value={book.isbn10} />
+              <BookDetailsRow attr="Format" value={book.bookType} />
+              <BookDetailsRow attr="Number of Pages" value={book.pageNumber} />
+              <BookDetailsRow attr="Publisher" value={book.publisher} />
+              <BookDetailsRow attr="Publication Date" value={new Date(book.publishDate || '').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })} />
+              <BookDetailsRow attr="Added to Catalogue" value={new Date(book.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })} />
+            </ul>
           )}
         </div>
       </section>
@@ -387,9 +359,8 @@ function BookDetails({ book }: { book: BookResponse }) {
 
           {/* Smooth Slide-out Review Form */}
           <div
-            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-              showReviewForm ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80" : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
-            }`}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${showReviewForm ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80" : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+              }`}
           >
             <div className="overflow-hidden">
               {user ? (
@@ -412,11 +383,10 @@ function BookDetails({ book }: { book: BookResponse }) {
                             aria-label={`Rate ${star} stars`}
                           >
                             <Star
-                              className={`h-6 w-6 ${
-                                star <= commentRating
-                                  ? "fill-amber-400 text-amber-400"
-                                  : "fill-transparent text-neutral-300 stroke-[1.5]"
-                              }`}
+                              className={`h-6 w-6 ${star <= commentRating
+                                ? "fill-amber-400 text-amber-400"
+                                : "fill-transparent text-neutral-300 stroke-[1.5]"
+                                }`}
                             />
                           </button>
                         ))}
@@ -582,13 +552,20 @@ function DistributionStars({ count }: { count: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3 w-3 ${
-            i <= count
-              ? "fill-neutral-500 text-neutral-500"
-              : "fill-transparent text-neutral-300 stroke-[1.5]"
-          }`}
+          className={`h-3 w-3 ${i <= count
+            ? "fill-neutral-500 text-neutral-500"
+            : "fill-transparent text-neutral-300 stroke-[1.5]"
+            }`}
         />
       ))}
     </div>
+  );
+}
+
+function BookDetailsRow({ attr, value }: { attr: string, value: string | number | null }) {
+  return value !== null && value !== undefined && (
+    <li>
+      <span className="font-bold">{attr}:</span> {value}
+    </li>
   );
 }
