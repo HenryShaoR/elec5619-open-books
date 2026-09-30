@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
-import { Header } from "../components/Header";
 import { fetchBooks, type BookResponse } from "../api/books";
 import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const query = searchParams.get("q") || "";
+
   const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
@@ -74,8 +76,6 @@ export default function BrowsePage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header query={query} onQueryChange={setQuery} />
-
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar
           category={category}

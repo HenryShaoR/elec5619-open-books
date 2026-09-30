@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Header } from "../components/Header";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 import {ShoppingBag} from "lucide-react";
@@ -52,8 +51,6 @@ export default function ShoppingCartPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header />
-
       <main className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10 lg:px-16">
         <div className="flex flex-col gap-3 border-b border-openbook-line pb-8 md:flex-row md:items-end md:justify-between">
           <div>

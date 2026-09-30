@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Logo } from "../../components/Logo";
 import { useAuth } from "../../hooks/useAuth";
 import {
   addBook,
@@ -29,7 +28,7 @@ const EMPTY_FORM: BookPayload & { authorNames: string } = {
 };
 
 export default function AddBookPage() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   // Search state
@@ -217,33 +216,8 @@ export default function AddBookPage() {
   const isLocalDb = selectedCandidate?.provider === "Local Database";
 
   return (
-    <div className="min-h-screen bg-openbook-50 pb-16">
-      {/* Top Navigation */}
-      <header className="border-b border-openbook-line bg-white shadow-xs">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:px-16">
-          <Logo />
-          <span className="rounded-full bg-openbook-100 px-3 py-1 text-[11px] font-bold tracking-[0.15em] text-openbook-700">
-            ADMIN
-          </span>
-
-          <div className="ml-auto flex items-center gap-4">
-            <span className="text-sm text-openbook-600">{user.email}</span>
-            <button
-              type="button"
-              onClick={() => {
-                void signOut().then(() => navigate("/login", { replace: true }));
-              }}
-              className="cursor-pointer rounded-lg border border-openbook-600 px-3.5 py-1.5 text-xs font-semibold text-openbook-600 transition-colors hover:bg-openbook-100"
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
-        <div>
+    <>
+      <div>
           <Link
             to="/admin"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 hover:text-openbook-800 hover:underline"
@@ -752,8 +726,6 @@ export default function AddBookPage() {
             </div>
           </div>
         </section>
-      </main>
-
       {/* Confirmation Pop-up Window */}
       {showSuccessModal && (
         <div
@@ -817,7 +789,7 @@ export default function AddBookPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

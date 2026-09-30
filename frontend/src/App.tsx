@@ -7,20 +7,30 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import RegisterPage from "./pages/RegisterPage";
 import ShoppingCartPage from "./pages/ShoppingCartPage";
 import SignInPage from "./pages/SignInPage";
+import MainLayout from "./components/layouts/MainLayout";
+import AuthLayout from "./components/layouts/AuthLayout";
+import AdminLayout from "./components/layouts/AdminLayout";
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/gallery" element={<BrowsePage />} />
-      <Route path="/gallery/view/:id" element={<BookViewPage />} />
-      <Route path="/shopping-cart" element={<ShoppingCartPage />} />
-      <Route path="/signin" element={<SignInPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route element={<MainLayout />}>
+        <Route path="/gallery" element={<BrowsePage />} />
+        <Route path="/gallery/view/:id" element={<BookViewPage />} />
+        <Route path="/shopping-cart" element={<ShoppingCartPage />} />
+        <Route path="*" element={<Navigate to="/gallery" replace />} />
+      </Route>
 
-      <Route path="/admin" element={<AdminPage />} />
-      <Route path="/admin/books/add" element={<AddBookPage />} />
-      <Route path="*" element={<Navigate to="/gallery" replace />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/signin" element={<SignInPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      </Route>
+
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminPage />} />
+        <Route path="books/add" element={<AddBookPage />} />
+      </Route>
     </Routes>
   );
 }

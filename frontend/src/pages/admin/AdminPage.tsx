@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Logo } from "../../components/Logo";
+import { Navigate } from "react-router-dom";
 import { ApiError, type UserResponse } from "../../api/auth";
 import {
   activateUser,
@@ -23,8 +22,7 @@ import {Loading} from "../../components/Loading.tsx";
 type Tab = "stock" | "catalogue" | "users";
 
 export default function AdminPage() {
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [tab, setTab] = useState<Tab>("stock");
   const [copies, setCopies] = useState<AdminCopyResponse[]>([]);
@@ -69,43 +67,9 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-openbook-50/50 pb-16">
-      {/* Admin Top Navigation Bar - Aligned to max-w-[1800px] and px-6 sm:px-10 lg:px-16 */}
-      <header className="sticky top-0 z-30 border-b border-openbook-line bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-10 lg:px-16">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="rounded-md bg-openbook-900 px-2.5 py-1 text-[10px] font-bold tracking-[0.15em] text-white">
-              ADMIN CONSOLE
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4 text-sm">
-            <Link
-              to="/"
-              className="text-openbook-600 hover:text-openbook-900 font-medium transition-colors"
-            >
-              Back to Store
-            </Link>
-            <span className="h-4 w-px bg-openbook-line" />
-            <span className="text-openbook-700 font-mono text-xs">{user.email}</span>
-            <button
-              type="button"
-              onClick={() => {
-                void signOut().then(() => navigate("/login", { replace: true }));
-              }}
-              className="cursor-pointer rounded-lg border border-openbook-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100"
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Admin Content - Aligned to max-w-[1800px] and px-6 sm:px-10 lg:px-16 */}
-      <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line pb-4">
+    <>
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line pb-4">
           <nav className="flex flex-wrap gap-2" role="tablist">
             <button
               type="button"
@@ -228,8 +192,7 @@ export default function AdminPage() {
             }
           />
         )}
-      </main>
-    </div>
+    </>
   );
 }
 

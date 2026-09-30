@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Header } from "../components/Header";
 import { StarRating } from "../components/StarRating";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
@@ -47,7 +46,6 @@ export default function BookViewPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header />
       <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
         <Link to="/gallery" className="text-sm font-semibold text-openbook-600 underline-offset-4 hover:underline">
           &larr; Back to browse

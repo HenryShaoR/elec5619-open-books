@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Logo } from "./Logo";
 import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
 import {Search, ShoppingBag} from "lucide-react";
 
-interface HeaderProps {
-  query?: string;
-  onQueryChange?: (value: string) => void;
-}
-
-export function Header({ query, onQueryChange }: HeaderProps = {}) {
+export function Header() {
   const { count } = useCart();
   const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("q") || "";
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const showSearch = pathname === "/gallery" || pathname === "/";
 
   // A click anywhere outside the menu, or Escape, closes it — the listeners
   // only exist while it is open.
@@ -42,15 +43,21 @@ export function Header({ query, onQueryChange }: HeaderProps = {}) {
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
         <Logo />
 
-        {onQueryChange && (
+        {showSearch && (
           <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
             <label className="relative block">
               <span className="sr-only">Search books</span>
               <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-openbook-500" aria-hidden="true" />
               <input
                 type="search"
-                value={query ?? ""}
-                onChange={(event) => onQueryChange(event.target.value)}
+                value={query}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    setSearchParams({ q: event.target.value });
+                  } else {
+                    setSearchParams({});
+                  }
+                }}
                 placeholder="Search books..."
                 className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
               />
