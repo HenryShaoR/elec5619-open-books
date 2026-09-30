@@ -3,6 +3,7 @@ import AdminPage from "./pages/admin/AdminPage";
 import AddBookPage from "./pages/admin/AddBookPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
+import PriceViewPage from "./pages/PriceViewPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import RegisterPage from "./pages/RegisterPage";
 import ShoppingCartPage from "./pages/ShoppingCartPage";
@@ -17,6 +18,7 @@ export default function App() {
       <Route element={<MainLayout />}>
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
+        <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="*" element={<Navigate to="/gallery" replace />} />
       </Route>

@@ -6,8 +6,9 @@ export type { BookResponse };
 /**
  * Fetch all available books in the public catalogue.
  */
-export function fetchBooks(): Promise<BookResponse[]> {
-  return send<BookResponse[]>("GET", "/api/books");
+export function fetchBooks(search?: string): Promise<BookResponse[]> {
+  const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  return send<BookResponse[]>("GET", `/api/books${query}`);
 }
 
 /**

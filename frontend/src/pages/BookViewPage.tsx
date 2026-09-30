@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { StarRating } from "../components/StarRating";
+import { Loading } from "../components/Loading";
+import { getBookPriceInfo } from "../utils/pricing";
 import { fetchBookById, type BookResponse } from "../api/books";
+import { getDefaultCartSelection, remainingStock } from "../utils/cart";
 import { useCart } from "../hooks/useCart";
 
 const SAMPLE_COMMENTS = [
@@ -11,17 +14,19 @@ const SAMPLE_COMMENTS = [
 
 export default function BookViewPage() {
   const { id } = useParams<{ id: string }>();
+  const [prevId, setPrevId] = useState(id);
   const [book, setBook] = useState<BookResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(id));
+
+  if (id !== prevId) {
+    setPrevId(id);
+    setLoading(Boolean(id));
+  }
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
 
     let active = true;
-    setLoading(true);
     fetchBookById(id)
       .then((data) => {
         if (active) {
@@ -52,10 +57,11 @@ export default function BookViewPage() {
         </Link>
 
         {loading ? (
-          <div className="my-24 flex flex-col items-center justify-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-openbook-200 border-t-openbook-600" />
-            <p className="text-sm font-medium text-openbook-600">Loading book details…</p>
-          </div>
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading book details…"
+          />
         ) : book ? (
           <BookDetails key={book.id} book={book} />
         ) : (
@@ -70,11 +76,13 @@ export default function BookViewPage() {
 }
 
 function BookDetails({ book }: { book: BookResponse }) {
-  const { add } = useCart();
+  const { add, items } = useCart();
   const [addedCount, setAddedCount] = useState(0);
 
   const authorsText = book.authors?.length ? book.authors.join(", ") : "Unknown Author";
-  const displayPrice = book.price != null ? `$${Number(book.price).toFixed(2)}` : "—";
+  const priceInfo = getBookPriceInfo(book);
+  const selection = getDefaultCartSelection(book);
+  const canAdd = selection != null && remainingStock(items, String(book.id), selection) > 0;
 
   return (
     <>
@@ -142,15 +150,27 @@ function BookDetails({ book }: { book: BookResponse }) {
             </p>
           </section>
 
-          <p className="mt-8 text-3xl font-bold text-openbook-900">{displayPrice}</p>
+          <div className="mt-8 flex flex-wrap items-baseline gap-2.5">
+            <p className="font-sans text-3xl font-bold text-openbook-900">{priceInfo.displayPrice}</p>
+            {priceInfo.isUsed && (
+              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                Used
+              </span>
+            )}
+            <Link to={`/gallery/view/${book.id}/prices`} className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800">
+              View more prices
+            </Link>
+          </div>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <button
               type="button"
+              disabled={!canAdd}
               onClick={() => {
-                add(String(book.id));
+                if (!canAdd) return;
+                add(String(book.id), selection);
                 setAddedCount((count) => count + 1);
               }}
-              className="w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
+              className="disabled:cursor-not-allowed disabled:opacity-50 w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
             >
               Add to shopping cart
             </button>

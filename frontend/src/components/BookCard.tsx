@@ -1,13 +1,19 @@
 import { Link } from "react-router-dom";
 import { StarRating } from "./StarRating";
+import { getDefaultCartSelection, remainingStock } from "../utils/cart";
 import { useCart } from "../hooks/useCart";
+import { getBookPriceInfo, type PriceableBook } from "../utils/pricing";
+import type { BookResponse } from "../types/book";
 
-export interface BookCardItem {
+
+
+export interface BookCardItem extends PriceableBook {
+  price: BookResponse["price"];
+  availableCopies?: BookResponse["availableCopies"];
   id: string | number;
   title: string;
   author?: string;
   authors?: string[];
-  price: number | null;
   cover?: string;
   coverImage?: string | null;
   bookType?: string | null;
@@ -15,11 +21,14 @@ export interface BookCardItem {
 }
 
 export function BookCard({ book }: { book: BookCardItem }) {
-  const { add } = useCart();
+  const { add, items } = useCart();
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
     : book.author || "Unknown Author";
-  const displayPrice = book.price != null ? `$${Number(book.price).toFixed(2)}` : "—";
+
+  const priceInfo = getBookPriceInfo(book);
+  const selection = getDefaultCartSelection(book);
+  const canAdd = selection != null && remainingStock(items, String(book.id), selection) > 0;
   const coverClass = book.cover || "bg-gradient-to-br from-openbook-800 to-openbook-950";
 
   return (
@@ -76,19 +85,28 @@ export function BookCard({ book }: { book: BookCardItem }) {
         <div className="mt-3 flex items-end justify-between gap-2 border-t border-openbook-line/60 pt-3">
           <div>
             <StarRating rating={book.rating ?? 5.0} />
-            <p className="mt-1 text-base font-bold text-openbook-900">
-              {displayPrice}
-            </p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <p className="text-base font-bold text-openbook-900">
+                {priceInfo.displayPrice}
+              </p>
+              {priceInfo.isUsed && (
+                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase tracking-wide">
+                  Used
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"
+            disabled={!canAdd}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              add(String(book.id));
+              if (!canAdd) return;
+                add(String(book.id), selection);
             }}
             aria-label={`Add ${book.title} to cart`}
-            className="relative z-10 cursor-pointer rounded-lg bg-openbook-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-openbook-600 transition-colors hover:bg-openbook-600 hover:text-white"
+            className="disabled:cursor-not-allowed disabled:opacity-50 relative z-10 cursor-pointer rounded-lg bg-openbook-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-openbook-600 transition-colors hover:bg-openbook-600 hover:text-white"
           >
             + Cart
           </button>

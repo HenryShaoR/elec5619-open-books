@@ -105,7 +105,11 @@ public class OpenLibraryProvider extends BookProviderClient {
 	}
 
 	private BookCandidateDto mapEditionToCandidate(OpenLibraryEdition edition, String queriedIsbn) {
-		String title = edition.title().trim();
+		String title = edition.title() != null ? edition.title().trim() : "Untitled";
+		if (title.length() > 200) {
+			title = title.substring(0, 200).trim();
+		}
+
 		List<String> authorNames = new ArrayList<>();
 
 		if (edition.authors() != null) {
@@ -117,7 +121,13 @@ public class OpenLibraryProvider extends BookProviderClient {
 								.retrieve()
 								.body(OpenLibraryAuthor.class);
 						if (author != null && author.name() != null) {
-							authorNames.add(author.name().trim());
+							String name = author.name().trim();
+							if (name.length() > 100) {
+								name = name.substring(0, 100).trim();
+							}
+							if (!name.isEmpty()) {
+								authorNames.add(name);
+							}
 						}
 					} catch (Exception e) {
 						log.warn("Failed to fetch author {}: {}", ref.key(), e.getMessage());
@@ -126,17 +136,33 @@ public class OpenLibraryProvider extends BookProviderClient {
 			}
 		}
 
-		String isbn10 = queriedIsbn.length() == 10 ? queriedIsbn : null;
-		String isbn13 = queriedIsbn.length() == 13 ? queriedIsbn : null;
+		String cleanQuery = cleanIsbn(queriedIsbn);
+		String isbn10 = (cleanQuery != null && isValidIsbn10(cleanQuery)) ? cleanQuery : null;
+		String isbn13 = (cleanQuery != null && isValidIsbn13(cleanQuery)) ? cleanQuery : null;
 
-		if (edition.isbn_10() != null && !edition.isbn_10().isEmpty()) {
-			isbn10 = edition.isbn_10().get(0);
+		if (edition.isbn_10() != null) {
+			for (String raw : edition.isbn_10()) {
+				String cleaned = cleanIsbn(raw);
+				if (isValidIsbn10(cleaned)) {
+					isbn10 = cleaned;
+					break;
+				}
+			}
 		}
-		if (edition.isbn_13() != null && !edition.isbn_13().isEmpty()) {
-			isbn13 = edition.isbn_13().get(0);
+		if (edition.isbn_13() != null) {
+			for (String raw : edition.isbn_13()) {
+				String cleaned = cleanIsbn(raw);
+				if (isValidIsbn13(cleaned)) {
+					isbn13 = cleaned;
+					break;
+				}
+			}
 		}
 
 		Integer pageNumber = edition.number_of_pages();
+		if (pageNumber != null && pageNumber <= 0) {
+			pageNumber = null;
+		}
 
 		String coverImage = null;
 		if (edition.covers() != null && !edition.covers().isEmpty()) {
@@ -148,9 +174,13 @@ public class OpenLibraryProvider extends BookProviderClient {
 		}
 
 		String publishYear = null;
-		if (edition.publish_date() != null && edition.publish_date().length() >= 4) {
-			// Extract just the year part for our BookCandidateDto
-			publishYear = edition.publish_date().substring(0, 4);
+		if (edition.publish_date() != null) {
+			java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\b(\\d{4})\\b").matcher(edition.publish_date());
+			if (matcher.find()) {
+				publishYear = matcher.group(1);
+			} else if (edition.publish_date().trim().length() >= 4 && edition.publish_date().trim().matches("^\\d{4}.*")) {
+				publishYear = edition.publish_date().trim().substring(0, 4);
+			}
 		}
 
 		String publisher = (edition.publishers() != null && !edition.publishers().isEmpty())

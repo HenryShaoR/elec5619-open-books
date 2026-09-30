@@ -36,9 +36,9 @@ class BookControllerTest {
 	void listAllReturnsBooksFromService() {
 		BookEdition edition = new BookEdition("Clean Code");
 		edition.setPrice(new BigDecimal("35.50"));
-		when(bookService.listAll()).thenReturn(List.of(edition));
+		when(bookService.listAll(null)).thenReturn(List.of(edition));
 
-		ResponseEntity<List<BookResponse>> response = controller.list();
+		ResponseEntity<List<BookResponse>> response = controller.list(null);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
 		assertThat(response.getBody()).hasSize(1);

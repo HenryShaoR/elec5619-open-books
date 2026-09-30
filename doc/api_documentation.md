@@ -281,9 +281,11 @@ Step 2 of Password Reset — verifies the code and replaces the account password
 ## 3. Public Book Catalogue Endpoints (`/api/books`)
 
 ### GET `/api/books`
-Returns all books in the public storefront catalogue that have available inventory copies.
+Returns all books in the public storefront catalogue that have available inventory copies, optionally filtered by a search keyword.
 
 - **Auth Required**: No (Public)
+- **Query Parameters**:
+  - `search` (String, optional): Search keyword matched against book titles, authors, or ISBN.
 
 #### Responses
 - **`200 OK`**: List of book editions.
@@ -374,7 +376,7 @@ Adds a new book edition or reuses an existing edition matching the provided ISBN
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `title` | String | Yes | Title of the book (1-200 characters) |
-| `authors` | Array<String> | Yes | List of author names |
+| `authors` | Array<String> | Optional | List of author names (can be empty if unknown) |
 | `isbn13` | String | Optional | 13-digit ISBN |
 | `isbn10` | String | Optional | 10-digit ISBN |
 | `price` | Decimal | Optional | Reference list price |

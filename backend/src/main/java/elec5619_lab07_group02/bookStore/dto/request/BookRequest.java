@@ -21,15 +21,14 @@ import jakarta.validation.constraints.Size;
 public record BookRequest(
 		@NotBlank @Size(max = 200) String title,
 
-		@NotEmpty(message = "Give at least one author")
 		List<@NotBlank @Size(max = 100) String> authors,
 
 		// 13 digits, or nothing at all — a book with no ISBN still has to be
 		// listable, which is why edition_id and not the ISBN is the key.
-		@Pattern(regexp = "^$|^\\d{13}$", message = "An ISBN-13 is 13 digits")
+		@Pattern(regexp = "^$|^[\\d-]{13,17}$|^\\d{13}$", message = "An ISBN-13 is 13 digits")
 		String isbn13,
 
-		@Pattern(regexp = "^$|^[\\dXx]{10}$", message = "An ISBN-10 is 10 characters")
+		@Pattern(regexp = "^$|^[\\dXx-]{10,14}$|^[\\dXx]{10}$", message = "An ISBN-10 is 10 characters")
 		String isbn10,
 
 		@DecimalMin(value = "0.0", message = "Price cannot be negative")
@@ -38,7 +37,7 @@ public record BookRequest(
 
 		@Size(max = 20) String bookType,
 
-		@Positive(message = "Page count must be positive") Integer pageNumber,
+		Integer pageNumber,
 
 		String description,
 
