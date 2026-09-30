@@ -196,8 +196,16 @@ public class BookEdition {
 		return rating;
 	}
 
+	public void setRating(BigDecimal rating) {
+		this.rating = rating;
+	}
+
 	public Integer getRatingNumber() {
 		return ratingNumber;
+	}
+
+	public void setRatingNumber(Integer ratingNumber) {
+		this.ratingNumber = ratingNumber;
 	}
 
 	public String getUrl() {

@@ -18,9 +18,10 @@ export interface BookCardItem extends PriceableBook {
   coverImage?: string | null;
   bookType?: string | null;
   rating?: number | null;
+  ratingNumber?: number;
 }
 
-export function BookCard({ book }: { book: BookCardItem }) {
+export function BookCard({ book, minimal = false }: { book: BookCardItem, minimal?: boolean }) {
   const { add, items } = useCart();
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
@@ -34,9 +35,9 @@ export function BookCard({ book }: { book: BookCardItem }) {
   return (
     <Link
       to={`/gallery/view/${book.id}`}
-      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-openbook-line bg-white transition-shadow hover:shadow-[0_8px_24px_rgba(24,54,16,0.13)] cursor-pointer"
+      className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-openbook-line bg-white transition-shadow hover:shadow-[0_8px_24px_rgba(24,54,16,0.13)] cursor-pointer h-full"
     >
-      <div className="relative h-48 w-full overflow-hidden bg-openbook-100 flex items-center justify-center">
+      <div className="relative h-48 w-full overflow-hidden bg-openbook-100 flex items-center justify-center shrink-0">
         {book.coverImage ? (
           <img
             src={book.coverImage}
@@ -69,48 +70,50 @@ export function BookCard({ book }: { book: BookCardItem }) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col p-4">
         <div>
           <h3
-            className="font-sans text-sm font-bold text-openbook-900 line-clamp-1 transition-colors group-hover:text-openbook-600"
+            className="font-sans text-sm font-bold text-openbook-900 line-clamp-2 transition-colors group-hover:text-openbook-600"
             title={book.title}
           >
             {book.title}
           </h3>
-          <p className="mt-0.5 text-[11px] text-openbook-600 line-clamp-1">
+          <p className="mt-1 text-[11px] text-openbook-600 line-clamp-1">
             {authorsText}
           </p>
         </div>
 
-        <div className="mt-3 flex items-end justify-between gap-2 border-t border-openbook-line/60 pt-3">
-          <div>
-            <StarRating rating={book.rating ?? 5.0} />
-            <div className="mt-1 flex items-center gap-1.5">
-              <p className="text-base font-bold text-openbook-900">
-                {priceInfo.displayPrice}
-              </p>
-              {priceInfo.isUsed && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase tracking-wide">
-                  Used
-                </span>
-              )}
+        {!minimal && (
+          <div className="mt-auto flex items-end justify-between gap-2 border-t border-openbook-line/60 pt-3">
+            <div>
+              <StarRating rating={book.rating ?? 5.0} />
+              <div className="mt-1 flex items-center gap-1.5">
+                <p className="text-base font-bold text-openbook-900">
+                  {priceInfo.displayPrice}
+                </p>
+                {priceInfo.isUsed && (
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 uppercase tracking-wide">
+                    Used
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            disabled={!canAdd}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!canAdd) return;
+            <button
+              type="button"
+              disabled={!canAdd}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!canAdd) return;
                 add(String(book.id), selection);
-            }}
-            aria-label={`Add ${book.title} to cart`}
-            className="disabled:cursor-not-allowed disabled:opacity-50 relative z-10 cursor-pointer rounded-lg bg-openbook-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-openbook-600 transition-colors hover:bg-openbook-600 hover:text-white"
-          >
-            + Cart
-          </button>
-        </div>
+              }}
+              aria-label={`Add ${book.title} to cart`}
+              className="disabled:cursor-not-allowed disabled:opacity-50 relative z-10 cursor-pointer rounded-lg bg-openbook-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-openbook-600 transition-colors hover:bg-openbook-600 hover:text-white"
+            >
+              + Cart
+            </button>
+          </div>
+        )}
       </div>
     </Link>
   );

@@ -22,6 +22,9 @@ This document provides a comprehensive reference for all REST API endpoints prov
    - [GET /api/books](#get-apibooks)
    - [GET /api/books/{id}](#get-apibooksid)
    - [GET /api/books/covers/{filename}](#get-apibookscoversfilename)
+   - [GET /api/books/{id}/comments](#get-apibooksidcomments)
+   - [POST /api/books/{id}/comments](#post-apibooksidcomments)
+   - [DELETE /api/books/{bookId}/comments/{commentId}](#delete-apibooksbookidcommentscommentid)
 4. [Admin Book Catalogue & Inventory Endpoints (`/api/admin/books`)](#4-admin-book-catalogue--inventory-endpoints-apiadminbooks)
    - [GET /api/admin/books](#get-apiadminbooks)
    - [POST /api/admin/books](#post-apiadminbooks)
@@ -347,6 +350,94 @@ Retrieves a book cover image stored in Cloudflare R2 / AWS S3 with HTTP caching 
 #### Responses
 - **`200 OK`**: Raw image bytes stream.
 - **`404 Not Found`**: Cover image not found in storage.
+
+---
+
+### GET `/api/books/{id}/comments`
+Retrieves all customer reviews and ratings for a given book edition, ordered by newest first.
+
+- **Auth Required**: No (Public)
+- **Path Parameters**:
+  - `id` (Long, required): Book edition ID.
+
+#### Responses
+- **`200 OK`**: List of customer comments.
+  ```json
+  [
+    {
+      "id": 4,
+      "userId": 2,
+      "userName": "Jasonforever",
+      "rating": 1,
+      "text": "don't trust the henry's comment",
+      "createdAt": "2026-09-24T19:23:52.743520Z"
+    },
+    {
+      "id": 3,
+      "userId": 4,
+      "userName": "Henry",
+      "rating": 5,
+      "text": "easy peasy",
+      "createdAt": "2026-09-24T18:23:52.743520Z"
+    }
+  ]
+  ```
+
+---
+
+### POST `/api/books/{id}/comments`
+Creates or updates a review and rating for the specified book edition by the currently authenticated user. Each user may leave one review per book edition (subsequent posts update the existing review). Also automatically recalculates and caches the book edition's average rating and total review count.
+
+- **Auth Required**: Yes (`openbook_session` cookie required)
+- **Content-Type**: `application/json`
+- **Path Parameters**:
+  - `id` (Long, required): Book edition ID.
+
+#### Request Body
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `rating` | Integer | Yes | Rating value from 1 to 5 |
+| `text` | String | Yes | Comment content |
+
+**Example Request:**
+```json
+{
+  "rating": 5,
+  "text": "Brilliant explanation of core C programming concepts!"
+}
+```
+
+#### Responses
+- **`200 OK`**: Comment saved successfully.
+  ```json
+  {
+    "id": 5,
+    "userId": 1,
+    "userName": "alice",
+    "rating": 5,
+    "text": "Brilliant explanation of core C programming concepts!",
+    "createdAt": "2026-09-25T01:30:00Z"
+  }
+  ```
+- **`400 Bad Request`**: Validation error (e.g. rating out of bounds or missing text).
+- **`401 Unauthorized`**: Caller is not signed in.
+- **`404 Not Found`**: Book edition does not exist.
+
+---
+
+### DELETE `/api/books/{bookId}/comments/{commentId}`
+Deletes a review. Only the user who authored the review is permitted to delete it. Automatically recalculates and updates the book edition's cached average rating and total review count.
+
+- **Auth Required**: Yes (`openbook_session` cookie required)
+- **Path Parameters**:
+  - `bookId` (Long, required): Book edition ID.
+  - `commentId` (Long, required): Comment ID to delete.
+
+#### Responses
+- **`204 No Content`**: Comment successfully deleted.
+- **`401 Unauthorized`**: Caller is not signed in.
+- **`403 Forbidden`**: Caller is not the author of this comment.
+- **`404 Not Found`**: Comment ID does not exist.
 
 ---
 
