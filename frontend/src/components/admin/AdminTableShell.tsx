@@ -23,7 +23,9 @@ export function AdminTableShell({
     <section className={`mt-6 ${maxWidthClassName}`}>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-openbook-900">{title}</h2>
+          <h2 className="font-serif text-2xl font-bold text-openbook-900">
+            {title}
+          </h2>
           <p className="mt-1 text-sm text-openbook-600">{subtitle}</p>
         </div>
         {action && <div className="flex items-center gap-3">{action}</div>}

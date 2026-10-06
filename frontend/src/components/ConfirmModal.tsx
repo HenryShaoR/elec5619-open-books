@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import {Info, Trash, X} from "lucide-react";
-import {Loading} from "./Loading.tsx";
+import { Info, Trash, X } from "lucide-react";
+import { Loading } from "./Loading.tsx";
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -69,7 +69,9 @@ export function ConfirmModal({
         <div className="flex items-start gap-4">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-              isDestructive ? "bg-red-100 text-red-600" : "bg-openbook-100 text-openbook-700"
+              isDestructive
+                ? "bg-red-100 text-red-600"
+                : "bg-openbook-100 text-openbook-700"
             }`}
           >
             {isDestructive ? (
@@ -80,10 +82,15 @@ export function ConfirmModal({
           </div>
 
           <div className="flex-1 pr-6">
-            <h3 id="modal-title" className="text-lg font-bold text-openbook-900">
+            <h3
+              id="modal-title"
+              className="text-lg font-bold text-openbook-900"
+            >
               {title}
             </h3>
-            <div className="mt-2 text-sm text-openbook-600 leading-relaxed">{message}</div>
+            <div className="mt-2 text-sm text-openbook-600 leading-relaxed">
+              {message}
+            </div>
           </div>
         </div>
 
@@ -110,7 +117,8 @@ export function ConfirmModal({
               <Loading
                 className="flex items-center gap-2"
                 spinnerClassName="h-4 w-4"
-                message="Deleting..."/>
+                message="Deleting..."
+              />
             ) : (
               confirmText
             )}

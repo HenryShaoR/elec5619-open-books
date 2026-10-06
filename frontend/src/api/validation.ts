@@ -8,7 +8,8 @@
  */
 
 /** Mirrors PasswordRules.PATTERN. */
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!-/:-@[-`{-~])[!-~]+$/;
+const PASSWORD_PATTERN =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!-/:-@[-`{-~])[!-~]+$/;
 
 /** Mirrors PasswordRules.MIN_LENGTH. */
 const PASSWORD_MIN_LENGTH = 8;
@@ -23,7 +24,8 @@ export const PASSWORD_HINT =
 /** The field error for a new password, or undefined when it passes. */
 export function validatePassword(password: string): string | undefined {
   if (!password) return "Password is required";
-  if (password.length < PASSWORD_MIN_LENGTH) return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
+  if (password.length < PASSWORD_MIN_LENGTH)
+    return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
   if (!PASSWORD_PATTERN.test(password)) {
     return "Needs an uppercase letter, a lowercase letter, a number and a symbol";
   }

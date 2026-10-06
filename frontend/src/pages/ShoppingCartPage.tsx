@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Header } from "../components/Header";
 import { Loading } from "../components/Loading";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
@@ -40,14 +39,19 @@ export default function ShoppingCartPage() {
 
   const cartBooks = items
     .map((item) => {
-      const book = catalogue.find((candidate) => String(candidate.id) === item.bookId);
+      const book = catalogue.find(
+        (candidate) => String(candidate.id) === item.bookId,
+      );
       return book ? { ...item, book } : null;
     })
-    .filter((item): item is (typeof items[number] & { book: BookResponse }) => item !== null);
+    .filter(
+      (item): item is (typeof items)[number] & { book: BookResponse } =>
+        item !== null,
+    );
 
   const subtotal = cartBooks.reduce(
     (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
-    0
+    0,
   );
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
   const tax = subtotal * 0.08;
@@ -55,8 +59,6 @@ export default function ShoppingCartPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header />
-
       <main className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10 lg:px-16">
         <div className="flex flex-col gap-3 border-b border-openbook-line pb-8 md:flex-row md:items-end md:justify-between">
           <div>
@@ -121,7 +123,8 @@ export default function ShoppingCartPage() {
                           alt={book.title}
                           className="h-full w-full object-cover"
                           onError={(e) => {
-                            (e.currentTarget as HTMLElement).style.display = "none";
+                            (e.currentTarget as HTMLElement).style.display =
+                              "none";
                           }}
                         />
                       ) : (
@@ -140,14 +143,20 @@ export default function ShoppingCartPage() {
                         </p>
                       )}
                       <h2 className="mt-1 font-sans text-xl font-bold text-openbook-900 line-clamp-2">
-                        <Link to={`/gallery/view/${book.id}`} className="hover:underline">
+                        <Link
+                          to={`/gallery/view/${book.id}`}
+                          className="hover:underline"
+                        >
                           {book.title}
                         </Link>
                       </h2>
-                      <p className="mt-1 text-[14px] text-openbook-600">{authorsText}</p>
+                      <p className="mt-1 text-[14px] text-openbook-600">
+                        {authorsText}
+                      </p>
                       {selection && (
                         <p className="mt-2 text-sm font-semibold text-openbook-600">
-                          {selection.mode === "borrow" ? "Borrow" : "Buy"} · {selection.isNew ? "New" : "Used"}
+                          {selection.mode === "borrow" ? "Borrow" : "Buy"} ·{" "}
+                          {selection.isNew ? "New" : "Used"}
                         </p>
                       )}
                       <div className="mt-3 flex items-center gap-2">
@@ -212,16 +221,24 @@ export default function ShoppingCartPage() {
               </div>
 
               <dl className="mt-6 space-y-4 text-[15px]">
-                <SummaryRow label={`Subtotal (${count} items)`} value={currency.format(subtotal)} />
+                <SummaryRow
+                  label={`Subtotal (${count} items)`}
+                  value={currency.format(subtotal)}
+                />
                 <SummaryRow
                   label="Shipping"
                   value={shipping === 0 ? "Free" : currency.format(shipping)}
                 />
-                <SummaryRow label="Estimated tax" value={currency.format(tax)} />
+                <SummaryRow
+                  label="Estimated tax"
+                  value={currency.format(tax)}
+                />
               </dl>
 
               <div className="mt-5 flex items-center justify-between border-t border-openbook-line pt-5">
-                <span className="text-lg font-bold text-openbook-900">Total</span>
+                <span className="text-lg font-bold text-openbook-900">
+                  Total
+                </span>
                 <span className="text-2xl font-bold text-openbook-900">
                   {currency.format(total)}
                 </span>

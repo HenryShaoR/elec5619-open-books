@@ -39,13 +39,22 @@ export function removeCopy(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/copies/${id}`);
 }
 
-export function searchExternalBooks(query: string, limit: number = 10): Promise<BookCandidate[]> {
+export function searchExternalBooks(
+  query: string,
+  limit: number = 10,
+): Promise<BookCandidate[]> {
   const params = new URLSearchParams({ q: query, limit: String(limit) });
-  return send<BookCandidate[]>("GET", `/api/admin/books/external/search?${params.toString()}`);
+  return send<BookCandidate[]>(
+    "GET",
+    `/api/admin/books/external/search?${params.toString()}`,
+  );
 }
 
 export function lookupExternalBookByIsbn(isbn: string): Promise<BookCandidate> {
-  return send<BookCandidate>("GET", `/api/admin/books/external/isbn/${encodeURIComponent(isbn)}`);
+  return send<BookCandidate>(
+    "GET",
+    `/api/admin/books/external/isbn/${encodeURIComponent(isbn)}`,
+  );
 }
 
 // ---------- accounts ----------

@@ -9,7 +9,8 @@ export type Category =
 
 export type Badge = "BESTSELLER" | "STAFF PICK" | "PULITZER" | "NEW" | "AWARD";
 
-export type SortKey = "top-rated" | "price-low" | "price-high" | "title" | "newest";
+export type SortKey =
+  "top-rated" | "price-low" | "price-high" | "title" | "newest";
 
 export interface Book {
   id: string;
@@ -114,4 +115,3 @@ export interface CommentResponse {
   text: string;
   createdAt: string;
 }
-

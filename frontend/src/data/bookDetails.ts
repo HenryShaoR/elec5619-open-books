@@ -182,7 +182,9 @@ export const BOOK_DETAILS_MAP: Record<string, BookDetailInfo> = {
   },
 };
 
-export function getBookDetail(bookId: string): { book: Book; detail: BookDetailInfo } | null {
+export function getBookDetail(
+  bookId: string,
+): { book: Book; detail: BookDetailInfo } | null {
   const book = BOOKS.find((b) => b.id === bookId);
   if (!book) return null;
 

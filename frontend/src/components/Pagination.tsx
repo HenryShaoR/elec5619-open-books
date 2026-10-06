@@ -40,10 +40,26 @@ export function Pagination({
     }
 
     if (currentPage >= totalPages - 3) {
-      return [1, "...", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+      return [
+        1,
+        "...",
+        totalPages - 4,
+        totalPages - 3,
+        totalPages - 2,
+        totalPages - 1,
+        totalPages,
+      ];
     }
 
-    return [1, "...", currentPage - 1, currentPage, currentPage + 1, "...", totalPages];
+    return [
+      1,
+      "...",
+      currentPage - 1,
+      currentPage,
+      currentPage + 1,
+      "...",
+      totalPages,
+    ];
   };
 
   const pages = getPageNumbers();
@@ -58,8 +74,13 @@ export function Pagination({
       {/* Total count & range info */}
       <div className="flex items-center gap-3 text-xs sm:text-sm text-openbook-600">
         <span>
-          Showing <span className="font-semibold text-openbook-900">{startItem}–{endItem}</span> of{" "}
-          <span className="font-semibold text-openbook-900">{totalItems}</span> books
+          Showing{" "}
+          <span className="font-semibold text-openbook-900">
+            {startItem}–{endItem}
+          </span>{" "}
+          of{" "}
+          <span className="font-semibold text-openbook-900">{totalItems}</span>{" "}
+          books
         </span>
       </div>
 
@@ -124,7 +145,10 @@ export function Pagination({
       </div>
 
       {/* Jump to Page Input Box */}
-      <form onSubmit={handleJump} className="flex items-center gap-2 text-xs sm:text-sm text-openbook-600">
+      <form
+        onSubmit={handleJump}
+        className="flex items-center gap-2 text-xs sm:text-sm text-openbook-600"
+      >
         <span>Go to</span>
         <input
           type="number"
@@ -139,7 +163,11 @@ export function Pagination({
         <span>page</span>
         <button
           type="submit"
-          disabled={!jumpInput || parseInt(jumpInput, 10) < 1 || parseInt(jumpInput, 10) > totalPages}
+          disabled={
+            !jumpInput ||
+            parseInt(jumpInput, 10) < 1 ||
+            parseInt(jumpInput, 10) > totalPages
+          }
           className="h-9 cursor-pointer rounded-lg bg-openbook-100 px-3 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-600 hover:text-white disabled:pointer-events-none disabled:opacity-40"
         >
           Go

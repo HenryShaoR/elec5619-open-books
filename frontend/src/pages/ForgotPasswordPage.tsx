@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Logo } from "../components/Logo";
 import { ApiError, resetPassword, sendPasswordResetCode } from "../api/auth";
 import {
   isValidEmail,
@@ -8,7 +7,7 @@ import {
   validateEmail,
   validatePassword,
 } from "../api/validation";
-import {Eye, EyeOff} from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 const RESEND_SECONDS = 60;
 
@@ -18,7 +17,11 @@ type Errors = Partial<Record<keyof Fields, string>>;
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
 
-  const [form, setForm] = useState<Fields>({ email: "", code: "", password: "" });
+  const [form, setForm] = useState<Fields>({
+    email: "",
+    code: "",
+    password: "",
+  });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [sendingCode, setSendingCode] = useState(false);
@@ -45,7 +48,8 @@ export default function ForgotPasswordPage() {
     if (email) next.email = email;
 
     if (!form.code.trim()) next.code = "Enter the code we emailed you";
-    else if (!/^\d{6}$/.test(form.code.trim())) next.code = "The code is 6 digits";
+    else if (!/^\d{6}$/.test(form.code.trim()))
+      next.code = "The code is 6 digits";
 
     const password = validatePassword(form.password);
     if (password) next.password = password;
@@ -56,7 +60,10 @@ export default function ForgotPasswordPage() {
   async function handleSendCode() {
     const email = form.email.trim();
     if (!isValidEmail(email)) {
-      setErrors((current) => ({ ...current, email: "Enter a valid email address first" }));
+      setErrors((current) => ({
+        ...current,
+        email: "Enter a valid email address first",
+      }));
       return;
     }
 
@@ -68,7 +75,9 @@ export default function ForgotPasswordPage() {
       setCooldown(RESEND_SECONDS);
     } catch (error) {
       setFormError(
-        error instanceof ApiError ? error.message : "Couldn't send the code. Please try again.",
+        error instanceof ApiError
+          ? error.message
+          : "Couldn't send the code. Please try again.",
       );
     } finally {
       setSendingCode(false);
@@ -107,103 +116,123 @@ export default function ForgotPasswordPage() {
   }
 
   const codeButtonLabel =
-    cooldown > 0 ? `Resend ${cooldown}s` : sendingCode ? "Sending…" : "Send code";
+    cooldown > 0
+      ? `Resend ${cooldown}s`
+      : sendingCode
+        ? "Sending…"
+        : "Send code";
 
   return (
-    <div className="flex min-h-screen flex-col items-center bg-white px-6 py-10">
-      <Logo className="justify-center" />
+    <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
+      <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
+        Reset your password
+      </h1>
+      <p className="mt-2 text-[15px] text-openbook-500">
+        We'll email you a code, then you choose a new password
+      </p>
 
-      <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
-          Reset your password
-        </h1>
-        <p className="mt-2 text-[15px] text-openbook-500">
-          We'll email you a code, then you choose a new password
-        </p>
+      <form className="mt-7" onSubmit={handleSubmit} noValidate>
+        <Field label="EMAIL" htmlFor="email" error={errors.email}>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(event) => update("email", event.target.value)}
+            className={inputClass(errors.email)}
+          />
+        </Field>
 
-        <form className="mt-7" onSubmit={handleSubmit} noValidate>
-          <Field label="EMAIL" htmlFor="email" error={errors.email}>
+        <Field
+          label="VERIFICATION CODE"
+          htmlFor="code"
+          error={errors.code}
+          className="mt-5"
+        >
+          <div className="flex gap-2">
             <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              value={form.email}
-              onChange={(event) => update("email", event.target.value)}
-              className={inputClass(errors.email)}
+              id="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={form.code}
+              onChange={(event) =>
+                update("code", event.target.value.replace(/\D/g, ""))
+              }
+              className={`${inputClass(errors.code)} tracking-[0.4em]`}
             />
-          </Field>
+            <button
+              type="button"
+              onClick={handleSendCode}
+              disabled={sendingCode || cooldown > 0}
+              className="shrink-0 cursor-pointer rounded-lg border border-openbook-600 px-4 text-[13px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100 disabled:cursor-not-allowed disabled:border-openbook-line disabled:text-openbook-400"
+            >
+              {codeButtonLabel}
+            </button>
+          </div>
+        </Field>
 
-          <Field label="VERIFICATION CODE" htmlFor="code" error={errors.code} className="mt-5">
-            <div className="flex gap-2">
-              <input
-                id="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={form.code}
-                onChange={(event) => update("code", event.target.value.replace(/\D/g, ""))}
-                className={`${inputClass(errors.code)} tracking-[0.4em]`}
-              />
-              <button
-                type="button"
-                onClick={handleSendCode}
-                disabled={sendingCode || cooldown > 0}
-                className="shrink-0 cursor-pointer rounded-lg border border-openbook-600 px-4 text-[13px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100 disabled:cursor-not-allowed disabled:border-openbook-line disabled:text-openbook-400"
-              >
-                {codeButtonLabel}
-              </button>
-            </div>
-          </Field>
-
-          <Field label="NEW PASSWORD" htmlFor="password" error={errors.password} className="mt-5">
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={form.password}
-                onChange={(event) => update("password", event.target.value)}
-                className={`${inputClass(errors.password)} pr-11`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
-              >
-                { showPassword ?
-                  <EyeOff className="w-4 h-4"/> :
-                  <Eye className="w-4 h-4"/>
-                }
-              </button>
-            </div>
-            {!errors.password && (
-              <p className="mt-1.5 text-xs leading-relaxed text-openbook-500">{PASSWORD_HINT}</p>
-            )}
-          </Field>
-
-          {formError && (
-            <p className="mt-5 text-sm font-medium text-openbook-badge">{formError}</p>
+        <Field
+          label="NEW PASSWORD"
+          htmlFor="password"
+          error={errors.password}
+          className="mt-5"
+        >
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(event) => update("password", event.target.value)}
+              className={`${inputClass(errors.password)} pr-11`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+          {!errors.password && (
+            <p className="mt-1.5 text-xs leading-relaxed text-openbook-500">
+              {PASSWORD_HINT}
+            </p>
           )}
+        </Field>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-7 w-full cursor-pointer rounded-lg bg-openbook-600 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-400"
-          >
-            {submitting ? "Updating password…" : "Update password"}
-          </button>
-        </form>
+        {formError && (
+          <p className="mt-5 text-sm font-medium text-openbook-badge">
+            {formError}
+          </p>
+        )}
 
-        <p className="mt-6 text-center text-sm text-openbook-500">
-          Remembered it?{" "}
-          <Link to="/signin" className="font-bold text-openbook-900 hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </main>
-    </div>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-7 w-full cursor-pointer rounded-lg bg-openbook-600 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-400"
+        >
+          {submitting ? "Updating password…" : "Update password"}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-openbook-500">
+        Remembered it?{" "}
+        <Link
+          to="/signin"
+          className="font-bold text-openbook-900 hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+    </main>
   );
 }
 
@@ -237,7 +266,11 @@ function Field({
         {label}
       </label>
       <div className="mt-2">{children}</div>
-      {error && <p className="mt-1.5 text-xs font-medium text-openbook-badge">{error}</p>}
+      {error && (
+        <p className="mt-1.5 text-xs font-medium text-openbook-badge">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

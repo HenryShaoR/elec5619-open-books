@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
-import { Header } from "../components/Header";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooks, type BookResponse } from "../api/books";
@@ -11,7 +10,7 @@ import type { Category, SortKey } from "../types/book";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get("search") ?? "";
+  const query = searchParams.get("q") ?? "";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
@@ -40,7 +39,9 @@ export default function BrowsePage() {
       })
       .catch((err) => {
         if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load catalogue");
+          setError(
+            err instanceof Error ? err.message : "Failed to load catalogue",
+          );
         }
       })
       .finally(() => {
@@ -58,8 +59,10 @@ export default function BrowsePage() {
     return [...allBooks].sort((a, b) => {
       const priceInfoA = getBookPriceInfo(a);
       const priceInfoB = getBookPriceInfo(b);
-      const priceA = priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
-      const priceB = priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceA =
+        priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
+      const priceB =
+        priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
 
       switch (sort) {
         case "price-low":
@@ -69,7 +72,9 @@ export default function BrowsePage() {
         case "title":
           return a.title.localeCompare(b.title);
         case "newest":
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
         case "top-rated":
         default:
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
@@ -95,20 +100,8 @@ export default function BrowsePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleQueryChange = (newQuery: string) => {
-    const trimmed = newQuery.trim();
-    const nextParams = new URLSearchParams();
-    if (trimmed) {
-      nextParams.set("search", trimmed);
-    }
-    // Search resets to page 1
-    setSearchParams(nextParams);
-  };
-
   return (
     <div className="min-h-screen bg-white">
-      <Header query={query} onQueryChange={handleQueryChange} />
-
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar
           category={category}
@@ -137,13 +130,13 @@ export default function BrowsePage() {
         ) : books.length === 0 ? (
           <div className="my-24 text-center">
             <p className="text-lg font-semibold text-openbook-900">
-              {allBooks.length === 0 ? "No books in the catalogue yet" : "No books match your search"}
+              {allBooks.length === 0
+                ? "No books in the catalogue yet"
+                : "No books match your search"}
             </p>
             <p className="mt-2 text-sm text-openbook-600">
               {allBooks.length === 0 ? (
-                <>
-                  No books available right now.
-                </>
+                <>No books available right now.</>
               ) : (
                 "Try searching for another title, author, or ISBN."
               )}
