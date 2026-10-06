@@ -126,6 +126,15 @@ export default function MainLayout() {
 
                       <span className="mx-1 block h-px bg-openbook-line" />
 
+                      <Link
+                        to="/purchase-history"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 block rounded-lg px-3 py-2 text-[15px] font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                      >
+                        Purchase History
+                      </Link>
+
                       {user.role === "ADMIN" && (
                         <Link
                           to="/admin"
