@@ -4,10 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 public record PurchaseHistoryResponse(
-		String bookTitle,
-		String isbn10,
-		String isbn13,
-		Instant purchaseDate,
-		BigDecimal paymentAmount,
-		String orderStatus) {
+        String bookTitle,
+        String isbn10,
+        String isbn13,
+        Instant purchaseDate,
+        BigDecimal paymentAmount,
+        String orderStatus,
+        String transactionMode
+) {
 }

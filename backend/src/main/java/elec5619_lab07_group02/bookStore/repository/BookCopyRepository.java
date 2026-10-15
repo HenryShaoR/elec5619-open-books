@@ -12,4 +12,7 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 
 	@Query("SELECT c FROM BookCopy c JOIN FETCH c.edition JOIN FETCH c.uploadedBy")
 	List<BookCopy> findAllWithDetails(Sort sort);
+
+	List<BookCopy> findByEditionIdAndIsNewAndAvailableTrue(
+        Long editionId, boolean isNew);
 }

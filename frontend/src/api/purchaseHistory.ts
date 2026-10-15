@@ -5,9 +5,18 @@ export interface PurchaseHistory {
   purchaseDate: string;
   paymentAmount: number;
   orderStatus: string;
+  transactionMode: "buy" | "borrow";
 }
 
-export async function getPurchaseHistory(): Promise<PurchaseHistory[]> {
+export interface PurchaseOrder {
+  orderId: number;
+  orderDate: string;
+  totalAmount: number;
+  orderStatus: string;
+  books: PurchaseHistory[];
+}
+
+export async function getPurchaseHistory(): Promise<PurchaseOrder[]> {
   const response = await fetch("/api/purchases/history", {
     credentials: "include",
   });

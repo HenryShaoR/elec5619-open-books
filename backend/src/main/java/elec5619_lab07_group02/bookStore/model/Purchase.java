@@ -36,6 +36,10 @@ public class Purchase {
 	private User buyer;
 
 	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "order_id")
+	private PurchaseOrder order;
+
+	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "copy_id", nullable = false)
 	private BookCopy bookCopy;
 
@@ -49,6 +53,8 @@ public class Purchase {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "order_status", nullable = false, length = 20)
 	private Status orderStatus;
+	@Column(name = "transaction_mode", nullable = false, length = 10)
+	private String transactionMode = "buy";
 
 	protected Purchase() {
 		// required by JPA
@@ -87,5 +93,26 @@ public class Purchase {
 
 	public void setOrderStatus(Status orderStatus) {
 		this.orderStatus = orderStatus;
+	}
+
+	public PurchaseOrder getOrder() {
+    return order;
+	}
+
+	public void setOrder(PurchaseOrder order) {
+    this.order = order;
+	}
+
+	public String getTransactionMode() {
+    	return transactionMode;
+	}
+
+	public void setTransactionMode(String transactionMode) {
+    	if (!"buy".equals(transactionMode)
+            	&& !"borrow".equals(transactionMode)) {
+        	throw new IllegalArgumentException("Invalid transaction mode");
+    	}
+
+    	this.transactionMode = transactionMode;
 	}
 }
