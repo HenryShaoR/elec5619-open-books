@@ -1,5 +1,7 @@
 package elec5619_lab07_group02.bookStore.payments;
 
+import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -43,7 +45,7 @@ class PaymentIntegrationTest {
     @EnableAutoConfiguration
     @EntityScan(basePackageClasses = Orders.class)
     @EnableJpaRepositories(basePackageClasses = OrdersRepository.class)
-    @Import({PaymentStore.class, PaymentService.class, CheckoutService.class})
+    @Import({PaymentRepository.class, PaymentService.class, CheckoutService.class})
     static class TestApp {}
 
     static PostgreSQLContainer<?> postgres;
@@ -72,7 +74,7 @@ class PaymentIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired CheckoutService checkout;
     @Autowired PaymentService payments;
-    @Autowired PaymentStore store;
+    @Autowired PaymentRepository paymentRepository;
     @Autowired OrdersRepository orderRepository;
     @Autowired TransactionTemplate tx;
     @MockitoBean StripeGateway stripe;
@@ -90,14 +92,14 @@ class PaymentIntegrationTest {
     }
     UUID reserve() { return checkout.reserve(1L, cart("20.00"), "request-123"); }
     StripeGateway.Checkout session(UUID id, String providerId, boolean paid) {
-        var a = store.get(id);
+        var a = paymentRepository.get(id);
         return new StripeGateway.Checkout(providerId, "https://checkout.stripe.com/test", paid ? "complete" : "open",
                 paid ? "paid" : "unpaid", a.amount(), "aud", false, paid ? "pi_" + providerId : null,
                 Long.toString(a.orderId()), id.toString(), a.expiresAt().getEpochSecond(), Long.toString(a.orderId()), "payment",
                 paid ? "ch_" + providerId : null, paid ? Instant.parse("2026-10-17T07:00:00Z") : null);
     }
     Orders order(UUID attemptId) {
-        return orderRepository.findById(store.get(attemptId).orderId()).orElseThrow();
+        return orderRepository.findById(paymentRepository.get(attemptId).orderId()).orElseThrow();
     }
 
     String string(String sql) { return jdbc.queryForObject(sql, String.class); }
@@ -108,8 +110,8 @@ class PaymentIntegrationTest {
         assertThat(checkout.reserve(1L, cart("20"), "request-456")).isEqualTo(id);
         assertThat(checkout.reserve(1L, cart("20.00"), "request-123")).isEqualTo(id);
         assertThat(count("orders")).isEqualTo(1);
-        assertThat(store.get(id).amount()).isEqualTo(2659);
-        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+        assertThat(paymentRepository.get(id).amount()).isEqualTo(2659);
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
         assertThatThrownBy(() -> checkout.reserve(1L, cart("0.01"), "request-123"))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
@@ -123,12 +125,12 @@ class PaymentIntegrationTest {
         UUID id = reserve();
         payments.apply(session(id, "cs_first", true), null);
         payments.apply(session(id, "cs_first", true), null);
-        var a = store.get(id);
+        var a = paymentRepository.get(id);
         var expired = new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
                 "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null);
         payments.apply(expired, null);
-        assertThat(store.get(id).status()).isEqualTo("SUCCEEDED");
-        assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
+        assertThat(paymentRepository.get(id).status()).isEqualTo("SUCCEEDED");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
         assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
         assertThat(count("payment_refunds")).isZero();
     }
@@ -142,24 +144,24 @@ class PaymentIntegrationTest {
         payments.apply(differentExpiry, null);
         payments.apply(differentExpiry, null);
         assertThat(count("payment_refunds")).isEqualTo(1);
-        assertThat(store.get(id).intentId()).isEqualTo("pi_cs_first");
+        assertThat(paymentRepository.get(id).intentId()).isEqualTo("pi_cs_first");
         assertThat(string("SELECT reason FROM payment_refunds")).contains("Additional");
     }
     @Test void amountMismatchGoesToReviewAndDoesNotFulfill() {
         UUID id = reserve(); var s = session(id, "cs_first", true);
         payments.apply(new StripeGateway.Checkout(s.id(), s.url(), s.status(), s.paymentStatus(), 1L, s.currency(),
                 s.livemode(), s.intentId(), s.orderId(), s.attemptId(), s.expiresAt(), s.referenceId(), s.mode(), s.chargeId(), s.paidAt()), null);
-        assertThat(store.get(id).status()).isEqualTo("REVIEW");
-        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+        assertThat(paymentRepository.get(id).status()).isEqualTo("REVIEW");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
     }
     @Test void expiryReleasesInventoryAndLatePaymentQueuesRefund() {
-        UUID id = reserve(); var a = store.get(id);
+        UUID id = reserve(); var a = paymentRepository.get(id);
         payments.apply(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
                 "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null), null);
-        assertThat(store.get(id).orderStatus()).isEqualTo("CANCELLED");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("CANCELLED");
         assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isTrue();
         payments.apply(session(id, "cs_first", true), null);
-        assertThat(store.get(id).status()).isEqualTo("REFUND_PENDING");
+        assertThat(paymentRepository.get(id).status()).isEqualTo("REFUND_PENDING");
         assertThat(count("payment_refunds")).isEqualTo(1);
     }
     @Test void concurrentBuyersCannotReserveTheSamePhysicalCopy() throws Exception {
@@ -189,7 +191,7 @@ class PaymentIntegrationTest {
     }
     @Test void crashAfterStripeSuccessRetriesFrozenIntentOutsideDatabaseTransaction() throws Exception {
         UUID id = reserve();
-        var received = new java.util.ArrayList<PaymentStore.Attempt>();
+        var received = new java.util.ArrayList<PaymentRepository.Attempt>();
         when(stripe.create(any())).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             received.add(call.getArgument(0));
@@ -197,48 +199,48 @@ class PaymentIntegrationTest {
             return session(id, "cs_recovered", false);
         });
         assertThatThrownBy(() -> payments.ensureSession(id)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        assertThat(store.get(id).status()).isEqualTo("CREATING");
+        assertThat(paymentRepository.get(id).status()).isEqualTo("CREATING");
         payments.ensureSession(id);
         assertThat(received.get(0).key()).isEqualTo(received.get(1).key());
         assertThat(received.get(0).expiresAt()).isEqualTo(received.get(1).expiresAt());
-        assertThat(store.get(id).sessionId()).isEqualTo("cs_recovered");
+        assertThat(paymentRepository.get(id).sessionId()).isEqualTo("cs_recovered");
         assertThat(count("orders")).isEqualTo(1);
     }
     @Test void duplicateInboxEventsAndExpiredWorkerLeasesAreRecoverable() {
-        store.ingest("evt_one", "checkout.session.completed", "{}");
-        store.ingest("evt_one", "checkout.session.completed", "{}");
+        paymentRepository.ingest("evt_one", "checkout.session.completed", "{}");
+        paymentRepository.ingest("evt_one", "checkout.session.completed", "{}");
         assertThat(count("stripe_webhook_events")).isEqualTo(1);
-        assertThat(store.claimEvents()).hasSize(1);
-        assertThat(store.claimEvents()).isEmpty();
+        assertThat(paymentRepository.claimEvents()).hasSize(1);
+        assertThat(paymentRepository.claimEvents()).isEmpty();
         jdbc.update("UPDATE stripe_webhook_events SET next_attempt_at = now() - INTERVAL '1 minute'");
-        assertThat(store.claimEvents().getFirst().attempts()).isEqualTo(2);
+        assertThat(paymentRepository.claimEvents().getFirst().attempts()).isEqualTo(2);
     }
     @Test void failedLocalCommitRollsBackPaymentAndEventTogether() {
         UUID id = reserve();
-        store.ingest("evt_one", "checkout.session.completed", "{}");
+        paymentRepository.ingest("evt_one", "checkout.session.completed", "{}");
         assertThatThrownBy(() -> tx.executeWithoutResult(t -> {
             payments.apply(session(id, "cs_first", true), "evt_one");
             throw new IllegalStateException("Simulated crash before commit");
         })).isInstanceOf(IllegalStateException.class);
-        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
         assertThat(string("SELECT status FROM stripe_webhook_events")).isEqualTo("PENDING");
         payments.apply(session(id, "cs_first", true), "evt_one");
-        assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
         assertThat(string("SELECT status FROM stripe_webhook_events")).isEqualTo("PROCESSED");
     }
     @Test void durableWorkerConfirmsAndRefundWorkerTracksPendingUntilSucceeded() throws Exception {
         UUID id = reserve();
-        store.ingest("evt_one", "checkout.session.completed", "{\"data\":{\"object\":{\"id\":\"cs_first\"}}}");
+        paymentRepository.ingest("evt_one", "checkout.session.completed", "{\"data\":{\"object\":{\"id\":\"cs_first\"}}}");
         when(stripe.configured()).thenReturn(true);
         when(stripe.retrieve("cs_first")).thenReturn(session(id, "cs_first", true));
-        var worker = new PaymentWorker(store, stripe, payments, tx);
+        var worker = new PaymentWorker(paymentRepository, stripe, payments, tx);
         worker.processEvents();
-        assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
         assertThat(string("SELECT status FROM stripe_webhook_events")).isEqualTo("PROCESSED");
         payments.apply(session(id, "cs_second", true), null);
         when(stripe.refund(any())).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-            var refund = (PaymentStore.Refund) call.getArgument(0);
+            var refund = (PaymentRepository.Refund) call.getArgument(0);
             return new StripeGateway.RefundResult("re_one", refund.providerId() == null ? "pending" : "succeeded");
         });
         worker.refunds();
@@ -246,10 +248,10 @@ class PaymentIntegrationTest {
         jdbc.update("UPDATE payment_refunds SET next_attempt_at = now() - INTERVAL '1 minute'");
         worker.refunds();
         assertThat(string("SELECT status FROM payment_refunds")).isEqualTo("SUCCEEDED");
-        assertThat(store.get(id).intentId()).isEqualTo("pi_cs_first");
+        assertThat(paymentRepository.get(id).intentId()).isEqualTo("pi_cs_first");
     }
     @Test void concurrentExpiryAndPaymentEitherKeepsPaidStockOrTracksARefund() throws Exception {
-        UUID id = reserve(); var a = store.get(id);
+        UUID id = reserve(); var a = paymentRepository.get(id);
         var expired = new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
                 "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null);
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -258,7 +260,7 @@ class PaymentIntegrationTest {
             var expiry = pool.submit(() -> { start.await(); payments.apply(expired, null); return true; });
             start.countDown(); payment.get(10, TimeUnit.SECONDS); expiry.get(10, TimeUnit.SECONDS);
         }
-        var result = store.get(id);
+        var result = paymentRepository.get(id);
         if ("PAID".equals(result.orderStatus())) {
             assertThat(result.status()).isEqualTo("SUCCEEDED");
             assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
@@ -274,13 +276,13 @@ class PaymentIntegrationTest {
         UUID id = reserve();
         payments.apply(session(id, "cs_first", false), null);
         assertThat(count("stripe_webhook_events")).isZero();
-        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
         when(stripe.retrieve("cs_first")).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             return session(id, "cs_first", true);
         });
 
-        var result = payments.status(1L, store.get(id).orderId());
+        var result = payments.status(1L, paymentRepository.get(id).orderId());
 
         assertThat(result.paymentStatus()).isEqualTo("SUCCEEDED");
         assertThat(result.orderStatus()).isEqualTo("PAID");
@@ -288,7 +290,7 @@ class PaymentIntegrationTest {
         verify(stripe, never()).expire(any());
         // A later webhook and another page visit reuse the confirmed payment.
         payments.apply(session(id, "cs_first", true), null);
-        payments.status(1L, store.get(id).orderId());
+        payments.status(1L, paymentRepository.get(id).orderId());
         verify(stripe, times(1)).retrieve("cs_first");
         assertThat(count("payment_refunds")).isZero();
     }
@@ -296,7 +298,7 @@ class PaymentIntegrationTest {
         UUID id = reserve();
         payments.apply(session(id, "cs_first", false), null);
         when(stripe.retrieve("cs_first")).thenReturn(session(id, "cs_first", false));
-        long orderId = store.get(id).orderId();
+        long orderId = paymentRepository.get(id).orderId();
 
         assertThat(payments.status(1L, orderId).orderStatus()).isEqualTo("PENDING");
         assertThat(payments.status(1L, orderId).paymentStatus()).isEqualTo("OPEN");
@@ -311,7 +313,7 @@ class PaymentIntegrationTest {
         payments.apply(session(id, "cs_first", false), null);
         when(stripe.retrieve("cs_first")).thenThrow(new com.stripe.exception.ApiConnectionException("Temporary outage"))
                 .thenReturn(session(id, "cs_first", true));
-        long orderId = store.get(id).orderId();
+        long orderId = paymentRepository.get(id).orderId();
         assertThat(payments.status(1L, orderId).orderStatus()).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
         jdbc.update("UPDATE payment_attempts SET next_status_refresh_at = now() - INTERVAL '1 second'");
@@ -325,7 +327,7 @@ class PaymentIntegrationTest {
         when(stripe.retrieve("cs_first")).thenReturn(new StripeGateway.Checkout(paid.id(), paid.url(), paid.status(),
                 paid.paymentStatus(), paid.amount(), paid.currency(), paid.livemode(), paid.intentId(), paid.orderId(),
                 UUID.randomUUID().toString(), paid.expiresAt(), paid.referenceId(), paid.mode(), paid.chargeId(), paid.paidAt()));
-        var result = payments.status(1L, store.get(id).orderId());
+        var result = payments.status(1L, paymentRepository.get(id).orderId());
         assertThat(result.paymentStatus()).isEqualTo("REVIEW");
         assertThat(result.orderStatus()).isEqualTo("PENDING");
     }
@@ -338,7 +340,7 @@ class PaymentIntegrationTest {
         assertThat(pending.getCreatedAt()).isNotNull();
         assertThat(pending.getPaidAt()).isNull();
         assertThat(pending.getStripeChargerId()).isNull();
-        assertThat(orderRepository.findById(store.get(id).orderId()).orElseThrow().getPaymentId()).isEqualTo(id.toString());
+        assertThat(orderRepository.findById(paymentRepository.get(id).orderId()).orElseThrow().getPaymentId()).isEqualTo(id.toString());
 
         payments.apply(session(id, "cs_first", false), null);
         assertThat(order(id).getPaymentStatus()).isEqualTo(Orders.PaymentStatus.OPEN);
@@ -351,11 +353,11 @@ class PaymentIntegrationTest {
         assertThat(paid.getPaidAt()).isEqualTo(Instant.parse("2026-10-17T07:00:00Z"));
         assertThat(paid.getCreatedAt()).isEqualTo(pending.getCreatedAt());
         assertThat(count("orders")).isEqualTo(1);
-        tx.executeWithoutResult(t -> assertThat(orderRepository.findById(store.get(id).orderId()).orElseThrow()
+        tx.executeWithoutResult(t -> assertThat(orderRepository.findById(paymentRepository.get(id).orderId()).orElseThrow()
                 .getStripeChargerId()).isEqualTo("ch_cs_first"));
     }
     @Test void orderPaymentExpiresAndLateRefundPreservesOriginalChargeFacts() throws Exception {
-        UUID id = reserve(); var a = store.get(id);
+        UUID id = reserve(); var a = paymentRepository.get(id);
         payments.apply(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
                 "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null), null);
         assertThat(order(id).getPaymentStatus()).isEqualTo(Orders.PaymentStatus.EXPIRED);
@@ -363,7 +365,7 @@ class PaymentIntegrationTest {
         assertThat(order(id).getPaymentStatus()).isEqualTo(Orders.PaymentStatus.REFUND_PENDING);
         when(stripe.configured()).thenReturn(true);
         when(stripe.refund(any())).thenReturn(new StripeGateway.RefundResult("re_one", "succeeded"));
-        new PaymentWorker(store, stripe, payments, tx).refunds();
+        new PaymentWorker(paymentRepository, stripe, payments, tx).refunds();
         Orders refunded = order(id);
         assertThat(refunded.getPaymentStatus()).isEqualTo(Orders.PaymentStatus.REFUNDED);
         assertThat(refunded.getStripeChargerId()).isEqualTo("ch_cs_first");
@@ -379,7 +381,7 @@ class PaymentIntegrationTest {
         assertThat(payment.getPaymentStatus()).isEqualTo(Orders.PaymentStatus.CREATING);
         assertThat(payment.getPaidAt()).isNull();
         assertThat(payment.getStripeChargerId()).isNull();
-        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
     }
     @Test void existingSuccessfulPaymentCanReconcileMissingHistoricalChargeInformation() throws Exception {
         UUID id = reserve();
@@ -387,13 +389,13 @@ class PaymentIntegrationTest {
         jdbc.update("UPDATE orders SET stripe_charger_id = NULL, paid_at = NULL");
         jdbc.update("UPDATE payment_attempts SET next_check_at = now() - INTERVAL '1 minute'");
         when(stripe.retrieve("cs_first")).thenReturn(session(id, "cs_first", true));
-        var claimed = store.claimReconciliation();
+        var claimed = paymentRepository.claimReconciliation();
         assertThat(claimed).containsExactly(id);
         payments.reconcile(id);
         assertThat(order(id).getStripeChargerId()).isEqualTo("ch_cs_first");
         assertThat(order(id).getPaidAt()).isNotNull();
         assertThat(count("orders")).isEqualTo(1);
-        assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
     }
     @Test void migrationBackfillsExistingAttemptsAndPreservesLegacyReferences() throws Exception {
         String legacySchema = "payment_migration_" + UUID.randomUUID().toString().replace("-", "");
@@ -491,10 +493,10 @@ class PaymentIntegrationTest {
     }
     @Test void paymentStatusAndResumeEnforceOwnership() throws Exception {
         UUID id = reserve();
-        assertThatThrownBy(() -> payments.status(2L, store.get(id).orderId()))
+        assertThatThrownBy(() -> payments.status(2L, paymentRepository.get(id).orderId()))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("404");
-        assertThatThrownBy(() -> payments.resume(2L, store.get(id).orderId()))
+        assertThatThrownBy(() -> payments.resume(2L, paymentRepository.get(id).orderId()))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verify(stripe, never()).create(any());
     }

@@ -1,5 +1,7 @@
 package elec5619_lab07_group02.bookStore.payments;
 
+import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
+
 import java.util.Map;
 import java.time.Instant;
 import com.stripe.StripeClient;
@@ -51,7 +53,7 @@ public class StripeGateway {
     public record RefundResult(String id, String status) {}
     public record VerifiedEvent(String id, String type) {}
 
-    public Checkout create(PaymentStore.Attempt a) throws StripeException {
+    public Checkout create(PaymentRepository.Attempt a) throws StripeException {
         requireConfigured();
         Map<String, String> metadata = Map.of("order_id", Long.toString(a.orderId()), "payment_attempt_id", a.id().toString());
         var params = SessionCreateParams.builder()
@@ -83,7 +85,7 @@ public class StripeGateway {
         return map(client.v1().checkout().sessions().expire(sessionId,
                 SessionExpireParams.builder().addExpand("payment_intent.latest_charge").build()));
     }
-    public RefundResult refund(PaymentStore.Refund r) throws StripeException {
+    public RefundResult refund(PaymentRepository.Refund r) throws StripeException {
         requireConfigured();
         var result = r.providerId() == null
                 ? client.v1().refunds().create(RefundCreateParams.builder().setPaymentIntent(r.intentId()).setAmount(r.amount())

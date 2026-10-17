@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import elec5619_lab07_group02.bookStore.dto.request.CheckoutRequest;
 import elec5619_lab07_group02.bookStore.model.*;
-import elec5619_lab07_group02.bookStore.payments.PaymentStore;
+import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
 import elec5619_lab07_group02.bookStore.repository.*;
 
 @Service
@@ -23,16 +23,16 @@ public class CheckoutService {
     private final OrdersRepository orders;
     private final OrderBooksRepository books;
     private final UserRepository users;
-    private final PaymentStore payments;
+    private final PaymentRepository paymentRepository;
     private final String frontendBase;
     private final boolean live;
 
     public CheckoutService(BookCopyRepository copies, OrdersRepository orders, OrderBooksRepository books,
-            UserRepository users, PaymentStore payments,
+            UserRepository users, PaymentRepository paymentRepository,
             @Value("${app.frontend-base-url:http://localhost:5173}") String frontendBase,
             @Value("${app.stripe.livemode:false}") boolean live) {
         this.copies = copies; this.orders = orders; this.books = books; this.users = users;
-        this.payments = payments; this.frontendBase = frontendBase; this.live = live;
+        this.paymentRepository = paymentRepository; this.frontendBase = frontendBase; this.live = live;
     }
 
     /** Commit inventory and monetary snapshots before making any external call. */
@@ -46,7 +46,7 @@ public class CheckoutService {
         // Serialize requests from this buyer, including concurrent requests with different keys.
         User buyer = users.findByIdForUpdate(buyerId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (buyer.getStatus() != User.Status.ACTIVE) throw new IllegalArgumentException("User is not active");
-        UUID existing = payments.existing(buyerId, key, hash);
+        UUID existing = paymentRepository.existing(buyerId, key, hash);
         if (existing != null) return existing;
 
         // Lock all candidate copies once, in a globally consistent order across cart lines.
@@ -88,7 +88,7 @@ public class CheckoutService {
         }
         books.saveAll(lines);
         copies.saveAll(selected);
-        return payments.create(order.getId(), key, hash, cents(subtotal), cents(shipping), cents(tax), live, frontendBase);
+        return paymentRepository.create(order.getId(), key, hash, cents(subtotal), cents(shipping), cents(tax), live, frontendBase);
     }
     private static long cents(BigDecimal amount) { return amount.movePointRight(2).longValueExact(); }
     private static void validate(CheckoutRequest request) {
