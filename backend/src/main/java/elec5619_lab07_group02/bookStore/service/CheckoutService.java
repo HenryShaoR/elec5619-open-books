@@ -13,30 +13,30 @@ import org.springframework.transaction.annotation.Transactional;
 import elec5619_lab07_group02.bookStore.dto.request.CheckoutRequest;
 import elec5619_lab07_group02.bookStore.dto.response.CheckoutResponse;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
-import elec5619_lab07_group02.bookStore.model.Purchase;
-import elec5619_lab07_group02.bookStore.model.PurchaseOrder;
+import elec5619_lab07_group02.bookStore.model.OrderBooks;
+import elec5619_lab07_group02.bookStore.model.Orders;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
-import elec5619_lab07_group02.bookStore.repository.PurchaseOrderRepository;
-import elec5619_lab07_group02.bookStore.repository.PurchaseRepository;
+import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
+import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 @Service
 public class CheckoutService {
 
     private final BookCopyRepository bookCopyRepository;
-    private final PurchaseOrderRepository purchaseOrderRepository;
-    private final PurchaseRepository purchaseRepository;
+    private final OrdersRepository ordersRepository;
+    private final OrderBooksRepository orderBooksRepository;
     private final UserRepository userRepository;
 
     public CheckoutService(
             BookCopyRepository bookCopyRepository,
-            PurchaseOrderRepository purchaseOrderRepository,
-            PurchaseRepository purchaseRepository,
+            OrdersRepository ordersRepository,
+            OrderBooksRepository orderBooksRepository,
             UserRepository userRepository) {
         this.bookCopyRepository = bookCopyRepository;
-        this.purchaseOrderRepository = purchaseOrderRepository;
-        this.purchaseRepository = purchaseRepository;
+        this.ordersRepository = ordersRepository;
+        this.orderBooksRepository = orderBooksRepository;
         this.userRepository = userRepository;
     }
 
@@ -144,15 +144,15 @@ public class CheckoutService {
                 .setScale(2, RoundingMode.HALF_UP);
 
         // Simulated payment
-        PurchaseOrder order = new PurchaseOrder(
+        Orders order = new Orders(
                 buyer,
                 totalAmount,
-                PurchaseOrder.Status.PAID
+                Orders.Status.PAID
         );
 
-        order = purchaseOrderRepository.save(order);
+        order = ordersRepository.save(order);
 
-        List<Purchase> purchases = new ArrayList<>();
+        List<OrderBooks> orderBooks = new ArrayList<>();
 
         for (int i = 0; i < selectedCopies.size(); i++) {
 
@@ -160,22 +160,15 @@ public class CheckoutService {
             String mode = selectedModes.get(i);
             BigDecimal price = selectedPrices.get(i);
 
-            Purchase purchase = new Purchase(
-                    buyer,
-                    copy,
-                    price,
-                    Purchase.Status.PAID
-            );
-
-            purchase.setOrder(order);
-            purchase.setTransactionMode(mode);
-            purchases.add(purchase);
+            OrderBooks orderBook = new OrderBooks(order, copy, price);
+            orderBook.setTransactionMode(mode);
+            orderBooks.add(orderBook);
 
             copy.setAvailable(false);
 
         }
 
-        purchaseRepository.saveAll(purchases);
+        orderBooksRepository.saveAll(orderBooks);
         bookCopyRepository.saveAll(selectedCopies);
 
         return new CheckoutResponse(

@@ -7,53 +7,53 @@ import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.response.PurchaseHistoryResponse;
 import elec5619_lab07_group02.bookStore.dto.response.PurchaseOrderResponse;
-import elec5619_lab07_group02.bookStore.model.Purchase;
-import elec5619_lab07_group02.bookStore.model.PurchaseOrder;
-import elec5619_lab07_group02.bookStore.repository.PurchaseOrderRepository;
-import elec5619_lab07_group02.bookStore.repository.PurchaseRepository;
+import elec5619_lab07_group02.bookStore.model.OrderBooks;
+import elec5619_lab07_group02.bookStore.model.Orders;
+import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
+import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 
 @Service
 public class PurchaseService {
 
-    private final PurchaseRepository purchaseRepository;
-    private final PurchaseOrderRepository purchaseOrderRepository;
+    private final OrderBooksRepository orderBooksRepository;
+    private final OrdersRepository ordersRepository;
 
     public PurchaseService(
-            PurchaseRepository purchaseRepository,
-            PurchaseOrderRepository purchaseOrderRepository) {
-        this.purchaseRepository = purchaseRepository;
-        this.purchaseOrderRepository = purchaseOrderRepository;
+            OrderBooksRepository orderBooksRepository,
+            OrdersRepository ordersRepository) {
+        this.orderBooksRepository = orderBooksRepository;
+        this.ordersRepository = ordersRepository;
     }
 
-    public List<Purchase> getPurchaseHistory(Long buyerId) {
-        return purchaseRepository.findByBuyerIdOrderByPurchaseDateDesc(buyerId);
+    public List<OrderBooks> getPurchaseHistory(Long buyerId) {
+        return orderBooksRepository.findByOrder_User_IdOrderByOrder_CreatedTimeDesc(buyerId);
     }
 
     @Transactional(readOnly = true)
     public List<PurchaseOrderResponse> getPurchaseOrders(Long buyerId) {
 
-        List<PurchaseOrder> orders =
-                purchaseOrderRepository.findByBuyerIdOrderByOrderDateDesc(buyerId);
+        List<Orders> orders =
+                ordersRepository.findByUserIdOrderByCreatedTimeDesc(buyerId);
 
         return orders.stream().map(order -> {
 
             List<PurchaseHistoryResponse> books =
-                    purchaseRepository.findByOrderId(order.getId())
+                    orderBooksRepository.findByOrder_Id(order.getId())
                             .stream()
-                            .map(purchase -> new PurchaseHistoryResponse(
-                                    purchase.getBookCopy().getEdition().getTitle(),
-                                    purchase.getBookCopy().getEdition().getIsbn10(),
-                                    purchase.getBookCopy().getEdition().getIsbn13(),
-                                    purchase.getPurchaseDate(),
-                                    purchase.getPaymentAmount(),
-                                    purchase.getOrderStatus().name(),
-                                    purchase.getTransactionMode()
+                            .map(orderBook -> new PurchaseHistoryResponse(
+                                    orderBook.getBookCopy().getEdition().getTitle(),
+                                    orderBook.getBookCopy().getEdition().getIsbn10(),
+                                    orderBook.getBookCopy().getEdition().getIsbn13(),
+                                    order.getCreatedTime(),
+                                    orderBook.getActualPrice(),
+                                    order.getOrderStatus().name(),
+                                    orderBook.getTransactionMode()
                             ))
                             .toList();
 
             return new PurchaseOrderResponse(
                     order.getId(),
-                    order.getOrderDate(),
+                    order.getCreatedTime(),
                     order.getTotalAmount(),
                     order.getOrderStatus().name(),
                     books

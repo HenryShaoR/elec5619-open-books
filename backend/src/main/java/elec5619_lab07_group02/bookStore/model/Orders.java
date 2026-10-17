@@ -19,8 +19,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "purchase_orders")
-public class PurchaseOrder {
+@Table(name = "orders")
+public class Orders {
 
     public enum Status {
         PENDING, PAID, COMPLETED, CANCELLED
@@ -32,12 +32,15 @@ public class PurchaseOrder {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "buyer_id", nullable = false)
-    private User buyer;
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Generated(event = EventType.INSERT)
-    @Column(name = "order_date", insertable = false, updatable = false)
-    private Instant orderDate;
+    @Column(name = "created_time", nullable = false, insertable = false, updatable = false)
+    private Instant createdTime;
+
+    @Column(name = "payment_id")
+    private String paymentId;
 
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
@@ -46,12 +49,12 @@ public class PurchaseOrder {
     @Column(name = "order_status", nullable = false, length = 20)
     private Status orderStatus;
 
-    protected PurchaseOrder() {
+    protected Orders() {
         // required by JPA
     }
 
-    public PurchaseOrder(User buyer, BigDecimal totalAmount, Status orderStatus) {
-        this.buyer = buyer;
+    public Orders(User user, BigDecimal totalAmount, Status orderStatus) {
+        this.user = user;
         this.totalAmount = totalAmount;
         this.orderStatus = orderStatus;
     }
@@ -60,12 +63,20 @@ public class PurchaseOrder {
         return id;
     }
 
-    public User getBuyer() {
-        return buyer;
+    public User getUser() {
+        return user;
     }
 
-    public Instant getOrderDate() {
-        return orderDate;
+    public Instant getCreatedTime() {
+        return createdTime;
+    }
+
+    public String getPaymentId() {
+        return paymentId;
+    }
+
+    public void setPaymentId(String paymentId) {
+        this.paymentId = paymentId;
     }
 
     public BigDecimal getTotalAmount() {
