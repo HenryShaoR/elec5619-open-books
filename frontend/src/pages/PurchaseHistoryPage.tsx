@@ -62,6 +62,7 @@ export default function PurchaseHistoryPage() {
                 <OrderCard
                   key={order.orderId}
                   order={order}
+                  returnStatusDisplay="badge"
                   headerAction={
                     order.stripeCheckout && (
                       <Link

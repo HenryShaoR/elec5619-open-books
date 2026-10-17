@@ -14,6 +14,7 @@ interface OrderCardProps {
   order: PurchaseOrder;
   headerAction?: ReactNode;
   renderBookAction?: (book: PurchaseHistoryGroup) => ReactNode;
+  returnStatusDisplay?: "badge" | "quantity";
 }
 
 /** Shared order summary for purchase history and admin order workflows. */
@@ -21,6 +22,7 @@ export function OrderCard({
   order,
   headerAction,
   renderBookAction,
+  returnStatusDisplay = "quantity",
 }: OrderCardProps) {
   return (
     <article className="rounded-lg border border-openbook-line bg-openbook-50 p-6">
@@ -51,18 +53,24 @@ export function OrderCard({
                   {book.bookTitle}
                 </h3>
                 <span className="rounded-lg border border-openbook-line bg-white px-3 py-1 text-xs font-semibold text-openbook-900">
-                  {book.transactionMode === "borrow" ? "Borrow" : "Buy"}
+                  {book.transactionMode === "borrow"
+                    ? returnStatusDisplay === "badge" &&
+                      book.returnedQuantity === book.quantity
+                      ? "Returned"
+                      : "Borrow"
+                    : "Buy"}
                 </span>
               </div>
               <div className="mt-3 space-y-2 text-sm text-openbook-600">
                 <p>ISBN-10: {book.isbn10 || "—"}</p>
                 <p>ISBN-13: {book.isbn13}</p>
                 <p>Unit Price: {currency.format(book.paymentAmount)}</p>
-                {book.returnedQuantity > 0 && (
-                  <p className="font-semibold">
-                    Returned: {book.returnedQuantity} of {book.quantity}
-                  </p>
-                )}
+                {returnStatusDisplay === "quantity" &&
+                  book.returnedQuantity > 0 && (
+                    <p className="font-semibold">
+                      Returned: {book.returnedQuantity} of {book.quantity}
+                    </p>
+                  )}
                 {book.transactionMode === "borrow" && (
                   <p>
                     Borrowing Price:{" "}
