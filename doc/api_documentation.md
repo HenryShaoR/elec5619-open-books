@@ -685,4 +685,4 @@ Re-activates a suspended user account, allowing them to sign in again.
 
 ## Stripe Checkout and payment status
 
-See [Stripe payments](stripe.md#api) for the authenticated checkout, resume, status, and cancellation APIs, and the signed webhook endpoint. Checkout now reserves inventory and returns a hosted URL; it no longer simulates a successful payment.
+See [Stripe payments](stripe.md#api) for the authenticated checkout, resume, and status APIs, and the signed webhook endpoint. Checkout now reserves inventory and returns a hosted URL; it no longer simulates a successful payment. There is no buyer order-cancellation API.

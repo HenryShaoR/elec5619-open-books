@@ -63,25 +63,6 @@ public class PaymentService {
         }
         return response(store.get(a.id()));
     }
-    public CheckoutResponse cancel(long buyerId, long orderId) {
-        stripe.requireConfigured();
-        var a = store.forOrder(orderId, buyerId);
-        if (!"PENDING".equals(a.orderStatus())) return response(a);
-        // Resolve an uncertain creation before cancellation. Never release solely on browser return.
-        ensureSession(a.id());
-        a = store.get(a.id());
-        if (a.sessionId() == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment is being reconciled; inventory remains reserved");
-        try {
-            var s = stripe.retrieve(a.sessionId());
-            if ("open".equals(s.status())) {
-                try { s = stripe.expire(s.id()); }
-                catch (StripeException race) { s = stripe.retrieve(s.id()); }
-            }
-            apply(s, null);
-            return response(store.get(a.id()));
-        } catch (StripeException e) { throw unavailable(); }
-    }
-
     /** No transaction spans Stripe I/O. Every retry uses the frozen parameters and stable key. */
     public void ensureSession(UUID id) {
         var a = store.get(id);

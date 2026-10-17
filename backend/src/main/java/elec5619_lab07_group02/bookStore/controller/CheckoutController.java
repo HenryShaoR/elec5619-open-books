@@ -27,10 +27,6 @@ public class CheckoutController {
     public CheckoutResponse status(@PathVariable long id, HttpServletRequest http) {
         return payments.status(buyer(http), id);
     }
-    @PostMapping("/api/orders/{id}/checkout/cancel")
-    public CheckoutResponse cancel(@PathVariable long id, HttpServletRequest http) {
-        return payments.cancel(buyer(http), id);
-    }
     private long buyer(HttpServletRequest http) {
         Long id = (Long) http.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
         if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to checkout");
