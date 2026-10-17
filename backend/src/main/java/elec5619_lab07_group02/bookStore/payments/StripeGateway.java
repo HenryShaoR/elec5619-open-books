@@ -1,6 +1,7 @@
 package elec5619_lab07_group02.bookStore.payments;
 
 import java.util.Map;
+import java.time.Instant;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
@@ -8,7 +9,10 @@ import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.RefundCreateParams;
+import com.stripe.param.PaymentIntentRetrieveParams;
 import com.stripe.param.checkout.SessionCreateParams;
+import com.stripe.param.checkout.SessionRetrieveParams;
+import com.stripe.param.checkout.SessionExpireParams;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -43,7 +47,7 @@ public class StripeGateway {
 
     public record Checkout(String id, String url, String status, String paymentStatus, Long amount,
             String currency, Boolean livemode, String intentId, String orderId, String attemptId,
-            Long expiresAt, String referenceId, String mode) {}
+            Long expiresAt, String referenceId, String mode, String chargeId, Instant paidAt) {}
     public record RefundResult(String id, String status) {}
     public record VerifiedEvent(String id, String type) {}
 
@@ -71,11 +75,13 @@ public class StripeGateway {
     }
     public Checkout retrieve(String sessionId) throws StripeException {
         requireConfigured();
-        return map(client.v1().checkout().sessions().retrieve(sessionId));
+        return map(client.v1().checkout().sessions().retrieve(sessionId,
+                SessionRetrieveParams.builder().addExpand("payment_intent.latest_charge").build()));
     }
     public Checkout expire(String sessionId) throws StripeException {
         requireConfigured();
-        return map(client.v1().checkout().sessions().expire(sessionId));
+        return map(client.v1().checkout().sessions().expire(sessionId,
+                SessionExpireParams.builder().addExpand("payment_intent.latest_charge").build()));
     }
     public RefundResult refund(PaymentStore.Refund r) throws StripeException {
         requireConfigured();
@@ -99,10 +105,30 @@ public class StripeGateway {
         }
     }
     private RequestOptions options(String key) { return RequestOptions.builder().setIdempotencyKey(key).build(); }
-    private Checkout map(Session s) {
+    private Checkout map(Session s) throws StripeException {
         Map<String, String> meta = s.getMetadata() == null ? Map.of() : s.getMetadata();
+        String chargeId = null;
+        Instant paidAt = null;
+        if ("paid".equals(s.getPaymentStatus()) && s.getPaymentIntent() != null) {
+            var intent = s.getPaymentIntentObject();
+            if (intent == null || intent.getLatestChargeObject() == null) {
+                intent = client.v1().paymentIntents().retrieve(s.getPaymentIntent(),
+                        PaymentIntentRetrieveParams.builder().addExpand("latest_charge").build());
+            }
+            var charge = intent.getLatestChargeObject();
+            if (charge == null || !Boolean.TRUE.equals(charge.getPaid()) || !Boolean.TRUE.equals(charge.getCaptured())
+                    || !"succeeded".equals(charge.getStatus()) || charge.getCreated() == null
+                    || !java.util.Objects.equals(s.getPaymentIntent(), charge.getPaymentIntent())
+                    || !java.util.Objects.equals(s.getAmountTotal(), charge.getAmount())
+                    || !java.util.Objects.equals(s.getCurrency(), charge.getCurrency())
+                    || !java.util.Objects.equals(s.getLivemode(), charge.getLivemode())) {
+                throw new IllegalStateException("Paid Checkout Session has no matching successful captured Charge");
+            }
+            chargeId = charge.getId();
+            paidAt = Instant.ofEpochSecond(charge.getCreated());
+        }
         return new Checkout(s.getId(), s.getUrl(), s.getStatus(), s.getPaymentStatus(), s.getAmountTotal(), s.getCurrency(),
                 s.getLivemode(), s.getPaymentIntent(), meta.get("order_id"), meta.get("payment_attempt_id"),
-                s.getExpiresAt(), s.getClientReferenceId(), s.getMode());
+                s.getExpiresAt(), s.getClientReferenceId(), s.getMode(), chargeId, paidAt);
     }
 }

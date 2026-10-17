@@ -5,6 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import elec5619_lab07_group02.bookStore.model.Payment;
+import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -72,13 +75,15 @@ class PaymentIntegrationTest {
     @Autowired CheckoutService checkout;
     @Autowired PaymentService payments;
     @Autowired PaymentStore store;
+    @Autowired PaymentRepository paymentRepository;
+    @Autowired OrdersRepository orderRepository;
     @Autowired TransactionTemplate tx;
     @MockitoBean StripeGateway stripe;
 
     @AfterAll static void stopContainer() { if (postgres != null) postgres.stop(); }
 
     @BeforeEach void seed() {
-        jdbc.execute("TRUNCATE users, book_edition, authors, stripe_webhook_events RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE users, book_edition, authors, stripe_webhook_events, payments RESTART IDENTITY CASCADE");
         jdbc.update("INSERT INTO users(email, username) VALUES ('buyer@example.com', 'buyer'), ('other@example.com', 'other')");
         jdbc.update("INSERT INTO book_edition(title) VALUES ('Dune')");
         jdbc.update("INSERT INTO book_copies(edition_id, uploaded_by, buy_price, rent_price, is_new) VALUES (1, 2, 20, 5, true)");
@@ -91,7 +96,8 @@ class PaymentIntegrationTest {
         var a = store.get(id);
         return new StripeGateway.Checkout(providerId, "https://checkout.stripe.com/test", paid ? "complete" : "open",
                 paid ? "paid" : "unpaid", a.amount(), "aud", false, paid ? "pi_" + providerId : null,
-                Long.toString(a.orderId()), id.toString(), a.expiresAt().getEpochSecond(), Long.toString(a.orderId()), "payment");
+                Long.toString(a.orderId()), id.toString(), a.expiresAt().getEpochSecond(), Long.toString(a.orderId()), "payment",
+                paid ? "ch_" + providerId : null, paid ? Instant.parse("2026-10-17T07:00:00Z") : null);
     }
     String string(String sql) { return jdbc.queryForObject(sql, String.class); }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class); }
@@ -118,7 +124,7 @@ class PaymentIntegrationTest {
         payments.apply(session(id, "cs_first", true), null);
         var a = store.get(id);
         var expired = new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
-                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment");
+                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null);
         payments.apply(expired, null);
         assertThat(store.get(id).status()).isEqualTo("SUCCEEDED");
         assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
@@ -131,7 +137,7 @@ class PaymentIntegrationTest {
         var second = session(id, "cs_second", true);
         var differentExpiry = new StripeGateway.Checkout(second.id(), second.url(), second.status(), second.paymentStatus(),
                 second.amount(), second.currency(), second.livemode(), second.intentId(), second.orderId(), second.attemptId(),
-                second.expiresAt() + 60, second.referenceId(), second.mode());
+                second.expiresAt() + 60, second.referenceId(), second.mode(), second.chargeId(), second.paidAt());
         payments.apply(differentExpiry, null);
         payments.apply(differentExpiry, null);
         assertThat(count("payment_refunds")).isEqualTo(1);
@@ -141,14 +147,14 @@ class PaymentIntegrationTest {
     @Test void amountMismatchGoesToReviewAndDoesNotFulfill() {
         UUID id = reserve(); var s = session(id, "cs_first", true);
         payments.apply(new StripeGateway.Checkout(s.id(), s.url(), s.status(), s.paymentStatus(), 1L, s.currency(),
-                s.livemode(), s.intentId(), s.orderId(), s.attemptId(), s.expiresAt(), s.referenceId(), s.mode()), null);
+                s.livemode(), s.intentId(), s.orderId(), s.attemptId(), s.expiresAt(), s.referenceId(), s.mode(), s.chargeId(), s.paidAt()), null);
         assertThat(store.get(id).status()).isEqualTo("REVIEW");
         assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
     }
     @Test void expiryReleasesInventoryAndLatePaymentQueuesRefund() {
         UUID id = reserve(); var a = store.get(id);
         payments.apply(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
-                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment"), null);
+                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null), null);
         assertThat(store.get(id).orderStatus()).isEqualTo("CANCELLED");
         assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isTrue();
         payments.apply(session(id, "cs_first", true), null);
@@ -244,7 +250,7 @@ class PaymentIntegrationTest {
     @Test void concurrentExpiryAndPaymentEitherKeepsPaidStockOrTracksARefund() throws Exception {
         UUID id = reserve(); var a = store.get(id);
         var expired = new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
-                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment");
+                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var start = new CountDownLatch(1);
             var payment = pool.submit(() -> { start.await(); payments.apply(session(id, "cs_first", true), null); return true; });
@@ -317,10 +323,113 @@ class PaymentIntegrationTest {
         var paid = session(id, "cs_first", true);
         when(stripe.retrieve("cs_first")).thenReturn(new StripeGateway.Checkout(paid.id(), paid.url(), paid.status(),
                 paid.paymentStatus(), paid.amount(), paid.currency(), paid.livemode(), paid.intentId(), paid.orderId(),
-                UUID.randomUUID().toString(), paid.expiresAt(), paid.referenceId(), paid.mode()));
+                UUID.randomUUID().toString(), paid.expiresAt(), paid.referenceId(), paid.mode(), paid.chargeId(), paid.paidAt()));
         var result = payments.status(1L, store.get(id).orderId());
         assertThat(result.paymentStatus()).isEqualTo("REVIEW");
         assertThat(result.orderStatus()).isEqualTo("PENDING");
+    }
+    @Test void paymentModelTracksCheckoutAndVerifiedChargeWithoutDuplicatingRows() {
+        UUID id = reserve();
+        Payment pending = paymentRepository.findById(id.toString()).orElseThrow();
+        assertThat(pending.getStatus()).isEqualTo(Payment.Status.CREATING);
+        assertThat(pending.getAmount()).isEqualTo(2659);
+        assertThat(pending.getCurrency()).isEqualTo("aud");
+        assertThat(pending.getCreatedAt()).isNotNull();
+        assertThat(pending.getPaidAt()).isNull();
+        assertThat(pending.getStripeChargerId()).isNull();
+        assertThat(orderRepository.findById(store.get(id).orderId()).orElseThrow().getPaymentId()).isEqualTo(id.toString());
+
+        payments.apply(session(id, "cs_first", false), null);
+        assertThat(paymentRepository.findById(id.toString()).orElseThrow().getStatus()).isEqualTo(Payment.Status.OPEN);
+        payments.apply(session(id, "cs_first", true), null);
+        payments.apply(session(id, "cs_first", true), null);
+
+        Payment paid = paymentRepository.findByStripeChargerId("ch_cs_first").orElseThrow();
+        assertThat(paid.getId()).isEqualTo(id.toString());
+        assertThat(paid.getStatus()).isEqualTo(Payment.Status.SUCCEEDED);
+        assertThat(paid.getPaidAt()).isEqualTo(Instant.parse("2026-10-17T07:00:00Z"));
+        assertThat(paid.getCreatedAt()).isEqualTo(pending.getCreatedAt());
+        assertThat(count("payments")).isEqualTo(1);
+        tx.executeWithoutResult(t -> assertThat(orderRepository.findById(store.get(id).orderId()).orElseThrow()
+                .getPayment().getStripeChargerId()).isEqualTo("ch_cs_first"));
+    }
+    @Test void paymentRecordExpiresAndLateRefundPreservesOriginalChargeFacts() throws Exception {
+        UUID id = reserve(); var a = store.get(id);
+        payments.apply(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
+                "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null), null);
+        assertThat(paymentRepository.findById(id.toString()).orElseThrow().getStatus()).isEqualTo(Payment.Status.EXPIRED);
+        payments.apply(session(id, "cs_first", true), null);
+        assertThat(paymentRepository.findById(id.toString()).orElseThrow().getStatus()).isEqualTo(Payment.Status.REFUND_PENDING);
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.refund(any())).thenReturn(new StripeGateway.RefundResult("re_one", "succeeded"));
+        new PaymentWorker(store, stripe, payments, tx).refunds();
+        Payment refunded = paymentRepository.findById(id.toString()).orElseThrow();
+        assertThat(refunded.getStatus()).isEqualTo(Payment.Status.REFUNDED);
+        assertThat(refunded.getStripeChargerId()).isEqualTo("ch_cs_first");
+        assertThat(refunded.getPaidAt()).isEqualTo(Instant.parse("2026-10-17T07:00:00Z"));
+    }
+    @Test void paymentRecordRollsBackAlongsideOrderWhenConfirmationCannotCommit() {
+        UUID id = reserve();
+        assertThatThrownBy(() -> tx.executeWithoutResult(t -> {
+            payments.apply(session(id, "cs_first", true), null);
+            throw new IllegalStateException("Simulated commit failure");
+        })).isInstanceOf(IllegalStateException.class);
+        Payment payment = paymentRepository.findById(id.toString()).orElseThrow();
+        assertThat(payment.getStatus()).isEqualTo(Payment.Status.CREATING);
+        assertThat(payment.getPaidAt()).isNull();
+        assertThat(payment.getStripeChargerId()).isNull();
+        assertThat(store.get(id).orderStatus()).isEqualTo("PENDING");
+    }
+    @Test void existingSuccessfulPaymentCanReconcileMissingHistoricalChargeInformation() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_first", true), null);
+        jdbc.update("UPDATE payments SET stripe_charger_id = NULL, paid_at = NULL");
+        jdbc.update("UPDATE payment_attempts SET next_check_at = now() - INTERVAL '1 minute'");
+        when(stripe.retrieve("cs_first")).thenReturn(session(id, "cs_first", true));
+        var claimed = store.claimReconciliation();
+        assertThat(claimed).containsExactly(id);
+        payments.reconcile(id);
+        assertThat(paymentRepository.findById(id.toString()).orElseThrow().getStripeChargerId()).isEqualTo("ch_cs_first");
+        assertThat(paymentRepository.findById(id.toString()).orElseThrow().getPaidAt()).isNotNull();
+        assertThat(count("payments")).isEqualTo(1);
+        assertThat(store.get(id).orderStatus()).isEqualTo("PAID");
+    }
+    @Test void migrationBackfillsExistingAttemptsAndPreservesLegacyReferences() throws Exception {
+        String legacySchema = "payment_migration_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.execute("CREATE SCHEMA " + legacySchema);
+        try (var connection = jdbc.getDataSource().getConnection()) {
+            String originalSchema = connection.getSchema();
+            try {
+                connection.setSchema(legacySchema);
+                var dataSource = new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true);
+                var old = new JdbcTemplate(dataSource);
+                org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(legacySchema).defaultSchema(legacySchema)
+                        .target("11").load().migrate();
+                old.update("INSERT INTO users(email, username) VALUES ('migration@example.com', 'buyer')");
+                old.update("INSERT INTO orders(user_id,total_amount,order_status,payment_id) VALUES (1,20,'PAID','pi_existing'), (1,15,'PAID','pi_legacy'), (1,10,'PAID',NULL)");
+                UUID attemptId = UUID.randomUUID();
+                old.update("""
+                    INSERT INTO payment_attempts(id,order_id,status,amount_cents,currency,livemode,idempotency_key,
+                    payment_intent_id,session_id,success_url,cancel_url,expires_at)
+                    VALUES (?,1,'SUCCEEDED',2000,'aud',false,'migration-key','pi_existing','cs_existing','https://example.test/success','https://example.test/cancel',now())
+                    """, attemptId);
+                org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(legacySchema).defaultSchema(legacySchema)
+                        .load().migrate();
+                assertThat(old.queryForObject("SELECT count(*) FROM payments", Long.class)).isEqualTo(2);
+                assertThat(old.queryForObject("SELECT payment_id FROM orders WHERE order_id=1", String.class)).isEqualTo(attemptId.toString());
+                assertThat(old.queryForObject("SELECT payment_id FROM orders WHERE order_id=2", String.class)).isEqualTo("pi_legacy");
+                assertThat(old.queryForObject("SELECT payment_id FROM orders WHERE order_id=3", String.class)).isNull();
+                assertThat(old.queryForObject("SELECT payment_intent_id FROM payment_attempts", String.class)).isEqualTo("pi_existing");
+                assertThat(old.queryForObject("SELECT amount FROM payments WHERE payment_id=?", Long.class, attemptId.toString())).isEqualTo(2000);
+                assertThat(old.queryForObject("SELECT count(*) FROM payments WHERE paid_at IS NOT NULL OR stripe_charger_id IS NOT NULL", Long.class)).isZero();
+                assertThat(old.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=? AND table_name='payments' ORDER BY ordinal_position", String.class, legacySchema))
+                        .containsExactly("payment_id", "stripe_charger_id", "amount", "currency", "status", "created_at", "paid_at");
+            } finally {
+                connection.setSchema(originalSchema);
+            }
+        } finally {
+            jdbc.execute("DROP SCHEMA " + legacySchema + " CASCADE");
+        }
     }
     @Test void paymentStatusAndResumeEnforceOwnership() throws Exception {
         UUID id = reserve();

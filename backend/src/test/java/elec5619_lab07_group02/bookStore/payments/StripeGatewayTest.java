@@ -68,6 +68,49 @@ class StripeGatewayTest {
         assertThat(lines.stream().map(line -> ((Number) ((Map<?, ?>) line.get("price_data")).get("unit_amount")).longValue()))
                 .containsExactly(2000L, 499L, 160L);
     }
+    private StripeResponse response(String body) {
+        return new StripeResponse(200, HttpHeaders.of(Map.of()), body);
+    }
+    private String charge(String currency) {
+        return "{\"id\":\"ch_test\",\"object\":\"charge\",\"payment_intent\":\"pi_test\","
+                + "\"amount\":2659,\"currency\":\"" + currency + "\",\"paid\":true,\"captured\":true,"
+                + "\"livemode\":false,\"status\":\"succeeded\",\"created\":1792220400}";
+    }
+    private String paidSession(String paymentIntent) {
+        return "{\"object\":\"checkout.session\",\"id\":\"cs_test\",\"status\":\"complete\","
+                + "\"payment_status\":\"paid\",\"amount_total\":2659,\"currency\":\"aud\",\"livemode\":false,"
+                + "\"payment_intent\":" + paymentIntent + "}";
+    }
+    @Test void retrievesActualChargeIdAndPaymentTimeFromExpandedPaymentIntent() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response(paidSession(
+                "{\"id\":\"pi_test\",\"object\":\"payment_intent\",\"latest_charge\":" + charge("aud") + "}")));
+        var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
+        var result = new StripeGateway(client, "sk_test_dummy", "whsec_test", false).retrieve("cs_test");
+        assertThat(result.intentId()).isEqualTo("pi_test");
+        assertThat(result.chargeId()).isEqualTo("ch_test");
+        assertThat(result.paidAt()).isEqualTo(Instant.ofEpochSecond(1792220400L));
+        var request = ArgumentCaptor.forClass(StripeRequest.class);
+        verify(http).requestWithRetries(request.capture());
+        assertThat(request.getValue().params().get("expand")).isEqualTo(java.util.List.of("payment_intent.latest_charge"));
+    }
+    @Test void retrievesChargeWhenACompletedSessionOnlyContainsThePaymentIntentId() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response(paidSession("\"pi_test\"")), response(
+                "{\"id\":\"pi_test\",\"object\":\"payment_intent\",\"latest_charge\":" + charge("aud") + "}"));
+        var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
+        assertThat(new StripeGateway(client, "sk_test_dummy", "whsec_test", false).retrieve("cs_test").chargeId())
+                .isEqualTo("ch_test");
+        verify(http, times(2)).requestWithRetries(any());
+    }
+    @Test void rejectsAChargeWhoseCurrencyDoesNotMatchCheckout() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response(paidSession(
+                "{\"id\":\"pi_test\",\"object\":\"payment_intent\",\"latest_charge\":" + charge("usd") + "}")));
+        var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
+        assertThatThrownBy(() -> new StripeGateway(client, "sk_test_dummy", "whsec_test", false).retrieve("cs_test"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("matching successful captured Charge");
+    }
     @Test void liveModeMustMatchBackendKey() {
         var gateway = new StripeGateway(new StripeClient("sk_test_dummy"), "sk_test_dummy", "whsec_test", true);
         assertThatThrownBy(gateway::requireConfigured).isInstanceOf(ResponseStatusException.class);

@@ -15,7 +15,7 @@ FRONTEND_BASE_URL=http://localhost:5173
 
 No publishable key, Stripe.js, or frontend secret is needed for this hosted redirect flow. Existing frontend environment files are unused by payments.
 
-1. Start PostgreSQL, Redis, the backend, and frontend as usual. Flyway applies pending migrations (including V11) automatically; do not edit applied migrations.
+1. Start PostgreSQL, Redis, the backend, and frontend as usual. Flyway applies pending migrations (including V12) automatically; do not edit applied migrations.
 2. Log the Stripe CLI into the **same account and sandbox** as the backend key.
 3. Forward events:
 
@@ -67,11 +67,12 @@ Checkout and status responses:
 
 * A buyer row lock serializes checkout requests; a unique partial index permits one pending Stripe order per buyer. Same-cart requests reuse the pending attempt even with different keys. An old exact key keeps returning its original order. A different cart requires cancellation of the pending one first.
 * Candidate copies are locked in primary-key order. Listing prices select a server-owned price tier; arbitrary browser totals are never charged. Item prices, shipping, tax, and total are frozen at reservation time. Integer cents use exact conversion and tax uses HALF_UP rounding.
+* Each checkout has a `payments` record (see [Payment model](order_model.md#payment-model)) linked by `orders.payment_id`. Its exact fields are `payment_id`, `stripe_charger_id`, `amount` (cents), `currency`, `status`, `created_at`, and `paid_at`. The Charge ID is retrieved through `payment_intent.latest_charge`, validated against the Session, and saved atomically with confirmation. Existing records are backfilled by V12; historical charge details are filled by reconciliation.
 * Each order has one durable attempt and one stable Stripe creation key. Provider IDs are unique. The Session/PaymentIntent carry order and attempt IDs. URL, expiry, and pricing parameters remain frozen across retries. Stripe I/O occurs outside database transactions.
 * Reservations/Checkout Sessions last one hour. Inventory remains unavailable until a verified payment or provider-confirmed expiry/cancellation. Browser redirects and local deadlines alone cannot fulfill an order or release stock.
 * Return-page status checks retrieve the saved Stripe Session immediately for a pending payment and use the same verified confirmation service as webhooks. A persisted, atomic 10-second throttle prevents repeated provider calls across tabs/instances. A temporary Stripe outage returns the saved status for polling to retry; no redirect parameters are accepted as proof of payment. Webhooks and scheduled reconciliation continue to handle payments when buyers do not return.
 * The inbox worker retrieves current Stripe state and validates amount, currency, environment, order metadata, client reference, expiry, and provider associations. Confirmation and inbox completion commit together. Duplicate/stale events cannot reverse payment or fulfill twice.
-* Payment reconciliation runs every 30 seconds over due records (initial check after two minutes, subsequent checks after five). It recovers missing webhook confirmations and expires overdue Sessions. Temporary failures retain reservations safely.
+* Payment reconciliation also retrieves missing Charge IDs and paid timestamps for backfilled successful/refunded payments. It runs every 30 seconds over due records (initial check after two minutes, subsequent checks after five). It recovers missing webhook confirmations and expires overdue Sessions. Temporary failures retain reservations safely.
 * Event/refund jobs use PostgreSQL `SKIP LOCKED` claims and five-minute leases. A crash leaves work recoverable. Event failures back off and enter `FAILED` after 12 attempts. Expired worker failures cannot overwrite an already completed job.
 * Extra successful Sessions and late collected payments create unique durable automatic refunds. The refund worker uses a stable key, persists the provider refund ID, and polls pending refunds until success/failure. API acceptance does not mean refund completion. An already accepted order/payment remains intact when an additional payment is refunded.
 

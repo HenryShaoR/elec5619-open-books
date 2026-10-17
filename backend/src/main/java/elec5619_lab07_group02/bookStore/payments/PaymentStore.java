@@ -69,15 +69,17 @@ public class PaymentStore {
             boolean live, String frontendBase) {
         UUID id = UUID.randomUUID();
         Instant expiry = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        long amount = Math.addExact(Math.addExact(subtotal, shipping), tax);
+        jdbc.update("INSERT INTO payments(payment_id, amount, currency, status) VALUES (?, ?, 'aud', 'CREATING')", id.toString(), amount);
         jdbc.update("""
             UPDATE orders SET checkout_key = ?, cart_hash = ?, currency = 'aud', subtotal_cents = ?,
-            shipping_cents = ?, tax_cents = ?, reservation_until = ? WHERE order_id = ?
-            """, key, hash, subtotal, shipping, tax, java.sql.Timestamp.from(expiry), orderId);
+            shipping_cents = ?, tax_cents = ?, reservation_until = ?, payment_id = ? WHERE order_id = ?
+            """, key, hash, subtotal, shipping, tax, java.sql.Timestamp.from(expiry), id.toString(), orderId);
         String returnUrl = frontendBase.replaceAll("/+$", "") + "/checkout/return?order_id=" + orderId;
         jdbc.update("""
             INSERT INTO payment_attempts(id, order_id, amount_cents, currency, livemode, idempotency_key,
             success_url, cancel_url, expires_at) VALUES (?, ?, ?, 'aud', ?, ?, ?, ?, ?)
-            """, id, orderId, Math.addExact(Math.addExact(subtotal, shipping), tax), live, "checkout-" + id,
+            """, id, orderId, amount, live, "checkout-" + id,
                 returnUrl, returnUrl + "&cancelled=true", java.sql.Timestamp.from(expiry));
         return id;
     }
@@ -87,13 +89,22 @@ public class PaymentStore {
             checkout_url = COALESCE(?, checkout_url), status = CASE WHEN status = 'CREATING' THEN 'OPEN' ELSE status END,
             last_error = NULL WHERE id = ?
             """, s.id(), s.intentId(), s.url(), a.id());
+        jdbc.update("UPDATE payments SET status = 'OPEN' WHERE payment_id = ? AND status = 'CREATING'", a.id().toString());
+    }
+    public boolean recordCharge(Attempt a, StripeGateway.Checkout s) {
+        return jdbc.update("""
+            UPDATE payments SET stripe_charger_id = COALESCE(stripe_charger_id, ?), paid_at = COALESCE(paid_at, ?)
+            WHERE payment_id = ? AND (stripe_charger_id IS NULL OR stripe_charger_id = ?)
+            """, s.chargeId(), java.sql.Timestamp.from(s.paidAt()), a.id().toString(), s.chargeId()) == 1;
     }
     public void state(UUID id, String status) {
         jdbc.update("UPDATE payment_attempts SET status = ?, last_error = NULL WHERE id = ?", status, id);
+        jdbc.update("UPDATE payments SET status = ? WHERE payment_id = ?", status, id.toString());
     }
     public void paid(Attempt a, String intentId) {
         jdbc.update("UPDATE payment_attempts SET status = 'SUCCEEDED', payment_intent_id = ?, last_error = NULL WHERE id = ?", intentId, a.id());
-        jdbc.update("UPDATE orders SET order_status = 'PAID', payment_id = ? WHERE order_id = ?", intentId, a.orderId());
+        jdbc.update("UPDATE payments SET status = 'SUCCEEDED' WHERE payment_id = ?", a.id().toString());
+        jdbc.update("UPDATE orders SET order_status = 'PAID' WHERE order_id = ?", a.orderId());
     }
     public void cancelAndRelease(Attempt a) {
         // Lock copy rows by primary key before changing availability.
@@ -110,6 +121,7 @@ public class PaymentStore {
     }
     public void review(UUID id, String reason) {
         jdbc.update("UPDATE payment_attempts SET status = 'REVIEW', last_error = ? WHERE id = ?", reason, id);
+        jdbc.update("UPDATE payments SET status = 'REVIEW' WHERE payment_id = ?", id.toString());
     }
     public void ingest(String id, String type, String payload) {
         jdbc.update("INSERT INTO stripe_webhook_events(event_id, event_type, payload) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, type, payload);
@@ -136,8 +148,12 @@ public class PaymentStore {
     public List<UUID> claimReconciliation() {
         return jdbc.query("""
             UPDATE payment_attempts SET next_check_at = now() + INTERVAL '5 minutes'
-            WHERE id IN (SELECT id FROM payment_attempts WHERE status IN ('CREATING', 'OPEN', 'PROCESSING')
-                AND next_check_at <= now() ORDER BY next_check_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+            WHERE id IN (SELECT a.id FROM payment_attempts a WHERE
+                (a.status IN ('CREATING', 'OPEN', 'PROCESSING') OR
+                 (a.status IN ('SUCCEEDED', 'REFUND_PENDING', 'REFUNDED') AND EXISTS
+                  (SELECT 1 FROM payments p WHERE p.payment_id = a.id::text
+                   AND (p.stripe_charger_id IS NULL OR p.paid_at IS NULL))))
+                AND a.next_check_at <= now() ORDER BY a.next_check_at LIMIT 10 FOR UPDATE SKIP LOCKED)
             RETURNING id
             """, (rs, n) -> rs.getObject(1, UUID.class));
     }
@@ -172,6 +188,10 @@ public class PaymentStore {
         int updated = jdbc.update("UPDATE payment_refunds SET stripe_refund_id = ?, status = ?, last_error = NULL WHERE id = ? AND attempts = ? AND status = 'PROCESSING'", providerId, status, r.id(), r.attempts());
         if (updated == 1 && "SUCCEEDED".equals(status)) {
             jdbc.update("UPDATE payment_attempts SET status = 'REFUNDED' WHERE id = ? AND session_id = ? AND status = 'REFUND_PENDING'", r.attemptId(), r.sessionId());
+            jdbc.update("""
+                UPDATE payments SET status = 'REFUNDED' WHERE payment_id = ? AND status = 'REFUND_PENDING'
+                AND EXISTS (SELECT 1 FROM payment_attempts WHERE id = ? AND session_id = ?)
+                """, r.attemptId().toString(), r.attemptId(), r.sessionId());
         }
     }
     public void refundError(Refund r) {

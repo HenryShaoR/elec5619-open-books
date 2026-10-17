@@ -45,6 +45,10 @@ public class Orders {
     @Column(name = "payment_id")
     private String paymentId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_id", insertable = false, updatable = false)
+    private Payment payment;
+
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
@@ -80,6 +84,10 @@ public class Orders {
 
     public String getPaymentId() {
         return paymentId;
+    }
+
+    public Payment getPayment() {
+        return payment;
     }
 
     public void setPaymentId(String paymentId) {

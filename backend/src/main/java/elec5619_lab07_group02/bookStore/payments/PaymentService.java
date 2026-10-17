@@ -134,6 +134,11 @@ public class PaymentService {
                 store.attach(a, s);
                 boolean accepted = "PAID".equals(a.orderStatus()) || "COMPLETED".equals(a.orderStatus());
                 if ("paid".equals(s.paymentStatus()) && "complete".equals(s.status()) && s.intentId() != null) {
+                    if (!store.recordCharge(a, s)) {
+                        store.review(id, "Stripe Charge differs from the recorded payment");
+                        if (eventId != null) store.completeEvent(eventId);
+                        return;
+                    }
                     if (accepted) {
                         if (!Objects.equals(a.intentId(), s.intentId())) {
                             store.review(id, "PaymentIntent differs from accepted order payment");
@@ -159,6 +164,8 @@ public class PaymentService {
         if (!Long.valueOf(a.amount()).equals(s.amount()) || !a.currency().equals(s.currency())) return "Amount or currency mismatch";
         if (!Boolean.valueOf(a.livemode()).equals(s.livemode())) return "Stripe environment mismatch";
         if (!"payment".equals(s.mode()) || s.id() == null || !s.id().startsWith("cs_")) return "Unexpected Session type";
+        if ("paid".equals(s.paymentStatus()) && (s.chargeId() == null || !s.chargeId().startsWith("ch_")
+                || s.paidAt() == null)) return "Successful Session has no verified Stripe Charge";
         if (a.sessionId() != null && a.sessionId().equals(s.id()) && a.intentId() != null
                 && s.intentId() != null && !a.intentId().equals(s.intentId())) return "PaymentIntent association mismatch";
         if ((a.sessionId() == null || a.sessionId().equals(s.id()))
