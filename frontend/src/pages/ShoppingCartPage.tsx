@@ -109,11 +109,16 @@ export default function ShoppingCartPage() {
                   : "Unknown Author";
                 const priceInfo = getBookPriceInfo(book);
                 const itemPrice = getCartItemPrice(item, book);
+                const isBorrow = selection?.mode === "borrow";
 
                 return (
                   <article
                     key={id}
-                    className="grid gap-4 border-b border-openbook-line pb-5 sm:grid-cols-[96px_minmax(0,1fr)_auto]"
+                    className={`grid gap-4 border-b border-openbook-line pb-5 ${
+                      isBorrow
+                        ? "sm:grid-cols-[96px_minmax(0,1fr)]"
+                        : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
+                    }`}
                   >
                     {/* Book Cover Thumbnail */}
                     <div className="h-36 w-24 overflow-hidden rounded-lg border border-openbook-line bg-openbook-50 flex items-center justify-center shadow-xs">
@@ -155,13 +160,14 @@ export default function ShoppingCartPage() {
                       </p>
                       {selection && (
                         <p className="mt-2 text-sm font-semibold text-openbook-600">
-                          {selection.mode === "borrow" ? "Borrow" : "Buy"} ·{" "}
+                          {isBorrow ? "Borrow" : "Buy"} ·{" "}
                           {selection.isNew ? "New" : "Used"}
                         </p>
                       )}
                       <div className="mt-3 flex items-center gap-2">
                         <p className="text-lg font-bold text-openbook-900">
                           {currency.format(itemPrice)}
+                          {isBorrow && "/week"}
                         </p>
                         {(selection ? !selection.isNew : priceInfo.isUsed) && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
@@ -169,10 +175,19 @@ export default function ShoppingCartPage() {
                           </span>
                         )}
                       </div>
+                      {isBorrow && (
+                        <button
+                          type="button"
+                          onClick={() => remove(id)}
+                          className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
-                      {selection?.mode !== "borrow" && (
+                    {!isBorrow && (
+                      <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
                         <div className="flex items-center rounded-lg border border-openbook-line">
                           <button
                             type="button"
@@ -194,21 +209,21 @@ export default function ShoppingCartPage() {
                             +
                           </button>
                         </div>
-                      )}
 
-                      <div className="text-right">
-                        <p className="font-semibold text-openbook-900">
-                          {currency.format(itemPrice * quantity)}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => remove(id)}
-                          className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
-                        >
-                          Remove
-                        </button>
+                        <div className="text-right">
+                          <p className="font-semibold text-openbook-900">
+                            {currency.format(itemPrice * quantity)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => remove(id)}
+                            className="mt-2 cursor-pointer text-sm font-medium text-openbook-500 transition-colors hover:text-openbook-badge"
+                          >
+                            Remove
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </article>
                 );
               })}
