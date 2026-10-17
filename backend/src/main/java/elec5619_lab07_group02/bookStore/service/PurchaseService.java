@@ -56,6 +56,7 @@ public class PurchaseService {
                     order.getCreatedTime(),
                     order.getTotalAmount(),
                     order.getOrderStatus().name(),
+                    order.isStripeCheckout(),
                     books
             );
 

@@ -7,9 +7,9 @@ import { getBookPriceInfo } from "../utils/pricing";
 import { getCartItemPrice } from "../utils/cart";
 import { ShoppingBag } from "lucide-react";
 
-const currency = new Intl.NumberFormat("en-US", {
+const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
-  currency: "USD",
+  currency: "AUD",
 });
 
 export default function ShoppingCartPage() {

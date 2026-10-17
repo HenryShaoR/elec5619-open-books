@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import { Loading } from "../components/Loading";
-import {
-  getPurchaseHistory,
-  type PurchaseOrder,
-} from "../api/purchaseHistory";
+import { getPurchaseHistory, type PurchaseOrder } from "../api/purchaseHistory";
 
-const currency = new Intl.NumberFormat("en-US", {
+const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
-  currency: "USD",
+  currency: "AUD",
 });
 
 const PAGE_SIZE = 10;
@@ -27,10 +25,7 @@ export default function PurchaseHistoryPage() {
   }, []);
 
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
-  const visibleOrders = orders.slice(
-    (page - 1) * PAGE_SIZE,
-    page * PAGE_SIZE
-  );
+  const visibleOrders = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="min-h-screen bg-white">
@@ -52,9 +47,7 @@ export default function PurchaseHistoryPage() {
           />
         ) : error ? (
           <div className="my-20 mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-            <p className="text-sm font-semibold text-openbook-badge">
-              {error}
-            </p>
+            <p className="text-sm font-semibold text-openbook-badge">{error}</p>
           </div>
         ) : orders.length === 0 ? (
           <section className="mx-auto flex max-w-xl flex-col items-center py-24 text-center">
@@ -90,6 +83,14 @@ export default function PurchaseHistoryPage() {
                     </span>
                   </div>
 
+                  {order.stripeCheckout && (
+                    <Link
+                      to={`/checkout/return?order_id=${order.orderId}`}
+                      className="mt-4 inline-block font-semibold text-openbook-600 underline"
+                    >
+                      View payment details
+                    </Link>
+                  )}
                   <div className="divide-y divide-openbook-line">
                     {order.books.map((book, index) => (
                       <div key={index} className="py-5">
@@ -99,7 +100,9 @@ export default function PurchaseHistoryPage() {
                           </h3>
 
                           <span className="rounded-lg border border-openbook-line bg-white px-3 py-1 text-xs font-semibold text-openbook-900">
-                            {book.transactionMode === "borrow" ? "Borrow" : "Buy"}
+                            {book.transactionMode === "borrow"
+                              ? "Borrow"
+                              : "Buy"}
                           </span>
                         </div>
 

@@ -38,3 +38,6 @@ Jason Liu | Product Owner, Developer |  Responsible for maintaining product back
 Tristan Chen | Scrum Master, Tester | Responsible for exercising Scrum events
 Yunhai Wang  | Developer, Tester |  Responsible for development and testing
 Junyao Wang | Developer, Tester | Responsible for development and testing
+
+
+Stripe checkout setup, API behavior, and recovery instructions are in [doc/stripe.md](doc/stripe.md).

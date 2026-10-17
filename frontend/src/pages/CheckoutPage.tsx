@@ -1,29 +1,29 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ShoppingBag } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { fetchBooks, type BookResponse } from "../api/books";
 import {
   submitCheckout,
-  type CheckoutResponse,
+  readCheckoutDraft,
+  saveCheckoutDraft,
 } from "../api/checkout";
 import { Loading } from "../components/Loading";
 import { useCart } from "../hooks/useCart";
 import { getCartItemPrice } from "../utils/cart";
 
-const currency = new Intl.NumberFormat("en-US", {
+const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
-  currency: "USD",
+  currency: "AUD",
 });
 
 export default function CheckoutPage() {
-  const { items, remove } = useCart();
+  const { items } = useCart();
+  const navigate = useNavigate();
 
   const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<CheckoutResponse | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -50,21 +50,22 @@ export default function CheckoutPage() {
   const cartBooks = items
     .map((item) => {
       const book = catalogue.find(
-        (candidate) => String(candidate.id) === item.bookId
+        (candidate) => String(candidate.id) === item.bookId,
       );
 
       return book ? { ...item, book } : null;
     })
     .filter(
-      (item): item is (typeof items)[number] & {
+      (
+        item,
+      ): item is (typeof items)[number] & {
         book: BookResponse;
-      } => item !== null
+      } => item !== null,
     );
 
   const subtotal = cartBooks.reduce(
-    (total, item) =>
-      total + getCartItemPrice(item, item.book) * item.quantity,
-    0
+    (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
+    0,
   );
 
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
@@ -72,7 +73,7 @@ export default function CheckoutPage() {
   const total = subtotal + shipping + tax;
 
   async function handleCheckout() {
-    if (submitting || result || loading) return;
+    if (submitting || loading) return;
 
     if (
       items.length === 0 ||
@@ -87,7 +88,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
-      const response = await submitCheckout({
+      const request = {
         items: cartBooks.map((item) => ({
           editionId: Number(item.bookId),
           isNew: item.selection!.isNew,
@@ -95,15 +96,27 @@ export default function CheckoutPage() {
           mode: item.selection!.mode,
           unitPrice: getCartItemPrice(item, item.book),
         })),
-      });
-
-      setResult(response);
-
-      // Remove all successfully checked-out items.
-      cartBooks.forEach((item) => remove(item.id));
-    } catch {
+      };
+      const previous = readCheckoutDraft();
+      const draft =
+        previous?.request === JSON.stringify(request)
+          ? previous
+          : {
+              key: crypto.randomUUID(),
+              request: JSON.stringify(request),
+              items: items.map(({ id, quantity }) => ({ id, quantity })),
+            };
+      // Persist the retry key before sending a request, including when the response is lost.
+      saveCheckoutDraft(draft);
+      const response = await submitCheckout(request, draft.key);
+      saveCheckoutDraft({ ...draft, orderId: response.orderId });
+      if (response.checkoutUrl) window.location.assign(response.checkoutUrl);
+      else navigate(`/checkout/return?order_id=${response.orderId}`);
+    } catch (cause) {
       setError(
-        "Checkout failed. Please check prices and stock, then try again."
+        cause instanceof Error
+          ? cause.message
+          : "Checkout failed. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -123,40 +136,7 @@ export default function CheckoutPage() {
           </h1>
         </div>
 
-        {result ? (
-          <section className="mx-auto max-w-xl py-20 text-center">
-            <ShoppingBag className="mx-auto h-14 w-14 text-openbook-600" />
-
-            <h2 className="mt-5 font-serif text-3xl font-bold text-openbook-900">
-              Checkout successful
-            </h2>
-
-            <p className="mt-4 text-openbook-600">
-              Your payment was successful.
-            </p>
-
-            <div className="mt-8 rounded-lg border border-openbook-line bg-openbook-50 p-6 text-left">
-              <p className="text-openbook-600">
-                Order #{result.orderId}
-              </p>
-
-              <p className="mt-2 text-openbook-900">
-                Status: {result.orderStatus}
-              </p>
-
-              <p className="mt-2 font-semibold text-openbook-900">
-                Total: {currency.format(result.totalAmount)}
-              </p>
-            </div>
-
-            <Link
-              to="/purchase-history"
-              className="mt-8 inline-block rounded-lg bg-openbook-600 px-6 py-3 font-semibold text-white hover:bg-openbook-700"
-            >
-              View purchase history
-            </Link>
-          </section>
-        ) : loading ? (
+        {loading ? (
           <Loading
             className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
             spinnerClassName="h-8 w-8 text-openbook-600"
@@ -185,9 +165,7 @@ export default function CheckoutPage() {
                       </h3>
 
                       <p className="mt-2 text-sm text-openbook-600">
-                        {item.selection?.mode === "borrow"
-                          ? "Borrow"
-                          : "Buy"}
+                        {item.selection?.mode === "borrow" ? "Borrow" : "Buy"}
                         {" · "}
                         {item.selection?.isNew ? "New" : "Used"}
                         {" · "}
@@ -197,8 +175,7 @@ export default function CheckoutPage() {
 
                     <p className="font-semibold text-openbook-900">
                       {currency.format(
-                        getCartItemPrice(item, item.book) *
-                          item.quantity
+                        getCartItemPrice(item, item.book) * item.quantity,
                       )}
                     </p>
                   </article>
@@ -227,9 +204,7 @@ export default function CheckoutPage() {
                 <div className="flex justify-between">
                   <span>Shipping</span>
                   <span>
-                    {shipping === 0
-                      ? "Free"
-                      : currency.format(shipping)}
+                    {shipping === 0 ? "Free" : currency.format(shipping)}
                   </span>
                 </div>
 
@@ -239,10 +214,10 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="flex justify-between border-t border-openbook-line pt-4 font-semibold">
-                  <span>Total</span>
+                  <span>Estimated total (AUD)</span>
                   <span>{currency.format(total)}</span>
                 </div>
-              </div>    
+              </div>
 
               {error && (
                 <p
@@ -253,6 +228,16 @@ export default function CheckoutPage() {
                 </p>
               )}
 
+              <p className="mt-5 text-sm text-openbook-600">
+                Stripe will show the final server-verified total. Your cart
+                stays here until payment is confirmed.
+              </p>
+              <Link
+                to="/purchase-history"
+                className="mt-3 inline-block text-sm text-openbook-600 underline"
+              >
+                View your existing orders
+              </Link>
               <button
                 type="button"
                 onClick={handleCheckout}
@@ -264,9 +249,7 @@ export default function CheckoutPage() {
                 }
                 className="mt-6 w-full rounded-lg bg-openbook-600 px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {submitting
-                  ? "Processing…"
-                  : "Confirm checkout"}
+                {submitting ? "Opening Stripe…" : "Pay securely with Stripe"}
               </button>
             </aside>
           </div>

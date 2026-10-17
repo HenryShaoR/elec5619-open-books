@@ -39,6 +39,7 @@ class CheckoutServiceTest {
     @Mock private OrdersRepository orders;
     @Mock private OrderBooksRepository books;
     @Mock private UserRepository users;
+    @Mock private elec5619_lab07_group02.bookStore.payments.PaymentStore payments;
     @Captor private ArgumentCaptor<List<OrderBooks>> savedBooks;
 
     private CheckoutService service;
@@ -48,38 +49,41 @@ class CheckoutServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CheckoutService(copies, orders, books, users);
+        service = new CheckoutService(copies, orders, books, users, payments, "http://localhost:5173", false);
         buyer = new User("reader@example.com", "hash", "salt", "reader");
         BookEdition edition = new BookEdition("Dune");
+        ReflectionTestUtils.setField(edition, "id", 100L);
         first = new BookCopy(edition, buyer, true, new BigDecimal("20.00"), new BigDecimal("5.00"));
         second = new BookCopy(edition, buyer, true, new BigDecimal("20.00"), new BigDecimal("5.00"));
         ReflectionTestUtils.setField(first, "id", 10L);
         ReflectionTestUtils.setField(second, "id", 11L);
-        when(users.findById(1L)).thenReturn(Optional.of(buyer));
-        when(copies.findByEditionIdAndIsNewAndAvailableTrue(100L, true)).thenReturn(List.of(first, second));
+        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(buyer));
+        when(copies.findAvailableForUpdate(List.of(100L))).thenReturn(List.of(first, second));
     }
 
     @Test
     void mixedCheckoutLinksCopiesToOneOrderAndKeepsPricesActuallyPaid() {
-        when(orders.save(any(Orders.class))).thenAnswer(invocation -> {
+        when(orders.saveAndFlush(any(Orders.class))).thenAnswer(invocation -> {
             Orders order = invocation.getArgument(0);
             ReflectionTestUtils.setField(order, "id", 50L);
             return order;
         });
 
-        var response = service.checkout(1L, new CheckoutRequest(List.of(
+        service.reserve(1L, new CheckoutRequest(List.of(
                 new CheckoutRequest.CheckoutItem(100L, true, 1, "buy", new BigDecimal("20.00")),
                 new CheckoutRequest.CheckoutItem(100L, true, 1, "borrow", new BigDecimal("5.00"))
-        )));
+        )), "request-123");
 
-        assertThat(response.orderId()).isEqualTo(50L);
-        assertThat(response.totalAmount()).isEqualByComparingTo("31.99");
-        assertThat(response.orderStatus()).isEqualTo("PAID");
+        verify(payments).create(org.mockito.ArgumentMatchers.eq(50L), org.mockito.ArgumentMatchers.eq("request-123"),
+                any(), org.mockito.ArgumentMatchers.eq(2500L), org.mockito.ArgumentMatchers.eq(499L),
+                org.mockito.ArgumentMatchers.eq(200L), org.mockito.ArgumentMatchers.eq(false), any());
         verify(books).saveAll(savedBooks.capture());
         List<OrderBooks> items = savedBooks.getValue();
         assertThat(items).hasSize(2);
         assertThat(items.get(0).getOrder().getUser()).isSameAs(buyer);
         assertThat(items.get(0).getOrder().getPaymentId()).isNull();
+        assertThat(items.get(0).getOrder().getOrderStatus()).isEqualTo(Orders.Status.PENDING);
+        assertThat(items.get(0).getOrder().getTotalAmount()).isEqualByComparingTo("31.99");
         assertThat(items.get(1).getOrder()).isSameAs(items.get(0).getOrder());
         assertThat(items.get(0).getId()).isEqualTo(new OrderBooksId(10L, 50L));
         assertThat(items.get(1).getId()).isEqualTo(new OrderBooksId(11L, 50L));
@@ -101,11 +105,11 @@ class CheckoutServiceTest {
     void sameCopyCannotBeSelectedTwiceAcrossCartLines() {
         var item = new CheckoutRequest.CheckoutItem(100L, true, 2, "buy", new BigDecimal("20.00"));
 
-        assertThatThrownBy(() -> service.checkout(1L, new CheckoutRequest(List.of(item, item))))
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(item, item)), "request-123"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Insufficient stock");
 
-        verify(orders, never()).save(any());
+        verify(orders, never()).saveAndFlush(any());
         verify(books, never()).saveAll(any());
         assertThat(first.isAvailable()).isTrue();
         assertThat(second.isAvailable()).isTrue();

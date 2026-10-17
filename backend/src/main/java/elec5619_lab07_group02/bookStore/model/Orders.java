@@ -39,6 +39,9 @@ public class Orders {
     @Column(name = "created_time", nullable = false, insertable = false, updatable = false)
     private Instant createdTime;
 
+    @Column(name = "checkout_key", length = 128, updatable = false, insertable = false)
+    private String checkoutKey;
+
     @Column(name = "payment_id")
     private String paymentId;
 
@@ -69,6 +72,10 @@ public class Orders {
 
     public Instant getCreatedTime() {
         return createdTime;
+    }
+
+    public boolean isStripeCheckout() {
+        return checkoutKey != null;
     }
 
     public String getPaymentId() {

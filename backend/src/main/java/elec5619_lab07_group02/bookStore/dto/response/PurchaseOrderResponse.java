@@ -9,6 +9,7 @@ public record PurchaseOrderResponse(
         Instant orderDate,
         BigDecimal totalAmount,
         String orderStatus,
+        boolean stripeCheckout,
         List<PurchaseHistoryResponse> books
 ) {
 }
