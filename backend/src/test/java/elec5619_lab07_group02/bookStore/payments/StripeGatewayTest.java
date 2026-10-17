@@ -1,5 +1,7 @@
 package elec5619_lab07_group02.bookStore.payments;
 
+import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
+
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -52,7 +54,7 @@ class StripeGatewayTest {
         var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
         var gateway = new StripeGateway(client, "sk_test_dummy", "whsec_test", false);
         UUID id = UUID.randomUUID(); Instant expiry = Instant.now().plusSeconds(3600);
-        var attempt = new PaymentStore.Attempt(id, 1L, 2L, "CREATING", 2659, "aud", false, "stable-key", null, null,
+        var attempt = new PaymentRepository.Attempt(id, 1L, 2L, "CREATING", 2659, "aud", false, "stable-key", null, null,
                 null, "https://bookstore.test/success", "https://bookstore.test/cancel", expiry, Instant.now(), "PENDING", 2000, 499, 160);
         gateway.create(attempt);
         var request = ArgumentCaptor.forClass(StripeRequest.class);

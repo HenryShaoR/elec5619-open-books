@@ -1,5 +1,6 @@
-package elec5619_lab07_group02.bookStore.payments;
+package elec5619_lab07_group02.bookStore.repository;
 
+import elec5619_lab07_group02.bookStore.payments.StripeGateway;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -10,10 +11,10 @@ import org.springframework.stereotype.Repository;
 
 /** Durable payment operations share the order transaction's PostgreSQL connection. */
 @Repository
-public class PaymentStore {
+public class PaymentRepository {
     private final JdbcTemplate jdbc;
 
-    public PaymentStore(JdbcTemplate jdbc) {
+    public PaymentRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

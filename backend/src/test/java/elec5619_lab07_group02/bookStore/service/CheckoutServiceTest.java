@@ -39,7 +39,7 @@ class CheckoutServiceTest {
     @Mock private OrdersRepository orders;
     @Mock private OrderBooksRepository books;
     @Mock private UserRepository users;
-    @Mock private elec5619_lab07_group02.bookStore.payments.PaymentStore payments;
+    @Mock private elec5619_lab07_group02.bookStore.repository.PaymentRepository paymentRepository;
     @Captor private ArgumentCaptor<List<OrderBooks>> savedBooks;
 
     private CheckoutService service;
@@ -49,7 +49,7 @@ class CheckoutServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CheckoutService(copies, orders, books, users, payments, "http://localhost:5173", false);
+        service = new CheckoutService(copies, orders, books, users, paymentRepository, "http://localhost:5173", false);
         buyer = new User("reader@example.com", "hash", "salt", "reader");
         BookEdition edition = new BookEdition("Dune");
         ReflectionTestUtils.setField(edition, "id", 100L);
@@ -74,7 +74,7 @@ class CheckoutServiceTest {
                 new CheckoutRequest.CheckoutItem(100L, true, 1, "borrow", new BigDecimal("5.00"))
         )), "request-123");
 
-        verify(payments).create(org.mockito.ArgumentMatchers.eq(50L), org.mockito.ArgumentMatchers.eq("request-123"),
+        verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(50L), org.mockito.ArgumentMatchers.eq("request-123"),
                 any(), org.mockito.ArgumentMatchers.eq(2500L), org.mockito.ArgumentMatchers.eq(499L),
                 org.mockito.ArgumentMatchers.eq(200L), org.mockito.ArgumentMatchers.eq(false), any());
         verify(books).saveAll(savedBooks.capture());
