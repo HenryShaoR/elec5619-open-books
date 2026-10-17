@@ -1,7 +1,7 @@
 export interface PurchaseHistory {
   bookTitle: string;
-  isbn10: string;
-  isbn13: string;
+  isbn10: string | null;
+  isbn13: string | null;
   purchaseDate: string;
   paymentAmount: number;
   orderStatus: string;

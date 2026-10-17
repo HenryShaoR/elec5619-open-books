@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import { Loading } from "../components/Loading";
 import { getPurchaseHistory, type PurchaseOrder } from "../api/purchaseHistory";
+import { groupPurchasedBooks } from "../utils/purchaseHistory";
 
 const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -70,7 +71,7 @@ export default function PurchaseHistoryPage() {
                   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line pb-4">
                     <div>
                       <h2 className="font-serif text-2xl font-bold text-openbook-900">
-                        Order #{order.orderId}
+                        Order ID: #{order.orderId}
                       </h2>
                       <p className="mt-2 text-sm text-openbook-600">
                         Purchase Date:{" "}
@@ -92,26 +93,38 @@ export default function PurchaseHistoryPage() {
                     </Link>
                   )}
                   <div className="divide-y divide-openbook-line">
-                    {order.books.map((book, index) => (
-                      <div key={index} className="py-5">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <h3 className="font-serif text-xl font-bold text-openbook-900">
-                            {book.bookTitle}
-                          </h3>
+                    {groupPurchasedBooks(order.books).map((book) => (
+                      <div
+                        key={book.key}
+                        className="flex items-center justify-between gap-4 py-5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <h3 className="font-serif text-xl font-bold wrap-break-word text-openbook-900">
+                              {book.bookTitle}
+                            </h3>
 
-                          <span className="rounded-lg border border-openbook-line bg-white px-3 py-1 text-xs font-semibold text-openbook-900">
-                            {book.transactionMode === "borrow"
-                              ? "Borrow"
-                              : "Buy"}
-                          </span>
+                            <span className="rounded-lg border border-openbook-line bg-white px-3 py-1 text-xs font-semibold text-openbook-900">
+                              {book.transactionMode === "borrow"
+                                ? "Borrow"
+                                : "Buy"}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 space-y-2 text-sm text-openbook-600">
+                            <p>ISBN-10: {book.isbn10 || "—"}</p>
+                            <p>ISBN-13: {book.isbn13 || "—"}</p>
+                            <p>
+                              Unit Price: {currency.format(book.paymentAmount)}
+                            </p>
+                          </div>
                         </div>
-
-                        <div className="mt-3 space-y-2 text-sm text-openbook-600">
-                          <p>ISBN-10: {book.isbn10}</p>
-                          <p>ISBN-13: {book.isbn13}</p>
-                          <p>
-                            Payment Amount:{" "}
-                            {currency.format(book.paymentAmount)}
+                        <div className="shrink-0 text-right text-openbook-900">
+                          <p className="text-xs font-semibold text-openbook-600">
+                            Quantity
+                          </p>
+                          <p className="mt-1 text-xl font-bold tabular-nums">
+                            {book.quantity}
                           </p>
                         </div>
                       </div>
