@@ -26,6 +26,10 @@ public class Orders {
         PENDING, PAID, COMPLETED, CANCELLED
     }
 
+    public enum PaymentStatus {
+        CREATING, OPEN, PROCESSING, SUCCEEDED, EXPIRED, REFUND_PENDING, REFUNDED, REVIEW
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "order_id")
@@ -39,8 +43,32 @@ public class Orders {
     @Column(name = "created_time", nullable = false, insertable = false, updatable = false)
     private Instant createdTime;
 
+    @Column(name = "checkout_key", length = 128, updatable = false, insertable = false)
+    private String checkoutKey;
+
     @Column(name = "payment_id")
     private String paymentId;
+
+    @Column(name = "stripe_charger_id")
+    private String stripeChargerId;
+
+    /** Payment amount in integer minor units (AUD cents). */
+    @Column(name = "amount")
+    private Long amount;
+
+    @Column(name = "currency", nullable = false, length = 3)
+    private String currency = "aud";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 24)
+    private PaymentStatus paymentStatus;
+
+    /** Payment creation time; createdTime remains the original order timestamp. */
+    @Column(name = "created_at")
+    private Instant createdAt;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
 
     @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
@@ -71,8 +99,36 @@ public class Orders {
         return createdTime;
     }
 
+    public boolean isStripeCheckout() {
+        return checkoutKey != null;
+    }
+
     public String getPaymentId() {
         return paymentId;
+    }
+
+    public String getStripeChargerId() {
+        return stripeChargerId;
+    }
+
+    public Long getAmount() {
+        return amount;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public PaymentStatus getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getPaidAt() {
+        return paidAt;
     }
 
     public void setPaymentId(String paymentId) {

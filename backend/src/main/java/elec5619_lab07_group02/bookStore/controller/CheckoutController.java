@@ -1,42 +1,62 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import elec5619_lab07_group02.bookStore.dto.request.CheckoutRequest;
 import elec5619_lab07_group02.bookStore.dto.response.CheckoutResponse;
+import elec5619_lab07_group02.bookStore.payments.PaymentService;
 import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
-import elec5619_lab07_group02.bookStore.service.CheckoutService;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
-@RequestMapping("/api/checkout")
 public class CheckoutController {
 
-    private final CheckoutService checkoutService;
+    private final PaymentService payments;
 
-    public CheckoutController(CheckoutService checkoutService) {
-        this.checkoutService = checkoutService;
+    public CheckoutController(PaymentService payments) {
+        this.payments = payments;
     }
 
-    @PostMapping
-    public ResponseEntity<CheckoutResponse> checkout(
+    @PostMapping("/api/checkout")
+    public CheckoutResponse checkout(
             @RequestBody CheckoutRequest request,
-            HttpServletRequest httpRequest) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            HttpServletRequest http) {
+        return payments.checkout(buyer(http), request, key);
+    }
 
-        Long userId = (Long) httpRequest.getAttribute(
-                SessionInterceptor.USER_ID_ATTRIBUTE);
+    @PostMapping("/api/orders/{id}/checkout")
+    public CheckoutResponse resume(@PathVariable long id, HttpServletRequest http) {
+        return payments.resume(buyer(http), id);
+    }
 
-        if (userId == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    @GetMapping("/api/orders/{id}/payment")
+    public CheckoutResponse status(@PathVariable long id, HttpServletRequest http) {
+        return payments.status(buyer(http), id);
+    }
+
+    private long buyer(HttpServletRequest http) {
+        Long id = (Long) http.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to checkout");
         }
+        return id;
+    }
 
-        CheckoutResponse response = checkoutService.checkout(userId, request);
+    @ExceptionHandler(ResponseStatusException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, String>> failure(
+            ResponseStatusException e) {
+        return org.springframework.http.ResponseEntity.status(e.getStatusCode())
+                .body(java.util.Map.of(
+                        "message",
+                        e.getReason() == null ? "Payment request failed" : e.getReason()));
+    }
 
-        return ResponseEntity.ok(response);
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public java.util.Map<String, String> invalid(IllegalArgumentException e) {
+        return java.util.Map.of("message", e.getMessage());
     }
 }

@@ -2,179 +2,113 @@ package elec5619_lab07_group02.bookStore.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Set;
-
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import elec5619_lab07_group02.bookStore.dto.request.CheckoutRequest;
-import elec5619_lab07_group02.bookStore.dto.response.CheckoutResponse;
-import elec5619_lab07_group02.bookStore.model.BookCopy;
-import elec5619_lab07_group02.bookStore.model.OrderBooks;
-import elec5619_lab07_group02.bookStore.model.Orders;
-import elec5619_lab07_group02.bookStore.model.User;
-import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
-import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
-import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
-import elec5619_lab07_group02.bookStore.repository.UserRepository;
+import elec5619_lab07_group02.bookStore.model.*;
+import elec5619_lab07_group02.bookStore.payments.PaymentStore;
+import elec5619_lab07_group02.bookStore.repository.*;
 
 @Service
 public class CheckoutService {
+    private final BookCopyRepository copies;
+    private final OrdersRepository orders;
+    private final OrderBooksRepository books;
+    private final UserRepository users;
+    private final PaymentStore payments;
+    private final String frontendBase;
+    private final boolean live;
 
-    private final BookCopyRepository bookCopyRepository;
-    private final OrdersRepository ordersRepository;
-    private final OrderBooksRepository orderBooksRepository;
-    private final UserRepository userRepository;
-
-    public CheckoutService(
-            BookCopyRepository bookCopyRepository,
-            OrdersRepository ordersRepository,
-            OrderBooksRepository orderBooksRepository,
-            UserRepository userRepository) {
-        this.bookCopyRepository = bookCopyRepository;
-        this.ordersRepository = ordersRepository;
-        this.orderBooksRepository = orderBooksRepository;
-        this.userRepository = userRepository;
+    public CheckoutService(BookCopyRepository copies, OrdersRepository orders, OrderBooksRepository books,
+            UserRepository users, PaymentStore payments,
+            @Value("${app.frontend-base-url:http://localhost:5173}") String frontendBase,
+            @Value("${app.stripe.livemode:false}") boolean live) {
+        this.copies = copies; this.orders = orders; this.books = books; this.users = users;
+        this.payments = payments; this.frontendBase = frontendBase; this.live = live;
     }
 
+    /** Commit inventory and monetary snapshots before making any external call. */
     @Transactional
-    public CheckoutResponse checkout(Long buyerId, CheckoutRequest request) {
-
-        if (request == null || request.items() == null
-                || request.items().isEmpty()) {
-            throw new IllegalArgumentException("Cart is empty");
+    public UUID reserve(Long buyerId, CheckoutRequest request, String key) {
+        if (key == null || !key.matches("[A-Za-z0-9_-]{8,128}")) {
+            throw new IllegalArgumentException("An Idempotency-Key of 8–128 letters, digits, underscores or hyphens is required");
         }
+        validate(request);
+        String hash = fingerprint(request);
+        // Serialize requests from this buyer, including concurrent requests with different keys.
+        User buyer = users.findByIdForUpdate(buyerId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (buyer.getStatus() != User.Status.ACTIVE) throw new IllegalArgumentException("User is not active");
+        UUID existing = payments.existing(buyerId, key, hash);
+        if (existing != null) return existing;
 
-        User buyer = userRepository.findById(buyerId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("User not found"));
-
-        if (buyer.getStatus() != User.Status.ACTIVE) {
-            throw new IllegalArgumentException("User is not active");
-        }
-
-        List<BookCopy> selectedCopies = new ArrayList<>();
-        List<String> selectedModes = new ArrayList<>();
-        List<BigDecimal> selectedPrices = new ArrayList<>();
-        Set<Long> selectedIds = new HashSet<>();
-
+        // Lock all candidate copies once, in a globally consistent order across cart lines.
+        List<BookCopy> candidates = copies.findAvailableForUpdate(request.items().stream()
+                .map(CheckoutRequest.CheckoutItem::editionId).distinct().sorted().toList());
+        var selected = new ArrayList<BookCopy>();
+        var modes = new ArrayList<String>();
+        var prices = new ArrayList<BigDecimal>();
+        var selectedIds = new HashSet<Long>();
         BigDecimal subtotal = BigDecimal.ZERO;
-
-        // Check all items
-        for (CheckoutRequest.CheckoutItem item : request.items()) {
-
-            if (item == null || item.editionId() == null
-                    || item.quantity() <= 0) {
-                throw new IllegalArgumentException(
-                        "Invalid checkout item");
-            }
-
-            String mode = item.mode();
-
-            if (!"buy".equals(mode) && !"borrow".equals(mode)) {
-                throw new IllegalArgumentException(
-                        "Invalid transaction mode");
-            }
-
-            if (item.unitPrice() == null
-                    || item.unitPrice().compareTo(BigDecimal.ZERO) < 0) {
-                 throw new IllegalArgumentException(
-                        "Invalid item price");
-            }
-
-            List<BookCopy> availableCopies =
-                    bookCopyRepository
-                            .findByEditionIdAndIsNewAndAvailableTrue(
-                                    item.editionId(), item.isNew());
-
-            List<BookCopy> validCopies = availableCopies.stream()
-                    .filter(copy -> {
-                        BigDecimal price = "buy".equals(mode)
-                                ? copy.getBuyPrice()
-                                : copy.getRentPrice();
-
-                        return price != null
-                                && price.compareTo(item.unitPrice()) == 0;
-                    })
-                    .filter(copy -> !selectedIds.contains(copy.getId()))
-                    .sorted((a, b) ->
-                            a.getId().compareTo(b.getId()))
-                    .toList();
-
-            if (validCopies.size() < item.quantity()) {
-                throw new IllegalArgumentException(
-                        "Insufficient stock for edition "
-                                + item.editionId());
-            }
-
+        for (var item : request.items()) {
+            var valid = candidates.stream().filter(BookCopy::isAvailable)
+                    .filter(c -> c.getEdition().getId().equals(item.editionId()) && c.isNew() == item.isNew())
+                    .filter(c -> !selectedIds.contains(c.getId()))
+                    .filter(c -> {
+                        BigDecimal price = "buy".equals(item.mode()) ? c.getBuyPrice() : c.getRentPrice();
+                        // The client price selects a listing tier; the database supplies the amount charged.
+                        return price != null && price.signum() >= 0 && price.compareTo(item.unitPrice()) == 0;
+                    }).toList();
+            if (valid.size() < item.quantity()) throw new IllegalArgumentException("Insufficient stock or changed price for edition " + item.editionId());
             for (int i = 0; i < item.quantity(); i++) {
-                BookCopy copy = validCopies.get(i);
-
-                BigDecimal price = "buy".equals(mode)
-                        ? copy.getBuyPrice()
-                        : copy.getRentPrice();
-
-                selectedCopies.add(copy);
-                selectedModes.add(mode);
-                selectedPrices.add(price);
-                selectedIds.add(copy.getId());
-
+                BookCopy copy = valid.get(i);
+                BigDecimal price = "buy".equals(item.mode()) ? copy.getBuyPrice() : copy.getRentPrice();
+                selected.add(copy); selectedIds.add(copy.getId()); modes.add(item.mode()); prices.add(price);
                 subtotal = subtotal.add(price);
             }
         }
-
-        // Shipping
-        BigDecimal shipping =
-                subtotal.compareTo(BigDecimal.ZERO) > 0
-                && subtotal.compareTo(new BigDecimal("50.00")) < 0
-                        ? new BigDecimal("4.99")
-                        : BigDecimal.ZERO;
-
-        // Estimated tax
-        BigDecimal tax = subtotal
-                .multiply(new BigDecimal("0.08"))
-                .setScale(2, RoundingMode.HALF_UP);
-
-        BigDecimal totalAmount = subtotal
-                .add(shipping)
-                .add(tax)
-                .setScale(2, RoundingMode.HALF_UP);
-
-        // Simulated payment
-        Orders order = new Orders(
-                buyer,
-                totalAmount,
-                Orders.Status.PAID
-        );
-
-        order = ordersRepository.save(order);
-
-        List<OrderBooks> orderBooks = new ArrayList<>();
-
-        for (int i = 0; i < selectedCopies.size(); i++) {
-
-            BookCopy copy = selectedCopies.get(i);
-            String mode = selectedModes.get(i);
-            BigDecimal price = selectedPrices.get(i);
-
-            OrderBooks orderBook = new OrderBooks(order, copy, price);
-            orderBook.setTransactionMode(mode);
-            orderBooks.add(orderBook);
-
-            copy.setAvailable(false);
-
+        BigDecimal shipping = subtotal.signum() > 0 && subtotal.compareTo(new BigDecimal("50.00")) < 0
+                ? new BigDecimal("4.99") : BigDecimal.ZERO;
+        BigDecimal tax = subtotal.multiply(new BigDecimal("0.08")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal total = subtotal.add(shipping).add(tax).setScale(2, RoundingMode.UNNECESSARY);
+        if (total.compareTo(new BigDecimal("0.50")) < 0 || total.compareTo(new BigDecimal("999999.99")) > 0)
+            throw new IllegalArgumentException("Order total must be between AUD 0.50 and 999,999.99");
+        Orders order = orders.saveAndFlush(new Orders(buyer, total, Orders.Status.PENDING));
+        var lines = new ArrayList<OrderBooks>();
+        for (int i = 0; i < selected.size(); i++) {
+            var line = new OrderBooks(order, selected.get(i), prices.get(i));
+            line.setTransactionMode(modes.get(i)); lines.add(line); selected.get(i).setAvailable(false);
         }
-
-        orderBooksRepository.saveAll(orderBooks);
-        bookCopyRepository.saveAll(selectedCopies);
-
-        return new CheckoutResponse(
-                order.getId(),
-                order.getTotalAmount(),
-                order.getOrderStatus().name()
-        );
+        books.saveAll(lines);
+        copies.saveAll(selected);
+        return payments.create(order.getId(), key, hash, cents(subtotal), cents(shipping), cents(tax), live, frontendBase);
+    }
+    private static long cents(BigDecimal amount) { return amount.movePointRight(2).longValueExact(); }
+    private static void validate(CheckoutRequest request) {
+        if (request == null || request.items() == null || request.items().isEmpty() || request.items().size() > 100)
+            throw new IllegalArgumentException("Cart must contain 1–100 lines");
+        int count = 0;
+        for (var item : request.items()) {
+            if (item == null || item.editionId() == null || item.editionId() <= 0 || item.quantity() < 1 || item.quantity() > 100
+                    || !("buy".equals(item.mode()) || "borrow".equals(item.mode())) || item.unitPrice() == null
+                    || item.unitPrice().signum() < 0 || item.unitPrice().compareTo(new BigDecimal("999999.99")) > 0
+                    || item.unitPrice().stripTrailingZeros().scale() > 2)
+                throw new IllegalArgumentException("Invalid checkout item");
+            count += item.quantity();
+        }
+        if (count > 100) throw new IllegalArgumentException("A checkout supports at most 100 copies");
+    }
+    private static String fingerprint(CheckoutRequest request) {
+        String value = request.items().stream().map(i -> i.editionId() + ":" + i.isNew() + ":" + i.mode() + ":"
+                + i.quantity() + ":" + i.unitPrice().stripTrailingZeros().toPlainString()).sorted().reduce("", (a, b) -> a + "|" + b);
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
+        catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 }

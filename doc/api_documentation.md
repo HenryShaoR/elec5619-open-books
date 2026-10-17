@@ -681,3 +681,8 @@ Re-activates a suspended user account, allowing them to sign in again.
 #### Responses
 - **`200 OK`**: Updated user object with `"status": "ACTIVE"`.
 - **`404 Not Found`**: Target user ID not found.
+
+
+## Stripe Checkout and payment status
+
+See [Stripe payments](stripe.md#api) for the authenticated checkout, resume, and status APIs, and the signed webhook endpoint. Checkout now reserves inventory and returns a hosted URL; it no longer simulates a successful payment. There is no buyer order-cancellation API.

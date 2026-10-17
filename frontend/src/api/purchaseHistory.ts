@@ -13,6 +13,7 @@ export interface PurchaseOrder {
   orderDate: string;
   totalAmount: number;
   orderStatus: string;
+  stripeCheckout: boolean;
   books: PurchaseHistory[];
 }
 

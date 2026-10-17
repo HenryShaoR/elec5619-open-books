@@ -23,6 +23,6 @@ public class WebConfig implements WebMvcConfigurer {
 		// and its Set-Cookie would fight the one clearing the cookie.
 		registry.addInterceptor(sessionInterceptor)
 				.addPathPatterns("/api/**")
-				.excludePathPatterns("/api/auth/logout");
+				.excludePathPatterns("/api/auth/logout", "/api/webhooks/stripe/**");
 	}
 }
