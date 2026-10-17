@@ -15,7 +15,7 @@ Sandbox mode and `http://localhost:5173` are the defaults. Only set `STRIPE_LIVE
 
 No publishable key, Stripe.js, or frontend secret is needed for this hosted redirect flow. Existing frontend environment files are unused by payments.
 
-1. Start PostgreSQL, Redis, the backend, and frontend as usual. Flyway applies pending migrations (including V12) automatically; do not edit applied migrations.
+1. Start PostgreSQL, Redis, the backend, and frontend as usual. Flyway applies pending migrations (including V13) automatically; do not edit applied migrations.
 2. Log the Stripe CLI into the **same account and sandbox** as the backend key.
 3. Forward events:
 
@@ -66,7 +66,7 @@ Checkout and status responses:
 
 * A buyer row lock serializes checkout requests; a unique partial index permits one pending Stripe order per buyer. Same-cart requests reuse the pending attempt even with different keys. An old exact key keeps returning its original order. A different cart must wait for the pending checkout's reservation to expire. There is no buyer order-cancellation API.
 * Candidate copies are locked in primary-key order. Listing prices select a server-owned price tier; arbitrary browser totals are never charged. Item prices, shipping, tax, and total are frozen at reservation time. Integer cents use exact conversion and tax uses HALF_UP rounding.
-* Each checkout has a `payments` record (see [Payment model](order_model.md#payment-model)) linked by `orders.payment_id`. Its exact fields are `payment_id`, `stripe_charger_id`, `amount` (cents), `currency`, `status`, `created_at`, and `paid_at`. The Charge ID is retrieved through `payment_intent.latest_charge`, validated against the Session, and saved atomically with confirmation. Existing records are backfilled by V12; historical charge details are filled by reconciliation.
+* Each checkout stores its payment summary directly on `orders` (see [Payment fields on orders](order_model.md#payment-fields-on-orders)): `payment_id`, `stripe_charger_id`, `amount` (cents), `currency`, `status`, `created_at`, and `paid_at`. The Charge ID is retrieved through `payment_intent.latest_charge`, validated against the Session, and saved atomically with confirmation. V13 moves existing payment records into orders and removes the separate `payments` table; historical charge details are filled by reconciliation.
 * Each order has one durable attempt and one stable Stripe creation key. Provider IDs are unique. The Session/PaymentIntent carry order and attempt IDs. URL, expiry, and pricing parameters remain frozen across retries. Stripe I/O occurs outside database transactions.
 * Reservations/Checkout Sessions last one hour. Inventory remains unavailable until a verified payment or provider-confirmed expiry. Browser redirects and local deadlines alone cannot fulfill an order or release stock. Stripe's `cancel_url` only returns an unpaid buyer to the store; it does not cancel an order.
 * Return-page status checks retrieve the saved Stripe Session immediately for a pending payment and use the same verified confirmation service as webhooks. A persisted, atomic 10-second throttle prevents repeated provider calls across tabs/instances. A temporary Stripe outage returns the saved status for polling to retry; no redirect parameters are accepted as proof of payment. Webhooks and scheduled reconciliation continue to handle payments when buyers do not return.
