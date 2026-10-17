@@ -9,9 +9,9 @@ Set these **backend-only** values in `backend/.env`:
 ```dotenv
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_LIVEMODE=false
-FRONTEND_BASE_URL=http://localhost:5173
 ```
+
+Sandbox mode and `http://localhost:5173` are the defaults. Only set `STRIPE_LIVEMODE` or `FRONTEND_BASE_URL` when overriding those defaults.
 
 No publishable key, Stripe.js, or frontend secret is needed for this hosted redirect flow. Existing frontend environment files are unused by payments.
 
