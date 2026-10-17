@@ -287,7 +287,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-center">
-                    <div className="mx-auto grid w-max grid-cols-[5rem_7rem_5rem] items-center gap-3">
+                    <div className="mx-auto grid w-max grid-cols-[7rem_7rem_5rem] items-center gap-3">
                       <div>
                         {group.rentPrice != null && (
                           <button
@@ -313,9 +313,9 @@ function EditionPrices({ id }: { id: string | undefined }) {
                                   ? "Only one book can be borrowed at a time"
                                   : "Borrow this copy"
                             }
-                            className="cursor-pointer text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800 disabled:cursor-not-allowed disabled:text-gray-400"
+                            className={`cursor-pointer whitespace-nowrap text-sm font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:text-gray-400 ${hasBorrowedBook ? "text-gray-400 hover:text-gray-600" : "text-openbook-600 hover:text-openbook-800"}`}
                           >
-                            Borrow
+                            {borrowItem ? "Cancel Borrow" : "Borrow"}
                           </button>
                         )}
                       </div>
