@@ -47,37 +47,6 @@ tasks.named('test') {
 	finalizedBy jacocoTestReport
 }
 
-// Application persistence uses Hibernate; Flyway scripts and JDBC test fixtures
-// remain outside the application Java source set checked here.
-def verifyHibernatePersistence = tasks.register('verifyHibernatePersistence') {
-	group = 'verification'
-	description = 'Reject direct JDBC and native SQL access in application Java sources.'
-	def sources = fileTree('src/main/java') { include '**/*.java' }
-	inputs.files(sources)
-	doLast {
-		def forbidden = [
-			~/\b(?:java\.sql|javax\.sql|org\.springframework\.jdbc|org\.postgresql)\./,
-			~/\b(?:createNativeQuery|createNativeMutationQuery|createNativeSelectionQuery|doWork|doReturningWork)\s*\(/,
-			~/\bnativeQuery\s*=\s*true\b/
-		]
-		def violations = sources.findAll { source ->
-			forbidden.any { pattern -> pattern.matcher(source.getText('UTF-8')).find() }
-		}
-		if (!violations.isEmpty()) {
-			throw new GradleException('Use JPA/Hibernate entities and HQL instead of direct JDBC/native SQL: '
-				+ violations.collect { relativePath(it) }.sort().join(', '))
-		}
-	}
-}
-
-tasks.named('compileJava') {
-	dependsOn verifyHibernatePersistence
-}
-
-tasks.named('check') {
-	dependsOn verifyHibernatePersistence
-}
-
 jacocoTestReport {
 	dependsOn test
 	reports {

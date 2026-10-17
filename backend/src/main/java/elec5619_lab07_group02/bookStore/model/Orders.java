@@ -43,23 +43,8 @@ public class Orders {
     @Column(name = "created_time", nullable = false, insertable = false, updatable = false)
     private Instant createdTime;
 
-    @Column(name = "checkout_key", length = 128)
+    @Column(name = "checkout_key", length = 128, updatable = false, insertable = false)
     private String checkoutKey;
-
-    @Column(name = "cart_hash", length = 64)
-    private String cartHash;
-
-    @Column(name = "subtotal_cents")
-    private Long subtotalCents;
-
-    @Column(name = "shipping_cents")
-    private Long shippingCents;
-
-    @Column(name = "tax_cents")
-    private Long taxCents;
-
-    @Column(name = "reservation_until")
-    private Instant reservationUntil;
 
     @Column(name = "payment_id")
     private String paymentId;
@@ -116,54 +101,6 @@ public class Orders {
 
     public boolean isStripeCheckout() {
         return checkoutKey != null;
-    }
-
-    public String getCartHash() {
-        return cartHash;
-    }
-
-    public long getSubtotalCents() {
-        return subtotalCents == null ? 0 : subtotalCents;
-    }
-
-    public long getShippingCents() {
-        return shippingCents == null ? 0 : shippingCents;
-    }
-
-    public long getTaxCents() {
-        return taxCents == null ? 0 : taxCents;
-    }
-
-    public void initializeCheckout(String key, String hash, String paymentId, long subtotal,
-            long shipping, long tax, Instant expiry, Instant now) {
-        this.checkoutKey = key;
-        this.cartHash = hash;
-        this.paymentId = paymentId;
-        this.subtotalCents = subtotal;
-        this.shippingCents = shipping;
-        this.taxCents = tax;
-        this.reservationUntil = expiry;
-        this.amount = Math.addExact(Math.addExact(subtotal, shipping), tax);
-        this.currency = "aud";
-        this.paymentStatus = PaymentStatus.CREATING;
-        this.createdAt = now;
-    }
-
-    public void setPaymentStatus(PaymentStatus paymentStatus) {
-        this.paymentStatus = paymentStatus;
-    }
-
-    public boolean recordCharge(String chargeId, Instant paidAt) {
-        if (stripeChargerId != null && !stripeChargerId.equals(chargeId)) {
-            return false;
-        }
-        if (stripeChargerId == null) {
-            stripeChargerId = chargeId;
-        }
-        if (this.paidAt == null) {
-            this.paidAt = paidAt;
-        }
-        return true;
     }
 
     public String getPaymentId() {

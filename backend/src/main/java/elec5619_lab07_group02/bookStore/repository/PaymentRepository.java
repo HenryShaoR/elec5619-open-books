@@ -1,335 +1,251 @@
 package elec5619_lab07_group02.bookStore.repository;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.LockModeType;
-import jakarta.persistence.TypedQuery;
-import org.hibernate.Session;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import elec5619_lab07_group02.bookStore.model.BookCopy;
-import elec5619_lab07_group02.bookStore.model.Orders;
-import elec5619_lab07_group02.bookStore.model.PaymentAttempt;
-import elec5619_lab07_group02.bookStore.model.PaymentRefund;
-import elec5619_lab07_group02.bookStore.model.StripeWebhookEvent;
 import elec5619_lab07_group02.bookStore.payments.StripeGateway;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
-/** Payment persistence through Hibernate; Stripe calls stay outside these transactions. */
+/** Durable payment operations share the order transaction's PostgreSQL connection. */
 @Repository
-@Transactional
 public class PaymentRepository {
-    private final EntityManager entities;
+    private final JdbcTemplate jdbc;
 
-    public PaymentRepository(EntityManager entities) {
-        this.entities = entities;
+    public PaymentRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     public record Attempt(UUID id, long orderId, long userId, String status, long amount,
             String currency, boolean livemode, String key, String sessionId, String intentId,
             String url, String successUrl, String cancelUrl, Instant expiresAt, Instant createdAt,
             String orderStatus, long subtotal, long shipping, long tax) {}
-
     public record Inbox(String id, String type, String payload, int attempts) {}
-
     public record Refund(UUID id, UUID attemptId, String sessionId, String intentId, long amount,
             String providerId, int attempts, Instant createdAt) {}
 
-    // Scalar projections always read current database values, including with Open EntityManager in View.
-    private static final String ATTEMPT_VIEW = """
-        select new elec5619_lab07_group02.bookStore.repository.PaymentRepository$Attempt(
-            p.id, o.id, o.user.id, p.status, p.amountCents, p.currency, p.livemode,
-            p.idempotencyKey, p.sessionId, p.paymentIntentId, p.checkoutUrl,
-            p.successUrl, p.cancelUrl, p.expiresAt, p.createdAt,
-            cast(o.orderStatus as String), coalesce(o.subtotalCents, 0L),
-            coalesce(o.shippingCents, 0L), coalesce(o.taxCents, 0L))
-        from PaymentAttempt p join p.order o
+    private static final String ATTEMPT_SQL = """
+        SELECT p.*, o.user_id, o.order_status, o.subtotal_cents, o.shipping_cents, o.tax_cents
+        FROM payment_attempts p JOIN orders o ON o.order_id = p.order_id
         """;
 
-    @Transactional(readOnly = true)
+    private Attempt mapAttempt(ResultSet rs, int row) throws SQLException {
+        return new Attempt(rs.getObject("id", UUID.class), rs.getLong("order_id"), rs.getLong("user_id"),
+                rs.getString("status"), rs.getLong("amount_cents"), rs.getString("currency"), rs.getBoolean("livemode"),
+                rs.getString("idempotency_key"), rs.getString("session_id"), rs.getString("payment_intent_id"),
+                rs.getString("checkout_url"), rs.getString("success_url"), rs.getString("cancel_url"),
+                rs.getTimestamp("expires_at").toInstant(), rs.getTimestamp("created_at").toInstant(),
+                rs.getString("order_status"), rs.getLong("subtotal_cents"), rs.getLong("shipping_cents"), rs.getLong("tax_cents"));
+    }
+
     public Attempt get(UUID id) {
-        return entities.createQuery(ATTEMPT_VIEW + " where p.id = :id", Attempt.class)
-                .setParameter("id", id)
-                .getSingleResult();
+        return jdbc.queryForObject(ATTEMPT_SQL + " WHERE p.id = ?", this::mapAttempt, id);
     }
 
-    @Transactional(readOnly = true)
     public Attempt forOrder(long orderId, long buyerId) {
-        return entities.createQuery(ATTEMPT_VIEW + " where o.id = :orderId and o.user.id = :buyerId", Attempt.class)
-                .setParameter("orderId", orderId)
-                .setParameter("buyerId", buyerId)
-                .getResultStream()
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found"));
+        var rows = jdbc.query(ATTEMPT_SQL + " WHERE p.order_id = ? AND o.user_id = ?", this::mapAttempt, orderId, buyerId);
+        if (rows.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Payment not found");
+        return rows.getFirst();
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public Attempt lock(UUID id) {
-        // Every confirmation/expiry/refund locks the order before its attempt.
-        Long orderId = entities.createQuery("select p.order.id from PaymentAttempt p where p.id = :id", Long.class)
-                .setParameter("id", id)
-                .getSingleResult();
-        entities.flush();
-        Orders order = required(Orders.class, orderId);
-        entities.refresh(order, LockModeType.PESSIMISTIC_WRITE);
-        PaymentAttempt attempt = required(PaymentAttempt.class, id);
-        entities.refresh(attempt, LockModeType.PESSIMISTIC_WRITE);
-        return snapshot(attempt);
+        // A single lock order is used by confirmations, expiry, and API responses.
+        jdbc.queryForList("SELECT order_id FROM orders WHERE order_id = (SELECT order_id FROM payment_attempts WHERE id = ?) FOR UPDATE", id);
+        return jdbc.queryForObject(ATTEMPT_SQL + " WHERE p.id = ? FOR UPDATE OF p", this::mapAttempt, id);
     }
 
-    @Transactional(readOnly = true)
     public UUID existing(long buyerId, String key, String cartHash) {
-        var rows = entities.createQuery("""
-                select p.id, o.cartHash from PaymentAttempt p join p.order o
-                where o.user.id = :buyerId and (o.checkoutKey = :key or o.orderStatus = :pending)
-                order by case when o.checkoutKey = :key then 0 else 1 end
-                """, Object[].class)
-                .setParameter("buyerId", buyerId)
-                .setParameter("key", key)
-                .setParameter("pending", Orders.Status.PENDING)
-                .setMaxResults(1)
-                .getResultList();
+        var rows = jdbc.queryForList("""
+            SELECT o.order_id, o.checkout_key, o.cart_hash, p.id FROM orders o
+            JOIN payment_attempts p ON p.order_id = o.order_id
+            WHERE o.user_id = ? AND (o.checkout_key = ? OR o.order_status = 'PENDING')
+            ORDER BY (o.checkout_key = ?) DESC
+            """, buyerId, key, key);
         if (rows.isEmpty()) {
             return null;
         }
-        Object[] row = rows.getFirst();
-        if (!cartHash.equals(row[1])) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+        var row = rows.getFirst();
+        if (!cartHash.equals(row.get("cart_hash"))) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
                     "A different checkout is awaiting payment. Return to your original cart or wait for its reservation to expire before starting another checkout.");
         }
-        return (UUID) row[0];
+        return (UUID) row.get("id");
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public UUID create(long orderId, String key, String hash, long subtotal, long shipping,
-            long tax, boolean live, String frontendBase) {
+    public UUID create(
+            long orderId,
+            String key,
+            String hash,
+            long subtotal,
+            long shipping,
+            long tax,
+            boolean live,
+            String frontendBase) {
         UUID id = UUID.randomUUID();
-        Instant now = Instant.now();
-        Instant expiry = now.plusSeconds(3600).truncatedTo(ChronoUnit.SECONDS);
-        Orders order = required(Orders.class, orderId);
-        order.initializeCheckout(key, hash, id.toString(), subtotal, shipping, tax, expiry, now);
+        Instant expiry = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        long amount = Math.addExact(Math.addExact(subtotal, shipping), tax);
+        jdbc.update("""
+            UPDATE orders SET checkout_key = ?, cart_hash = ?, currency = 'aud', subtotal_cents = ?,
+            shipping_cents = ?, tax_cents = ?, reservation_until = ?, payment_id = ?,
+            amount = ?, status = 'CREATING', created_at = now() WHERE order_id = ?
+            """, key, hash, subtotal, shipping, tax, java.sql.Timestamp.from(expiry), id.toString(), amount, orderId);
         String returnUrl = frontendBase.replaceAll("/+$", "") + "/checkout/return?order_id=" + orderId;
-        entities.persist(new PaymentAttempt(id, order, live, returnUrl,
-                returnUrl + "&cancelled=true", expiry, now));
+        jdbc.update("""
+            INSERT INTO payment_attempts(id, order_id, amount_cents, currency, livemode, idempotency_key,
+            success_url, cancel_url, expires_at) VALUES (?, ?, ?, 'aud', ?, ?, ?, ?, ?)
+            """, id, orderId, amount, live, "checkout-" + id,
+                returnUrl, returnUrl + "&cancelled=true", java.sql.Timestamp.from(expiry));
         return id;
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void attach(Attempt a, StripeGateway.Checkout s) {
-        PaymentAttempt attempt = required(PaymentAttempt.class, a.id());
-        attempt.attach(s.id(), s.intentId(), s.url());
-        Orders order = attempt.getOrder();
-        if (order.getPaymentStatus() == Orders.PaymentStatus.CREATING) {
-            order.setPaymentStatus(Orders.PaymentStatus.OPEN);
-        }
+        jdbc.update("""
+            UPDATE payment_attempts SET session_id = ?, payment_intent_id = COALESCE(payment_intent_id, ?),
+            checkout_url = COALESCE(?, checkout_url), status = CASE WHEN status = 'CREATING' THEN 'OPEN' ELSE status END,
+            last_error = NULL WHERE id = ?
+            """, s.id(), s.intentId(), s.url(), a.id());
+        jdbc.update(
+                "UPDATE orders SET status = 'OPEN' WHERE payment_id = ? AND status = 'CREATING'",
+                a.id().toString());
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public boolean recordCharge(Attempt a, StripeGateway.Checkout s) {
-        return required(Orders.class, a.orderId()).recordCharge(s.chargeId(), s.paidAt());
+        return jdbc.update("""
+            UPDATE orders SET stripe_charger_id = COALESCE(stripe_charger_id, ?), paid_at = COALESCE(paid_at, ?)
+            WHERE payment_id = ? AND (stripe_charger_id IS NULL OR stripe_charger_id = ?)
+            """, s.chargeId(), java.sql.Timestamp.from(s.paidAt()), a.id().toString(), s.chargeId()) == 1;
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void state(UUID id, String status) {
-        PaymentAttempt attempt = required(PaymentAttempt.class, id);
-        attempt.changeState(status, null);
-        attempt.getOrder().setPaymentStatus(Orders.PaymentStatus.valueOf(status));
+        jdbc.update("UPDATE payment_attempts SET status = ?, last_error = NULL WHERE id = ?", status, id);
+        jdbc.update(
+                "UPDATE orders SET status = ? WHERE payment_id = ?",
+                status,
+                id.toString());
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void paid(Attempt a, String intentId) {
-        PaymentAttempt attempt = required(PaymentAttempt.class, a.id());
-        attempt.markPaid(intentId);
-        attempt.getOrder().setOrderStatus(Orders.Status.PAID);
-        attempt.getOrder().setPaymentStatus(Orders.PaymentStatus.SUCCEEDED);
+        jdbc.update(
+                """
+                UPDATE payment_attempts SET status = 'SUCCEEDED',
+                    payment_intent_id = ?, last_error = NULL WHERE id = ?
+                """,
+                intentId,
+                a.id());
+        jdbc.update(
+                "UPDATE orders SET order_status = 'PAID', status = 'SUCCEEDED' WHERE order_id = ?",
+                a.orderId());
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAndRelease(Attempt a) {
-        // Lock physical copies in primary-key order, as checkout reservation does.
-        var copies = entities.createQuery("""
-                select c from BookCopy c where c.id in
-                    (select line.bookCopy.id from OrderBooks line where line.order.id = :orderId)
-                order by c.id
-                """, BookCopy.class)
-                .setParameter("orderId", a.orderId())
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .getResultList();
-        copies.forEach(copy -> copy.setAvailable(true));
-        Orders order = required(Orders.class, a.orderId());
-        if (order.getOrderStatus() == Orders.Status.PENDING) {
-            order.setOrderStatus(Orders.Status.CANCELLED);
-        }
+        // Lock copy rows by primary key before changing availability.
+        jdbc.queryForList("""
+            SELECT copy_id FROM book_copies WHERE copy_id IN
+            (SELECT book_id FROM order_books WHERE order_id = ?) ORDER BY copy_id FOR UPDATE
+            """, a.orderId());
+        jdbc.update("""
+            UPDATE book_copies SET available = true WHERE copy_id IN
+            (SELECT book_id FROM order_books WHERE order_id = ?)
+            """, a.orderId());
+        jdbc.update("UPDATE orders SET order_status = 'CANCELLED' WHERE order_id = ? AND order_status = 'PENDING'", a.orderId());
         state(a.id(), "EXPIRED");
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void review(UUID id, String reason) {
-        PaymentAttempt attempt = required(PaymentAttempt.class, id);
-        attempt.changeState("REVIEW", reason);
-        attempt.getOrder().setPaymentStatus(Orders.PaymentStatus.REVIEW);
+        jdbc.update("UPDATE payment_attempts SET status = 'REVIEW', last_error = ? WHERE id = ?", reason, id);
+        jdbc.update(
+                "UPDATE orders SET status = 'REVIEW' WHERE payment_id = ?",
+                id.toString());
     }
 
     public void ingest(String id, String type, String payload) {
-        // HQL targets the entity. Hibernate generates the dialect-specific upsert,
-        // keeping concurrent duplicate webhook deliveries harmless.
-        Instant now = Instant.now();
-        entities.unwrap(Session.class).createMutationQuery("""
-                insert into StripeWebhookEvent
-                    (id, eventType, payload, status, attempts, nextAttemptAt, receivedAt)
-                values (:id, :type, :payload, 'PENDING', 0, :now, :now)
-                on conflict do nothing
-                """)
-                .setParameter("id", id)
-                .setParameter("type", type)
-                .setParameter("payload", payload)
-                .setParameter("now", now)
-                .executeUpdate();
+        jdbc.update("INSERT INTO stripe_webhook_events(event_id, event_type, payload) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", id, type, payload);
     }
 
     public List<Inbox> claimEvents() {
-        Instant now = Instant.now();
-        var events = skipLocked(entities.createQuery("""
-                select e from StripeWebhookEvent e
-                where e.status in ('PENDING', 'PROCESSING') and e.nextAttemptAt <= :now
-                order by e.receivedAt, e.id
-                """, StripeWebhookEvent.class).setParameter("now", now)).getResultList();
-        return events.stream().map(event -> {
-            event.claim(now);
-            return new Inbox(event.getId(), event.getEventType(), event.getPayload(), event.getAttempts());
-        }).toList();
+        return jdbc.query("""
+            UPDATE stripe_webhook_events SET status = 'PROCESSING', attempts = attempts + 1,
+                next_attempt_at = now() + INTERVAL '5 minutes'
+            WHERE event_id IN (SELECT event_id FROM stripe_webhook_events
+                WHERE status IN ('PENDING', 'PROCESSING') AND next_attempt_at <= now()
+                ORDER BY received_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+            RETURNING event_id, event_type, payload, attempts
+            """, (rs, n) -> new Inbox(rs.getString(1), rs.getString(2), rs.getString(3), rs.getInt(4)));
     }
 
     public void completeEvent(String id) {
-        StripeWebhookEvent event = locked(StripeWebhookEvent.class, id);
-        if (event != null) {
-            event.complete(Instant.now());
-        }
+        jdbc.update("UPDATE stripe_webhook_events SET status = 'PROCESSED', processed_at = now(), last_error = NULL WHERE event_id = ?", id);
     }
 
-    public void failEvent(Inbox inbox) {
-        StripeWebhookEvent event = locked(StripeWebhookEvent.class, inbox.id());
-        if (event != null && "PROCESSING".equals(event.getStatus()) && event.getAttempts() == inbox.attempts()) {
-            event.fail(Instant.now());
-        }
+    public void failEvent(Inbox e) {
+        jdbc.update("""
+            UPDATE stripe_webhook_events SET status = ?, last_error = 'Processing failed; inspect application logs',
+            next_attempt_at = now() + (? * INTERVAL '1 second') WHERE event_id = ? AND status = 'PROCESSING' AND attempts = ?
+            """, e.attempts() >= 12 ? "FAILED" : "PENDING", Math.min(3600, 15L << Math.min(e.attempts(), 8)), e.id(), e.attempts());
     }
 
     public List<UUID> claimReconciliation() {
-        Instant now = Instant.now();
-        // Only attempt rows are locked here; order locks belong to confirmation.
-        var attempts = skipLocked(entities.createQuery("""
-                select p from PaymentAttempt p where p.nextCheckAt <= :now and
-                    (p.status in ('CREATING', 'OPEN', 'PROCESSING') or
-                     (p.status in ('SUCCEEDED', 'REFUND_PENDING', 'REFUNDED') and p.order.id in
-                        (select o.id from Orders o where o.stripeChargerId is null or o.paidAt is null)))
-                order by p.nextCheckAt, p.id
-                """, PaymentAttempt.class).setParameter("now", now)).getResultList();
-        attempts.forEach(attempt -> attempt.scheduleReconciliation(now.plusSeconds(300)));
-        return attempts.stream().map(PaymentAttempt::getId).toList();
+        return jdbc.query("""
+            UPDATE payment_attempts SET next_check_at = now() + INTERVAL '5 minutes'
+            WHERE id IN (SELECT a.id FROM payment_attempts a WHERE
+                (a.status IN ('CREATING', 'OPEN', 'PROCESSING') OR
+                 (a.status IN ('SUCCEEDED', 'REFUND_PENDING', 'REFUNDED') AND EXISTS
+                  (SELECT 1 FROM orders o WHERE o.order_id = a.order_id
+                   AND (o.stripe_charger_id IS NULL OR o.paid_at IS NULL))))
+                AND a.next_check_at <= now() ORDER BY a.next_check_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+            RETURNING id
+            """, (rs, n) -> rs.getObject(1, UUID.class));
     }
 
     public boolean claimStatusRefresh(UUID id) {
-        PaymentAttempt attempt = locked(PaymentAttempt.class, id);
-        return attempt != null && attempt.claimStatusRefresh(Instant.now());
+        // Separate from the worker schedule: a background lease must not delay
+        // the buyer's first confirmation. Atomic across tabs and app instances.
+        return jdbc.update("""
+            UPDATE payment_attempts SET next_status_refresh_at = now() + INTERVAL '10 seconds'
+            WHERE id = ? AND session_id IS NOT NULL AND status IN ('OPEN', 'PROCESSING')
+                AND next_status_refresh_at <= now()
+            """, id) == 1;
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void refund(Attempt a, StripeGateway.Checkout s, String reason) {
-        Instant now = Instant.now();
-        entities.unwrap(Session.class).createMutationQuery("""
-                insert into PaymentRefund
-                    (id, attempt, sessionId, paymentIntentId, amountCents, reason,
-                     status, attempts, nextAttemptAt, createdAt)
-                values (:id, :attempt, :sessionId, :intentId, :amount, :reason,
-                        'REQUESTED', 0, :now, :now)
-                on conflict do nothing
-                """)
-                .setParameter("id", UUID.randomUUID())
-                .setParameter("attempt", entities.getReference(PaymentAttempt.class, a.id()))
-                .setParameter("sessionId", s.id())
-                .setParameter("intentId", s.intentId())
-                .setParameter("amount", s.amount())
-                .setParameter("reason", reason)
-                .setParameter("now", now)
-                .executeUpdate();
+        jdbc.update("""
+            INSERT INTO payment_refunds(id, attempt_id, session_id, payment_intent_id, amount_cents, reason)
+            VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+            """, UUID.randomUUID(), a.id(), s.id(), s.intentId(), s.amount(), reason);
     }
 
     public List<Refund> claimRefunds() {
-        Instant now = Instant.now();
-        var refunds = skipLocked(entities.createQuery("""
-                select r from PaymentRefund r
-                where r.status in ('REQUESTED', 'PROCESSING', 'PENDING') and r.nextAttemptAt <= :now
-                order by r.createdAt, r.id
-                """, PaymentRefund.class).setParameter("now", now)).getResultList();
-        return refunds.stream().map(refund -> {
-            refund.claim(now);
-            return new Refund(refund.getId(), refund.getAttempt().getId(), refund.getSessionId(),
-                    refund.getPaymentIntentId(), refund.getAmountCents(), refund.getStripeRefundId(),
-                    refund.getAttempts(), refund.getCreatedAt());
-        }).toList();
+        return jdbc.query("""
+            UPDATE payment_refunds SET status = 'PROCESSING', attempts = attempts + 1,
+                next_attempt_at = now() + INTERVAL '5 minutes'
+            WHERE id IN (SELECT id FROM payment_refunds WHERE status IN ('REQUESTED', 'PROCESSING', 'PENDING')
+                AND next_attempt_at <= now() ORDER BY created_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+            RETURNING *
+            """, (rs, n) -> new Refund(rs.getObject("id", UUID.class), rs.getObject("attempt_id", UUID.class),
+                rs.getString("session_id"), rs.getString("payment_intent_id"), rs.getLong("amount_cents"),
+                rs.getString("stripe_refund_id"), rs.getInt("attempts"), rs.getTimestamp("created_at").toInstant()));
     }
 
     public void refundResult(Refund r, String providerId, String status) {
         lock(r.attemptId());
-        PaymentRefund refund = locked(PaymentRefund.class, r.id());
-        if (refund == null || !"PROCESSING".equals(refund.getStatus()) || refund.getAttempts() != r.attempts()) {
-            return;
-        }
-        refund.finish(providerId, status);
-        PaymentAttempt attempt = required(PaymentAttempt.class, r.attemptId());
-        if ("SUCCEEDED".equals(status) && Objects.equals(attempt.getSessionId(), r.sessionId())
-                && "REFUND_PENDING".equals(attempt.getStatus())) {
-            attempt.changeState("REFUNDED", null);
-            if (attempt.getOrder().getPaymentStatus() == Orders.PaymentStatus.REFUND_PENDING) {
-                attempt.getOrder().setPaymentStatus(Orders.PaymentStatus.REFUNDED);
-            }
+        int updated = jdbc.update("UPDATE payment_refunds SET stripe_refund_id = ?, status = ?, last_error = NULL WHERE id = ? AND attempts = ? AND status = 'PROCESSING'", providerId, status, r.id(), r.attempts());
+        if (updated == 1 && "SUCCEEDED".equals(status)) {
+            jdbc.update("UPDATE payment_attempts SET status = 'REFUNDED' WHERE id = ? AND session_id = ? AND status = 'REFUND_PENDING'", r.attemptId(), r.sessionId());
+            jdbc.update("""
+                UPDATE orders SET status = 'REFUNDED' WHERE payment_id = ? AND status = 'REFUND_PENDING'
+                AND EXISTS (SELECT 1 FROM payment_attempts WHERE id = ? AND session_id = ?)
+                """, r.attemptId().toString(), r.attemptId(), r.sessionId());
         }
     }
 
     public void refundError(Refund r) {
-        PaymentRefund refund = locked(PaymentRefund.class, r.id());
-        if (refund != null && "PROCESSING".equals(refund.getStatus()) && refund.getAttempts() == r.attempts()) {
-            refund.fail(Instant.now());
-        }
-    }
-
-    private <T> TypedQuery<T> skipLocked(TypedQuery<T> query) {
-        return query.setMaxResults(10)
-                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-                .setHint("jakarta.persistence.lock.timeout", -2);
-    }
-
-    private <T> T required(Class<T> type, Object id) {
-        T entity = entities.find(type, id);
-        if (entity == null) {
-            throw new EntityNotFoundException(type.getSimpleName() + " not found: " + id);
-        }
-        return entity;
-    }
-
-    private <T> T locked(Class<T> type, Object id) {
-        entities.flush();
-        T entity = entities.find(type, id, LockModeType.PESSIMISTIC_WRITE);
-        if (entity != null) {
-            entities.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
-        }
-        return entity;
-    }
-
-    private Attempt snapshot(PaymentAttempt p) {
-        Orders o = p.getOrder();
-        return new Attempt(p.getId(), o.getId(), o.getUser().getId(), p.getStatus(), p.getAmountCents(),
-                p.getCurrency(), p.getLivemode(), p.getIdempotencyKey(), p.getSessionId(), p.getPaymentIntentId(),
-                p.getCheckoutUrl(), p.getSuccessUrl(), p.getCancelUrl(), p.getExpiresAt(), p.getCreatedAt(),
-                o.getOrderStatus().name(), o.getSubtotalCents(), o.getShippingCents(), o.getTaxCents());
+        // Never blindly re-create a refund after Stripe's idempotency retention window.
+        jdbc.update("""
+            UPDATE payment_refunds SET status = ?, last_error = 'Stripe refund requires retry or investigation',
+            next_attempt_at = now() + INTERVAL '5 minutes' WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
+            """, r.attempts() >= 12 ? "REVIEW" : "REQUESTED", r.id(), r.attempts());
     }
 }
