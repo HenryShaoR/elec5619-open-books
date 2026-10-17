@@ -4,6 +4,7 @@ Welcome to the OpenBook developer documentation.
 
 ## Documentation Index
 
+- **[Order Model](order_model.md)**: Orders, purchased or borrowed copies, and the V9 schema migration.
 - **[API Documentation](api_documentation.md)**: Full REST API specification detailing all endpoints, authentication flows, request/response models, query parameters, error handling, and permission tiers.
   - [Authentication & Sessions (`/api/auth`)](api_documentation.md#2-authentication-endpoints-apiauth)
   - [Public Book Catalogue (`/api/books`)](api_documentation.md#3-public-book-catalogue-endpoints-apibooks)

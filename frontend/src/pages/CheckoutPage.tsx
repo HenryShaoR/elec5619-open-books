@@ -1,0 +1,277 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ShoppingBag } from "lucide-react";
+
+import { fetchBooks, type BookResponse } from "../api/books";
+import {
+  submitCheckout,
+  type CheckoutResponse,
+} from "../api/checkout";
+import { Loading } from "../components/Loading";
+import { useCart } from "../hooks/useCart";
+import { getCartItemPrice } from "../utils/cart";
+
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+
+export default function CheckoutPage() {
+  const { items, remove } = useCart();
+
+  const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<CheckoutResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchBooks()
+      .then((data) => {
+        if (active) setCatalogue(data);
+      })
+      .catch(() => {
+        if (active) {
+          setError("Failed to load book information.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Include both Buy and Borrow items.
+  const cartBooks = items
+    .map((item) => {
+      const book = catalogue.find(
+        (candidate) => String(candidate.id) === item.bookId
+      );
+
+      return book ? { ...item, book } : null;
+    })
+    .filter(
+      (item): item is (typeof items)[number] & {
+        book: BookResponse;
+      } => item !== null
+    );
+
+  const subtotal = cartBooks.reduce(
+    (total, item) =>
+      total + getCartItemPrice(item, item.book) * item.quantity,
+    0
+  );
+
+  const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
+  const tax = Math.round(subtotal * 0.08 * 100) / 100;
+  const total = subtotal + shipping + tax;
+
+  async function handleCheckout() {
+    if (submitting || result || loading) return;
+
+    if (
+      items.length === 0 ||
+      cartBooks.length !== items.length ||
+      cartBooks.some((item) => !item.selection)
+    ) {
+      setError("Please review your shopping cart.");
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await submitCheckout({
+        items: cartBooks.map((item) => ({
+          editionId: Number(item.bookId),
+          isNew: item.selection!.isNew,
+          quantity: item.quantity,
+          mode: item.selection!.mode,
+          unitPrice: getCartItemPrice(item, item.book),
+        })),
+      });
+
+      setResult(response);
+
+      // Remove all successfully checked-out items.
+      cartBooks.forEach((item) => remove(item.id));
+    } catch {
+      setError(
+        "Checkout failed. Please check prices and stock, then try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-white">
+      <main className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10 lg:px-16">
+        <div className="border-b border-openbook-line pb-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-openbook-500">
+            Checkout
+          </p>
+
+          <h1 className="mt-2 font-serif text-4xl font-bold text-openbook-900">
+            Complete your checkout
+          </h1>
+        </div>
+
+        {result ? (
+          <section className="mx-auto max-w-xl py-20 text-center">
+            <ShoppingBag className="mx-auto h-14 w-14 text-openbook-600" />
+
+            <h2 className="mt-5 font-serif text-3xl font-bold text-openbook-900">
+              Checkout successful
+            </h2>
+
+            <p className="mt-4 text-openbook-600">
+              Your payment was successful.
+            </p>
+
+            <div className="mt-8 rounded-lg border border-openbook-line bg-openbook-50 p-6 text-left">
+              <p className="text-openbook-600">
+                Order #{result.orderId}
+              </p>
+
+              <p className="mt-2 text-openbook-900">
+                Status: {result.orderStatus}
+              </p>
+
+              <p className="mt-2 font-semibold text-openbook-900">
+                Total: {currency.format(result.totalAmount)}
+              </p>
+            </div>
+
+            <Link
+              to="/purchase-history"
+              className="mt-8 inline-block rounded-lg bg-openbook-600 px-6 py-3 font-semibold text-white hover:bg-openbook-700"
+            >
+              View purchase history
+            </Link>
+          </section>
+        ) : loading ? (
+          <Loading
+            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+            spinnerClassName="h-8 w-8 text-openbook-600"
+            message="Loading checkout…"
+          />
+        ) : (
+          <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="space-y-5">
+              <h2 className="font-serif text-2xl font-bold text-openbook-900">
+                Books to checkout
+              </h2>
+
+              {cartBooks.length === 0 ? (
+                <p className="text-openbook-600">
+                  Your shopping cart is empty.
+                </p>
+              ) : (
+                cartBooks.map((item) => (
+                  <article
+                    key={item.id}
+                    className="flex items-start justify-between gap-4 border-b border-openbook-line pb-5"
+                  >
+                    <div>
+                      <h3 className="font-semibold text-openbook-900">
+                        {item.book.title}
+                      </h3>
+
+                      <p className="mt-2 text-sm text-openbook-600">
+                        {item.selection?.mode === "borrow"
+                          ? "Borrow"
+                          : "Buy"}
+                        {" · "}
+                        {item.selection?.isNew ? "New" : "Used"}
+                        {" · "}
+                        Quantity: {item.quantity}
+                      </p>
+                    </div>
+
+                    <p className="font-semibold text-openbook-900">
+                      {currency.format(
+                        getCartItemPrice(item, item.book) *
+                          item.quantity
+                      )}
+                    </p>
+                  </article>
+                ))
+              )}
+
+              <Link
+                to="/shopping-cart"
+                className="inline-block text-sm font-semibold text-openbook-600 underline underline-offset-4"
+              >
+                Back to shopping cart
+              </Link>
+            </section>
+
+            <aside className="h-fit rounded-lg border border-openbook-line bg-openbook-50 p-6">
+              <h2 className="font-serif text-2xl font-bold text-openbook-900">
+                Order summary
+              </h2>
+
+              <div className="mt-6 space-y-4 text-openbook-900">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>{currency.format(subtotal)}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span>Shipping</span>
+                  <span>
+                    {shipping === 0
+                      ? "Free"
+                      : currency.format(shipping)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span>Estimated tax (8%)</span>
+                  <span>{currency.format(tax)}</span>
+                </div>
+
+                <div className="flex justify-between border-t border-openbook-line pt-4 font-semibold">
+                  <span>Total</span>
+                  <span>{currency.format(total)}</span>
+                </div>
+              </div>    
+
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-5 text-sm font-medium text-red-600"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={
+                  submitting ||
+                  items.length === 0 ||
+                  cartBooks.length !== items.length ||
+                  cartBooks.some((item) => !item.selection)
+                }
+                className="mt-6 w-full rounded-lg bg-openbook-600 px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting
+                  ? "Processing…"
+                  : "Confirm checkout"}
+              </button>
+            </aside>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

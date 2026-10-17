@@ -244,12 +244,12 @@ export default function ShoppingCartPage() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                className="mt-6 w-full cursor-pointer rounded-lg bg-openbook-600 px-5 py-3 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700"
+              <Link
+                to="/checkout"
+                className="mt-6 block w-full cursor-pointer rounded-lg bg-openbook-600 px-5 py-3 text-center text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700"
               >
                 Checkout
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={clear}
