@@ -37,7 +37,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
   const [condition, setCondition] = useState("all");
   const [borrowing, setBorrowing] = useState("all");
   const [sort, setSort] = useState<PriceSort | null>(null);
-  const { add, items, updateQuantity } = useCart();
+  const { add, items, updateQuantity, remove } = useCart();
   const hasBorrowedBook = items.some(
     (item) => item.selection?.mode === "borrow",
   );
@@ -246,6 +246,11 @@ function EditionPrices({ id }: { id: string | undefined }) {
                   matchesSelection(item, String(book.id), selection) &&
                   item.selection?.mode === "buy",
               );
+              const borrowItem = items.find(
+                (item) =>
+                  matchesSelection(item, String(book.id), selection) &&
+                  item.selection?.mode === "borrow",
+              );
               const stock = remainingStock(items, String(book.id), selection);
               const outOfStock = stock === 0;
               const addCopy = (mode: "buy" | "borrow") => {
@@ -287,12 +292,26 @@ function EditionPrices({ id }: { id: string | undefined }) {
                         {group.rentPrice != null && (
                           <button
                             type="button"
-                            disabled={outOfStock || hasBorrowedBook}
-                            onClick={() => addCopy("borrow")}
+                            disabled={
+                              !borrowItem && (outOfStock || hasBorrowedBook)
+                            }
+                            aria-pressed={Boolean(borrowItem)}
+                            onClick={() => {
+                              if (borrowItem) {
+                                remove(borrowItem.id);
+                                setMessage(
+                                  "Borrow cancelled. Copy removed from your cart.",
+                                );
+                              } else {
+                                addCopy("borrow");
+                              }
+                            }}
                             title={
-                              hasBorrowedBook
-                                ? "Only one book can be borrowed at a time"
-                                : "Borrow this copy"
+                              borrowItem
+                                ? "Click again to cancel borrowing this copy"
+                                : hasBorrowedBook
+                                  ? "Only one book can be borrowed at a time"
+                                  : "Borrow this copy"
                             }
                             className="cursor-pointer text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800 disabled:cursor-not-allowed disabled:text-gray-400"
                           >

@@ -172,27 +172,29 @@ export default function ShoppingCartPage() {
                     </div>
 
                     <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
-                      <div className="flex items-center rounded-lg border border-openbook-line">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(id, quantity - 1)}
-                          className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                          aria-label={`Decrease quantity of ${book.title}`}
-                        >
-                          -
-                        </button>
-                        <span className="flex h-10 min-w-10 items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(id, quantity + 1)}
-                          className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                          aria-label={`Increase quantity of ${book.title}`}
-                        >
-                          +
-                        </button>
-                      </div>
+                      {selection?.mode !== "borrow" && (
+                        <div className="flex items-center rounded-lg border border-openbook-line">
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(id, quantity - 1)}
+                            className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                            aria-label={`Decrease quantity of ${book.title}`}
+                          >
+                            -
+                          </button>
+                          <span className="flex h-10 min-w-10 items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
+                            {quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQuantity(id, quantity + 1)}
+                            className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                            aria-label={`Increase quantity of ${book.title}`}
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
 
                       <div className="text-right">
                         <p className="font-semibold text-openbook-900">

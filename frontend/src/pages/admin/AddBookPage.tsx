@@ -717,7 +717,7 @@ export default function AddBookPage() {
                           {copy.canBorrow && (
                             <div className="w-28 text-center">
                               <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
-                                Rent Price ($)
+                                Rent Price ($)/Week
                               </label>
                               <input
                                 type="number"
