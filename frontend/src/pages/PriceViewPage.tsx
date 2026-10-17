@@ -289,7 +289,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                   <td className="px-4 py-3.5 text-center">
                     <div className="mx-auto grid w-max grid-cols-[7rem_7rem_5rem] items-center gap-3">
                       <div>
-                        {group.rentPrice != null && (
+                        {group.rentPrice != null && group.buyPrice != null && (
                           <button
                             type="button"
                             disabled={

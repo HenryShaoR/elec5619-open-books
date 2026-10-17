@@ -167,7 +167,6 @@ export default function ShoppingCartPage() {
                       <div className="mt-3 flex items-center gap-2">
                         <p className="text-lg font-bold text-openbook-900">
                           {currency.format(itemPrice)}
-                          {isBorrow && "/week"}
                         </p>
                         {(selection ? !selection.isNew : priceInfo.isUsed) && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
@@ -175,6 +174,19 @@ export default function ShoppingCartPage() {
                           </span>
                         )}
                       </div>
+                      {isBorrow && (
+                        <p className="mt-2 text-sm text-openbook-600">
+                          Pay the full book price of{" "}
+                          {currency.format(itemPrice)} upfront.
+                          {selection?.rentPrice != null && (
+                            <>
+                              {" "}
+                              Borrowing costs{" "}
+                              {currency.format(selection.rentPrice)} per week.
+                            </>
+                          )}
+                        </p>
+                      )}
                       {isBorrow && (
                         <button
                           type="button"

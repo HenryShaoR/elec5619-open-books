@@ -42,9 +42,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const add = useCallback((bookId: string, selection?: CartSelection) => {
     if (
       selection &&
-      (selection.mode === "borrow"
-        ? selection.rentPrice
-        : selection.buyPrice) == null
+      (selection.buyPrice == null ||
+        (selection.mode === "borrow" && selection.rentPrice == null))
     )
       return;
     const id = selection
