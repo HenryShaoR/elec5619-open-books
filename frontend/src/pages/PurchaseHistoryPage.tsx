@@ -113,7 +113,7 @@ export default function PurchaseHistoryPage() {
 
                           <div className="mt-3 space-y-2 text-sm text-openbook-600">
                             <p>ISBN-10: {book.isbn10 || "—"}</p>
-                            <p>ISBN-13: {book.isbn13 || "—"}</p>
+                            <p>ISBN-13: {book.isbn13}</p>
                             <p>
                               Unit Price: {currency.format(book.paymentAmount)}
                             </p>

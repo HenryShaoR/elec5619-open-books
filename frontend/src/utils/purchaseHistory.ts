@@ -5,22 +5,17 @@ interface PurchaseHistoryGroup extends PurchaseHistory {
   quantity: number;
 }
 
-/** Group copies for display within a single order, preserving the per-copy price. */
+/** Group copies within one order by ISBN-13, per-copy price, and purchase method. */
 export function groupPurchasedBooks(
   books: PurchaseHistory[],
 ): PurchaseHistoryGroup[] {
   const groups = new Map<string, PurchaseHistoryGroup>();
 
-  books.forEach((book, index) => {
-    const isbn13 = book.isbn13 || null;
-    const isbn10 = book.isbn10 || null;
-    // Without either ISBN, the history response cannot identify matching editions.
+  books.forEach((book) => {
     const key = JSON.stringify([
-      isbn13,
-      isbn10,
+      book.isbn13,
       book.paymentAmount,
       book.transactionMode,
-      isbn13 || isbn10 ? null : index,
     ]);
     const existing = groups.get(key);
 
