@@ -86,7 +86,9 @@ public class CheckoutService {
         var lines = new ArrayList<OrderBooks>();
         for (int i = 0; i < selected.size(); i++) {
             var line = new OrderBooks(order, selected.get(i), prices.get(i));
-            line.setTransactionMode(modes.get(i)); lines.add(line); selected.get(i).setAvailable(false);
+            line.setTransactionMode(modes.get(i));
+            if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
+            lines.add(line); selected.get(i).setAvailable(false);
         }
         books.saveAll(lines);
         copies.saveAll(selected);

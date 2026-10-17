@@ -3,12 +3,7 @@ import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import { Loading } from "../components/Loading";
 import { getPurchaseHistory, type PurchaseOrder } from "../api/purchaseHistory";
-import { groupPurchasedBooks } from "../utils/purchaseHistory";
-
-const currency = new Intl.NumberFormat("en-AU", {
-  style: "currency",
-  currency: "AUD",
-});
+import { OrderCard } from "../components/orders/OrderCard";
 
 const PAGE_SIZE = 10;
 
@@ -64,80 +59,20 @@ export default function PurchaseHistoryPage() {
           <>
             <section className="space-y-5 py-10">
               {visibleOrders.map((order) => (
-                <article
+                <OrderCard
                   key={order.orderId}
-                  className="rounded-lg border border-openbook-line bg-openbook-50 p-6"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line pb-4">
-                    <div>
-                      <h2 className="font-serif text-2xl font-bold text-openbook-900">
-                        Order ID: #{order.orderId}
-                      </h2>
-                      <p className="mt-2 text-sm text-openbook-600">
-                        Purchase Date:{" "}
-                        {new Date(order.orderDate).toLocaleDateString()}
-                      </p>
-                    </div>
-
-                    <span className="rounded-lg border border-openbook-line bg-white px-3 py-2 text-sm font-medium text-openbook-900">
-                      {order.orderStatus}
-                    </span>
-                  </div>
-
-                  {order.stripeCheckout && (
-                    <Link
-                      to={`/checkout/return?order_id=${order.orderId}`}
-                      className="mt-4 inline-block font-semibold text-openbook-600 underline"
-                    >
-                      View payment details
-                    </Link>
-                  )}
-                  <div className="divide-y divide-openbook-line">
-                    {groupPurchasedBooks(order.books).map((book) => (
-                      <div
-                        key={book.key}
-                        className="flex items-center justify-between gap-4 py-5"
+                  order={order}
+                  headerAction={
+                    order.stripeCheckout && (
+                      <Link
+                        to={`/checkout/return?order_id=${order.orderId}`}
+                        className="mt-4 inline-block font-semibold text-openbook-600 underline"
                       >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <h3 className="font-serif text-xl font-bold wrap-break-word text-openbook-900">
-                              {book.bookTitle}
-                            </h3>
-
-                            <span className="rounded-lg border border-openbook-line bg-white px-3 py-1 text-xs font-semibold text-openbook-900">
-                              {book.transactionMode === "borrow"
-                                ? "Borrow"
-                                : "Buy"}
-                            </span>
-                          </div>
-
-                          <div className="mt-3 space-y-2 text-sm text-openbook-600">
-                            <p>ISBN-10: {book.isbn10 || "—"}</p>
-                            <p>ISBN-13: {book.isbn13}</p>
-                            <p>
-                              Unit Price: {currency.format(book.paymentAmount)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-right text-openbook-900">
-                          <p className="text-xs font-semibold text-openbook-600">
-                            Quantity
-                          </p>
-                          <p className="mt-1 text-xl font-bold tabular-nums">
-                            {book.quantity}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-between border-t border-openbook-line pt-4 text-openbook-900">
-                    <span className="font-semibold">Order Total</span>
-                    <span className="font-semibold">
-                      {currency.format(order.totalAmount)}
-                    </span>
-                  </div>
-                </article>
+                        View payment details
+                      </Link>
+                    )
+                  }
+                />
               ))}
             </section>
 

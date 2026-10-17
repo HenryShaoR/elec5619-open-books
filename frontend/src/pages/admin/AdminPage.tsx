@@ -16,10 +16,11 @@ import { useAuth } from "../../hooks/useAuth";
 import { BooksPanel } from "./BooksPanel";
 import { CopiesPanel } from "./CopiesPanel";
 import { UsersPanel } from "./UsersPanel";
+import { BookReturnPanel } from "./BookReturnPanel";
 import { CircleAlert } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
 
-type Tab = "stock" | "catalogue" | "users";
+type Tab = "stock" | "catalogue" | "users" | "returns";
 
 export default function AdminPage() {
   const { user } = useAuth();
@@ -145,6 +146,19 @@ export default function AdminPage() {
               {users.length}
             </span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "returns"}
+            onClick={() => setTab("returns")}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+              tab === "returns"
+                ? "bg-openbook-600 text-white shadow-xs"
+                : "bg-white text-openbook-700 border border-openbook-line/80 hover:bg-openbook-100"
+            }`}
+          >
+            Book Return
+          </button>
         </nav>
       </div>
 
@@ -166,7 +180,9 @@ export default function AdminPage() {
       )}
 
       {/* Content Body */}
-      {loading ? (
+      {tab === "returns" ? (
+        <BookReturnPanel />
+      ) : loading ? (
         <Loading
           className="mt-12 flex flex-col items-center justify-center gap-3 py-16 text-openbook-500"
           spinnerClassName="h-8 w-8 text-openbook-600"

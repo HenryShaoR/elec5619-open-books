@@ -1,8 +1,11 @@
 import type { PurchaseHistory } from "../api/purchaseHistory";
 
-interface PurchaseHistoryGroup extends PurchaseHistory {
+export interface PurchaseHistoryGroup extends PurchaseHistory {
   key: string;
   quantity: number;
+  borrowingRates: { price: number | null; quantity: number }[];
+  unreturnedCopyIds: number[];
+  returnedQuantity: number;
 }
 
 /** Group copies within one order by ISBN-13, per-copy price, and purchase method. */
@@ -22,7 +25,24 @@ export function groupPurchasedBooks(
     if (existing) {
       existing.quantity += 1;
     } else {
-      groups.set(key, { ...book, key, quantity: 1 });
+      groups.set(key, {
+        ...book,
+        key,
+        quantity: 1,
+        borrowingRates: [],
+        unreturnedCopyIds: [],
+        returnedQuantity: 0,
+      });
+    }
+
+    if (book.transactionMode === "borrow") {
+      const group = groups.get(key)!;
+      if (book.returnTime) group.returnedQuantity += 1;
+      else group.unreturnedCopyIds.push(book.bookCopyId);
+      const price = book.rentPrice ?? null;
+      const rate = group.borrowingRates.find((rate) => rate.price === price);
+      if (rate) rate.quantity += 1;
+      else group.borrowingRates.push({ price, quantity: 1 });
     }
   });
 

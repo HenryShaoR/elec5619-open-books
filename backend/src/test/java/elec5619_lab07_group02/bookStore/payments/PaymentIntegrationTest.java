@@ -8,6 +8,8 @@ import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -32,6 +34,10 @@ import elec5619_lab07_group02.bookStore.dto.request.CheckoutRequest;
 import elec5619_lab07_group02.bookStore.model.Orders;
 import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
 import elec5619_lab07_group02.bookStore.service.CheckoutService;
+import elec5619_lab07_group02.bookStore.service.BookReturnService;
+import elec5619_lab07_group02.bookStore.repository.BookReturnRepository;
+import elec5619_lab07_group02.bookStore.dto.request.BookReturnRequest;
+import elec5619_lab07_group02.bookStore.config.TimeConfig;
 
 /** Runs every Flyway migration and actual JPA/JDBC locks against isolated PostgreSQL. */
 @SpringBootTest(classes = PaymentIntegrationTest.TestApp.class, properties = {
@@ -45,7 +51,7 @@ class PaymentIntegrationTest {
     @EnableAutoConfiguration
     @EntityScan(basePackageClasses = Orders.class)
     @EnableJpaRepositories(basePackageClasses = OrdersRepository.class)
-    @Import({PaymentRepository.class, PaymentService.class, CheckoutService.class})
+    @Import({PaymentRepository.class, PaymentService.class, CheckoutService.class, BookReturnRepository.class, BookReturnService.class, TimeConfig.class})
     static class TestApp {}
 
     static PostgreSQLContainer<?> postgres;
@@ -78,10 +84,15 @@ class PaymentIntegrationTest {
     @Autowired OrdersRepository orderRepository;
     @Autowired TransactionTemplate tx;
     @MockitoBean StripeGateway stripe;
+    @Autowired BookReturnService bookReturns;
+    @Autowired BookReturnRepository returnRepository;
+    @MockitoBean Clock clock;
+    private static final Instant RETURN_NOW = Instant.now();
 
     @AfterAll static void stopContainer() { if (postgres != null) postgres.stop(); }
 
     @BeforeEach void seed() {
+        when(clock.instant()).thenReturn(RETURN_NOW);
         jdbc.execute("TRUNCATE users, book_edition, authors, stripe_webhook_events RESTART IDENTITY CASCADE");
         jdbc.update("INSERT INTO users(email, username) VALUES ('buyer@example.com', 'buyer'), ('other@example.com', 'other')");
         jdbc.update("INSERT INTO book_edition(title) VALUES ('Dune')");
@@ -500,4 +511,104 @@ class PaymentIntegrationTest {
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verify(stripe, never()).create(any());
     }
+    UUID borrowedOrder() {
+        var request = new CheckoutRequest(List.of(new CheckoutRequest.CheckoutItem(1L, true, 1, "borrow", new BigDecimal("20.00"))));
+        UUID id = checkout.reserve(1L, request, "borrow-request-123");
+        payments.apply(session(id, "cs_borrow", true), null);
+        jdbc.update("UPDATE orders SET paid_at = ? WHERE order_id = ?",
+                java.sql.Timestamp.from(RETURN_NOW.minusSeconds(8 * 86400)), paymentRepository.get(id).orderId());
+        return id;
+    }
+
+    @Test void bookReturnRestocksExactCopyAndQueuesOnePartialRefund() throws Exception {
+        UUID attemptId = borrowedOrder();
+        long orderId = paymentRepository.get(attemptId).orderId();
+        jdbc.update("UPDATE book_copies SET buy_price = 99, rent_price = 19 WHERE copy_id = 1");
+        var preview = bookReturns.preview(orderId, new BookReturnRequest(List.of(1L), null));
+        assertThat(preview.totalRefundAmount()).isEqualByComparingTo("10.00");
+        assertThat(preview.books().getFirst().borrowedWeeks()).isEqualTo(2);
+        assertThat(preview.books().getFirst().rentPrice()).isEqualByComparingTo("5.00");
+        assertThat(count("book_returns")).isZero();
+        var request = new BookReturnRequest(List.of(1L), new BigDecimal("10.00"));
+        var first = bookReturns.confirm(orderId, 2, request);
+        var repeated = bookReturns.confirm(orderId, 2, request);
+        assertThat(repeated.books().getFirst().returnId()).isEqualTo(first.books().getFirst().returnId());
+        assertThat(count("book_returns")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT return_time IS NOT NULL FROM order_books WHERE book_id = 1", Boolean.class)).isTrue();
+        assertThat(string("SELECT order_status FROM orders")).isEqualTo("PAID");
+        assertThat(string("SELECT status FROM orders")).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT refund_cents FROM book_returns", Long.class)).isEqualTo(1000);
+        assertThat(count("payment_refunds")).isZero();
+
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.refundBookReturn(any())).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return new StripeGateway.RefundResult("re_partial", "pending");
+        });
+        var worker = new BookReturnRefundWorker(returnRepository, stripe, clock);
+        worker.refunds();
+        assertThat(string("SELECT status FROM book_returns")).isEqualTo("PENDING");
+        jdbc.update("UPDATE book_returns SET next_attempt_at = now() - INTERVAL '1 second'");
+        when(stripe.refundBookReturn(any())).thenReturn(new StripeGateway.RefundResult("re_partial", "succeeded"));
+        worker.refunds();
+        assertThat(string("SELECT status FROM book_returns")).isEqualTo("SUCCEEDED");
+        assertThat(string("SELECT status FROM orders")).isEqualTo("SUCCEEDED");
+    }
+
+    @Test void simultaneousBookReturnsProduceOneRefundAndOneRestock() throws Exception {
+        long orderId = paymentRepository.get(borrowedOrder()).orderId();
+        var request = new BookReturnRequest(List.of(1L), new BigDecimal("10.00"));
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var latch = new CountDownLatch(1);
+            var first = pool.submit(() -> { latch.await(); return bookReturns.confirm(orderId, 2, request); });
+            var second = pool.submit(() -> { latch.await(); return bookReturns.confirm(orderId, 2, request); });
+            latch.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS).books().getFirst().returnId())
+                    .isEqualTo(second.get(10, TimeUnit.SECONDS).books().getFirst().returnId());
+            assertThat(count("book_returns")).isEqualTo(1);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void repeatingOldReturnCannotReleaseCopyReservedByAnotherOrder() {
+        long orderId = paymentRepository.get(borrowedOrder()).orderId();
+        var request = new BookReturnRequest(List.of(1L), new BigDecimal("10.00"));
+        bookReturns.confirm(orderId, 2, request);
+        checkout.reserve(1L, cart("20.00"), "second-checkout-123");
+        bookReturns.confirm(orderId, 2, request);
+        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isFalse();
+        assertThat(count("book_returns")).isEqualTo(1);
+    }
+
+    @Test void mixedOrderReturnsOnlyBorrowedCopyAndRejectsInvalidBatchAtomically() {
+        jdbc.update("INSERT INTO book_copies(edition_id, uploaded_by, buy_price, rent_price, is_new) VALUES (1, 2, 20, 5, true)");
+        var request = new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(1L, true, 1, "borrow", new BigDecimal("20.00")),
+                new CheckoutRequest.CheckoutItem(1L, true, 1, "buy", new BigDecimal("20.00"))));
+        UUID attemptId = checkout.reserve(1L, request, "mixed-return-123");
+        payments.apply(session(attemptId, "cs_mixed", true), null);
+        long orderId = paymentRepository.get(attemptId).orderId();
+        jdbc.update("UPDATE orders SET paid_at = ? WHERE order_id = ?",
+                java.sql.Timestamp.from(RETURN_NOW.minusSeconds(86400)), orderId);
+        assertThatThrownBy(() -> bookReturns.confirm(orderId, 2,
+                new BookReturnRequest(List.of(1L, 2L), new BigDecimal("30.00"))))
+                .hasMessageContaining("Only borrowed books");
+        assertThat(count("book_returns")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM book_copies WHERE available = false", Long.class)).isEqualTo(2);
+        var result = bookReturns.confirm(orderId, 2, new BookReturnRequest(List.of(1L), new BigDecimal("15.00")));
+        assertThat(result.totalRefundAmount()).isEqualByComparingTo("15.00");
+        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 2", Boolean.class)).isFalse();
+    }
+
+    @Test void fullyConsumedDepositRecordsZeroRefundWithoutProviderWork() {
+        long orderId = paymentRepository.get(borrowedOrder()).orderId();
+        jdbc.update("UPDATE orders SET paid_at = ? WHERE order_id = ?",
+                java.sql.Timestamp.from(RETURN_NOW.minusSeconds(40 * 86400)), orderId);
+        var result = bookReturns.confirm(orderId, 2, new BookReturnRequest(List.of(1L), BigDecimal.ZERO));
+        assertThat(result.books().getFirst().refundStatus()).isEqualTo("NO_REFUND");
+        assertThat(returnRepository.claimRefunds()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+    }
+
 }

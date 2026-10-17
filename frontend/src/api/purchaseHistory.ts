@@ -6,6 +6,9 @@ export interface PurchaseHistory {
   paymentAmount: number;
   orderStatus: string;
   transactionMode: "buy" | "borrow";
+  rentPrice: number | null;
+  bookCopyId: number;
+  returnTime: string | null;
 }
 
 export interface PurchaseOrder {

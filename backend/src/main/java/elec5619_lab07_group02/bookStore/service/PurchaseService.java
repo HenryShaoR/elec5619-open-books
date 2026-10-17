@@ -1,6 +1,7 @@
 package elec5619_lab07_group02.bookStore.service;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,31 +36,42 @@ public class PurchaseService {
         List<Orders> orders =
                 ordersRepository.findByUserIdOrderByCreatedTimeDesc(buyerId);
 
-        return orders.stream().map(order -> {
+        return orders.stream().map(this::toOrderResponse).toList();
+    }
 
-            List<PurchaseHistoryResponse> books =
-                    orderBooksRepository.findByOrder_Id(order.getId())
-                            .stream()
-                            .map(orderBook -> new PurchaseHistoryResponse(
-                                    orderBook.getBookCopy().getEdition().getTitle(),
-                                    orderBook.getBookCopy().getEdition().getIsbn10(),
-                                    orderBook.getBookCopy().getEdition().getIsbn13(),
-                                    order.getCreatedTime(),
-                                    orderBook.getActualPrice(),
-                                    order.getOrderStatus().name(),
-                                    orderBook.getTransactionMode()
-                            ))
-                            .toList();
+    /** Reusable read-only lookup; callers must authorize access before calling. */
+    @Transactional(readOnly = true)
+    public Optional<PurchaseOrderResponse> findOrderById(Long orderId) {
+        return ordersRepository.findById(orderId).map(this::toOrderResponse);
+    }
 
-            return new PurchaseOrderResponse(
-                    order.getId(),
-                    order.getCreatedTime(),
-                    order.getTotalAmount(),
-                    order.getOrderStatus().name(),
-                    order.isStripeCheckout(),
-                    books
-            );
+    private PurchaseOrderResponse toOrderResponse(Orders order) {
+        List<PurchaseHistoryResponse> books =
+                orderBooksRepository.findByOrder_Id(order.getId())
+                        .stream()
+                        .map(orderBook -> new PurchaseHistoryResponse(
+                                orderBook.getBookCopy().getEdition().getTitle(),
+                                orderBook.getBookCopy().getEdition().getIsbn10(),
+                                orderBook.getBookCopy().getEdition().getIsbn13(),
+                                order.getCreatedTime(),
+                                orderBook.getActualPrice(),
+                                order.getOrderStatus().name(),
+                                orderBook.getTransactionMode(),
+                                "borrow".equals(orderBook.getTransactionMode())
+                                        ? (orderBook.getBorrowRentPrice() != null
+                                            ? orderBook.getBorrowRentPrice() : orderBook.getBookCopy().getRentPrice()) : null,
+                                orderBook.getBookCopy().getId(),
+                                orderBook.getReturnTime()
+                        ))
+                        .toList();
 
-        }).toList();
+        return new PurchaseOrderResponse(
+                order.getId(),
+                order.getCreatedTime(),
+                order.getTotalAmount(),
+                order.getOrderStatus().name(),
+                order.isStripeCheckout(),
+                books
+        );
     }
 }

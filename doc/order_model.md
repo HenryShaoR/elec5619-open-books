@@ -74,3 +74,10 @@ remain separately tracked in `payment_refunds`.
 no `PaymentRepository`. The operational `payment_attempts` table still tracks
 Stripe Sessions, PaymentIntents, idempotency, and recovery; it remains separate
 from the order's payment summary.
+
+## Borrowing returns
+
+V14 freezes `order_books.borrow_rent_price` and adds the `book_returns` calculation
+and partial-refund ledger. Returns restore the exact copy and queue an idempotent
+refund without changing the original paid order amount. See
+[borrowed-book returns](book_returns.md) for the formula, APIs, and recovery rules.

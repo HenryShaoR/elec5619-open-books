@@ -88,6 +88,8 @@ class CheckoutServiceTest {
         assertThat(items.get(0).getId()).isEqualTo(new OrderBooksId(10L, 50L));
         assertThat(items.get(1).getId()).isEqualTo(new OrderBooksId(11L, 50L));
         assertThat(items).extracting(OrderBooks::getTransactionMode).containsExactly("buy", "borrow");
+        assertThat(items.get(0).getBorrowRentPrice()).isNull();
+        assertThat(items.get(1).getBorrowRentPrice()).isEqualByComparingTo("5.00");
         assertThat(items).allSatisfy(item -> {
             assertThat(item.getDueTime()).isNull();
             assertThat(item.getReturnTime()).isNull();
@@ -99,6 +101,7 @@ class CheckoutServiceTest {
         second.setBuyPrice(new BigDecimal("35.00"));
         assertThat(items.get(0).getActualPrice()).isEqualByComparingTo("20.00");
         assertThat(items.get(1).getActualPrice()).isEqualByComparingTo("20.00");
+        assertThat(items.get(1).getBorrowRentPrice()).isEqualByComparingTo("5.00");
         verify(copies).saveAll(List.of(first, second));
     }
 

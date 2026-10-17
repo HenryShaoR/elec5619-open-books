@@ -10,6 +10,7 @@ interface ConfirmModalProps {
   cancelText?: string;
   isDestructive?: boolean;
   isLoading?: boolean;
+  loadingText?: string;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ export function ConfirmModal({
   cancelText = "Cancel",
   isDestructive = true,
   isLoading = false,
+  loadingText = "Deleting...",
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
@@ -117,7 +119,7 @@ export function ConfirmModal({
               <Loading
                 className="flex items-center gap-2"
                 spinnerClassName="h-4 w-4"
-                message="Deleting..."
+                message={loadingText}
               />
             ) : (
               confirmText
