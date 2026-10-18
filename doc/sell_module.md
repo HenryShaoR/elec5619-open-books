@@ -1,0 +1,54 @@
+# Sell module (initial version)
+
+This module lets a signed-in user list one physical copy of a book. It lives in
+`backend/.../bookStore/sell/`, `frontend/src/api/sell.ts`, and
+`frontend/src/pages/SellPage.tsx`. The page is exported for the storefront team to mount.
+
+## API
+
+Seller management endpoints require the existing session cookie. A suspended
+account cannot use them. The server derives the seller from the session;
+clients cannot supply an owner ID. The public edition-listings endpoint is
+read-only and needs no sign-in.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/sell/lookup/{isbn}` | Validate ISBN-10/13 and look up local catalogue, then OpenLibrary. |
+| POST | `/api/sell/listings` | Publish one copy. Body: `{ "isbn": "9780441172719", "price": 19.95, "isNew": false }`. Returns the new listing (201). |
+| GET | `/api/sell/listings` | List the current user's active and inactive copies. |
+| DELETE | `/api/sell/listings/{id}` | Make only the current user's copy unavailable (204). The row is retained. |
+| GET | `/api/sell/public/editions/{editionId}/listings` | List available physical copies, including each `copyId` as response `id`, for the catalogue/cart. |
+
+`POST` performs its own ISBN lookup, so book metadata cannot be forged by the
+browser. It reuses `BookEdition` for shared metadata and stores ownership,
+condition, and asking price in `BookCopy`. No schema migration is required.
+Available copies already appear in the public catalogue.
+
+## Ownership and integration
+
+- Sell owns its controller, service, repository, request/response DTOs, error
+  handler, API client, and page. Shared frontend files register `/sell` and its account menu link; shared backend source is unchanged.
+- The existing `BookAdminService` is used internally for ISBN lookup and to
+  create a missing catalogue edition. The admin HTTP endpoints remain admin
+  only.
+- The order backend injects `SellOrderPort`. `quote(copyId)` returns a server-side
+  `SellOrderQuote(copyId, editionId, sellerId, title, isbn13, coverImage,
+  unitPrice, isNew)`. `claim(copyId)` obtains a database write lock, checks
+  availability, marks the copy unavailable, and returns the same snapshot.
+  Call `claim` inside the order transaction; it requires an existing transaction.
+- Current physical checkout selects and reserves an available `BookCopy` by edition, condition, and price. Seller listings therefore use the existing physical checkout without invoking `SellOrderPort` directly. The cart does not choose a concrete seller copy; a future exact-listing purchase flow would need `copyId` support.
+- Current order and purchase-history code should be reviewed by its owner for durable title, price, seller, and ID snapshots; old history must not depend on today's listing price.
+- Payment integration belongs to checkout/order. The payment module receives
+  `orderId`, persisted payable amount, currency, and an idempotency key from
+  order, then reports a verified payment result back to order. It should not
+  call Sell or take an amount from the browser.
+- `SellOrderPort` is an optional exact-copy integration contract. Current physical checkout performs its own copy reservation and uses Stripe payment; order owners must avoid calling `claim` on an already reserved copy.
+
+## Initial-version limits
+
+- One publish action lists one physical copy. It supports new/used and a buy
+  price; listing edits, photos of a used copy, borrowing, and shipping details
+  are not included.
+- Format classification rejects ISBNs recognized as eBooks; unknown Open Library formats are accepted as paper books. New editions use the generic `PHYSICAL` type.
+- An inactive copy is shown as "Inactive" because the current schema has only
+  an `available` flag. It cannot yet distinguish withdrawn from sold.

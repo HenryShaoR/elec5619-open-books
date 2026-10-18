@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
@@ -103,6 +103,10 @@ export default function BrowsePage() {
   return (
     <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
+        <nav aria-label="Book format" className="mb-8 flex gap-2 text-sm font-semibold">
+          <span aria-current="page" className="rounded-full bg-openbook-600 px-4 py-2 text-white">Paper books</span>
+          <Link to="/ebooks" className="rounded-full border border-openbook-line px-4 py-2 text-openbook-600 hover:bg-openbook-100">eBooks</Link>
+        </nav>
         <FilterBar
           category={category}
           onCategoryChange={setCategory}

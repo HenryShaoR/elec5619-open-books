@@ -10,6 +10,8 @@ import {
 import { ApiError } from "../../api/auth";
 import { BookOpen, Check, Lock, Search, Trash, X } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
+import { BookUploadTabs } from "../../components/admin/BookUploadTabs";
+import { lookupEbookIsbn } from "../../api/ebooks";
 
 interface FormCopyRow {
   isNew: boolean;
@@ -77,6 +79,15 @@ export default function AddBookPage() {
     try {
       // Backend prioritizes local database for ISBNs before querying OpenLibrary
       const results = await searchExternalBooks(query, 12);
+      const isbn13 = results[0]?.isbn13;
+      if (isbn13) {
+        const format = await lookupEbookIsbn(isbn13);
+        if (format.format === "EBOOK") {
+          setCandidates([]);
+          setSearchError("This ISBN is an eBook. Use the eBook tab to add it.");
+          return;
+        }
+      }
       setCandidates(results);
       if (results.length === 0) {
         setSearchError(`No books found for "${query}".`);
@@ -270,9 +281,11 @@ export default function AddBookPage() {
       {/* Title */}
       <div className="mt-3">
         <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-openbook-900">
-          Add Book to Catalogue
+          Add Paper Book to Catalogue
         </h1>
       </div>
+
+      <BookUploadTabs />
 
       {/* Step 1: Search Books */}
       <section className="mt-8 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
