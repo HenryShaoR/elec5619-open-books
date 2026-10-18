@@ -52,6 +52,7 @@ export interface BookResponse {
     amount: number;
   }[];
   recommendations?: BookResponse[];
+  comments?: CommentResponse[];
 }
 
 export interface AdminCopyResponse {

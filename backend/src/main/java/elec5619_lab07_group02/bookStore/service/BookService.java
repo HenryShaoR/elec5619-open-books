@@ -34,4 +34,12 @@ public class BookService {
 	public Optional<BookEdition> findById(Long id) {
 		return editions.findById(id);
 	}
+
+	@Transactional(readOnly = true)
+	public List<BookEdition> findAllById(List<Long> ids) {
+		if (ids == null || ids.isEmpty()) {
+			return List.of();
+		}
+		return editions.findAllById(ids);
+	}
 }
