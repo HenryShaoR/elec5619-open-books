@@ -10,13 +10,16 @@ import {
   deleteComment,
   type BookResponse,
 } from "../api/books";
-import { getDefaultCartSelection, remainingStock } from "../utils/cart";
+import { matchesSelection } from "../utils/cart";
+import { groupAvailableCopies } from "../utils/copies";
+import type { CartSelection } from "../context/cartContext";
 import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
 import { BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { Star, SquarePen, ChevronDown, Trash2 } from "lucide-react";
+import { QuantitySelector } from "../components/QuantitySelector";
 
 const RATING_LABELS: Record<number, string> = {
   1: "1 - Terrible",
@@ -97,8 +100,7 @@ export default function BookViewPage() {
 }
 
 function BookDetails({ book }: { book: BookResponse }) {
-  const { add, items } = useCart();
-  const [addedCount, setAddedCount] = useState(0);
+  const { add, updateQuantity, remove, items } = useCart();
   const { user } = useAuth();
 
   const [activeTab, setActiveTab] = useState<"description" | "details">(
@@ -123,10 +125,126 @@ function BookDetails({ book }: { book: BookResponse }) {
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
     : "Unknown Author";
-  const priceInfo = getBookPriceInfo(book);
-  const selection = getDefaultCartSelection(book);
-  const canAdd =
-    selection != null && remainingStock(items, String(book.id), selection) > 0;
+
+  // Buyable copies ordered: new books (low to high), then used books (low to high)
+  const buyableGroups = groupAvailableCopies(book.availableCopies)
+    .filter((g) => g.buyPrice != null)
+    .sort((a, b) => {
+      if (a.isNew !== b.isNew) {
+        return a.isNew ? -1 : 1;
+      }
+      return (a.buyPrice ?? 0) - (b.buyPrice ?? 0);
+    });
+
+  const groupSelections = buyableGroups.map((group) => {
+    const selection: CartSelection = {
+      ...group,
+      stock: group.amount,
+      mode: "buy",
+    };
+    const buyItem = items.find(
+      (item) =>
+        matchesSelection(item, String(book.id), selection) &&
+        item.selection?.mode === "buy",
+    );
+    const borrowItem = items.find(
+      (item) =>
+        matchesSelection(item, String(book.id), selection) &&
+        item.selection?.mode === "borrow",
+    );
+    const borrowedQty = borrowItem?.quantity || 0;
+    const buyQty = buyItem?.quantity || 0;
+    const maxBuyableStock = Math.max(0, group.amount - borrowedQty);
+    const remaining = Math.max(0, maxBuyableStock - buyQty);
+
+    return {
+      group,
+      selection,
+      buyItem,
+      buyQty,
+      maxBuyableStock,
+      remaining,
+    };
+  });
+
+  const otherBuyItems = items.filter(
+    (item) =>
+      item.bookId === String(book.id) &&
+      item.selection?.mode !== "borrow" &&
+      !groupSelections.some((g) => g.buyItem?.id === item.id),
+  );
+  const otherBuyQty = otherBuyItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+
+  const currentCartQuantity =
+    groupSelections.reduce((sum, g) => sum + g.buyQty, 0) + otherBuyQty;
+  const maxCartQuantity = groupSelections.reduce(
+    (sum, g) => sum + g.maxBuyableStock,
+    0,
+  );
+
+  // Lowest book in stock: new books (low to high), then used books (low to high)
+  const inStockNewGroup = groupSelections.find(
+    (g) => g.group.isNew && g.remaining > 0,
+  );
+  const inStockUsedGroup = groupSelections.find(
+    (g) => !g.group.isNew && g.remaining > 0,
+  );
+  const inStockGroup = inStockNewGroup ?? inStockUsedGroup;
+  const fallbackGroup = groupSelections[groupSelections.length - 1];
+  const activeGroup = inStockGroup ?? fallbackGroup;
+
+  const fallbackPriceInfo = getBookPriceInfo(book);
+  const displayPrice =
+    activeGroup?.group.buyPrice != null
+      ? `$${activeGroup.group.buyPrice.toFixed(2)}`
+      : fallbackPriceInfo.displayPrice;
+  const isUsed = activeGroup
+    ? !activeGroup.group.isNew
+    : fallbackPriceInfo.isUsed;
+
+  const handleQuantityChange = (newVal: number) => {
+    if (newVal > currentCartQuantity) {
+      let delta = newVal - currentCartQuantity;
+      for (const item of groupSelections) {
+        if (delta <= 0) break;
+        if (item.remaining <= 0) continue;
+        const toAdd = Math.min(delta, item.remaining);
+        for (let i = 0; i < toAdd; i++) {
+          add(String(book.id), item.selection);
+        }
+        delta -= toAdd;
+      }
+    } else if (newVal < currentCartQuantity) {
+      let delta = currentCartQuantity - newVal;
+      for (let i = groupSelections.length - 1; i >= 0; i--) {
+        if (delta <= 0) break;
+        const item = groupSelections[i];
+        if (!item.buyItem || item.buyQty <= 0) continue;
+        const toRemove = Math.min(delta, item.buyQty);
+        if (toRemove >= item.buyQty) {
+          remove(item.buyItem.id);
+        } else {
+          updateQuantity(item.buyItem.id, item.buyQty - toRemove);
+        }
+        delta -= toRemove;
+      }
+      if (delta > 0) {
+        for (const item of otherBuyItems) {
+          if (delta <= 0) break;
+          const toRemove = Math.min(delta, item.quantity);
+          if (toRemove >= item.quantity) {
+            remove(item.id);
+          } else {
+            updateQuantity(item.id, item.quantity - toRemove);
+          }
+          delta -= toRemove;
+        }
+      }
+    }
+  };
 
   // Ratings distribution & summary calculations
   const totalReviews =
@@ -134,9 +252,9 @@ function BookDetails({ book }: { book: BookResponse }) {
   const averageRating =
     comments.length > 0
       ? (
-          comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
-          comments.length
-        ).toFixed(1)
+        comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
+        comments.length
+      ).toFixed(1)
       : book.rating != null
         ? Number(book.rating).toFixed(1)
         : "5.0";
@@ -254,9 +372,9 @@ function BookDetails({ book }: { book: BookResponse }) {
           <div className="mt-auto pt-8">
             <div className="flex flex-wrap items-baseline gap-2.5">
               <p className="font-sans text-3xl font-bold text-openbook-900">
-                {priceInfo.displayPrice}
+                {displayPrice}
               </p>
-              {priceInfo.isUsed && (
+              {isUsed && (
                 <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
                   Used
                 </span>
@@ -269,18 +387,17 @@ function BookDetails({ book }: { book: BookResponse }) {
               </Link>
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                disabled={!canAdd}
-                onClick={() => {
-                  if (!canAdd) return;
-                  add(String(book.id), selection);
-                  setAddedCount((count) => count + 1);
-                }}
-                className="disabled:cursor-not-allowed disabled:opacity-50 w-full cursor-pointer rounded-lg bg-openbook-600 px-8 py-3.5 font-semibold text-white transition-colors hover:bg-openbook-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-openbook-600 sm:w-auto"
-              >
-                Add to shopping cart
-              </button>
+              <QuantitySelector
+                quantity={currentCartQuantity}
+                setQuantity={handleQuantityChange}
+                maxQuantity={maxCartQuantity}
+                addText={
+                  maxCartQuantity === 0
+                    ? "Out of stock"
+                    : "Add to shopping cart"
+                }
+                className="w-50"
+              />
               <Link
                 to="/shopping-cart"
                 className="font-semibold text-openbook-600 underline underline-offset-4 text-sm"
@@ -288,10 +405,6 @@ function BookDetails({ book }: { book: BookResponse }) {
                 View cart
               </Link>
             </div>
-            <p role="status" className="mt-3 min-h-6 text-xs text-openbook-600">
-              {addedCount > 0 &&
-                `${addedCount} ${addedCount === 1 ? "copy" : "copies"} of ${book.title} added to your cart.`}
-            </p>
           </div>
         </div>
       </section>
@@ -301,21 +414,19 @@ function BookDetails({ book }: { book: BookResponse }) {
           <nav className="-mb-px flex space-x-8" aria-label="Tabs">
             <button
               onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === "description"
-                  ? "border-openbook-900 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-              }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "description"
+                ? "border-openbook-900 text-openbook-900"
+                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+                }`}
             >
               Description
             </button>
             <button
               onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === "details"
-                  ? "border-openbook-900 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-              }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "details"
+                ? "border-openbook-900 text-openbook-900"
+                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+                }`}
             >
               Product Details
             </button>
@@ -441,11 +552,10 @@ function BookDetails({ book }: { book: BookResponse }) {
 
           {/* Smooth Slide-out Review Form */}
           <div
-            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
-              showReviewForm
-                ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80"
-                : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
-            }`}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${showReviewForm
+              ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80"
+              : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+              }`}
           >
             <div className="overflow-hidden">
               {user ? (
@@ -473,11 +583,10 @@ function BookDetails({ book }: { book: BookResponse }) {
                             aria-label={`Rate ${star} stars`}
                           >
                             <Star
-                              className={`h-6 w-6 ${
-                                star <= commentRating
-                                  ? "fill-amber-400 text-amber-400"
-                                  : "fill-transparent text-neutral-300 stroke-[1.5]"
-                              }`}
+                              className={`h-6 w-6 ${star <= commentRating
+                                ? "fill-amber-400 text-amber-400"
+                                : "fill-transparent text-neutral-300 stroke-[1.5]"
+                                }`}
                             />
                           </button>
                         ))}
@@ -654,11 +763,10 @@ function DistributionStars({ count }: { count: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3 w-3 ${
-            i <= count
-              ? "fill-neutral-500 text-neutral-500"
-              : "fill-transparent text-neutral-300 stroke-[1.5]"
-          }`}
+          className={`h-3 w-3 ${i <= count
+            ? "fill-neutral-500 text-neutral-500"
+            : "fill-transparent text-neutral-300 stroke-[1.5]"
+            }`}
         />
       ))}
     </div>
