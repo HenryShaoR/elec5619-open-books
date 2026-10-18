@@ -323,6 +323,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                           updateQuantity(buyItem.id, newQuant);
                         }}
                         maxQuantity={selection.stock - (borrowItem?.quantity || 0)}
+                        addText="Buy"
                       />
                     </div>
                   </td>
