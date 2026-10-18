@@ -50,6 +50,16 @@ class SellServiceTest {
 	}
 
 	@Test
+	void rejectsNewBookBeforeLookupOrPublishing() {
+		assertThatThrownBy(() -> service.publish(7L,
+				new SellCreateRequest("9780441172719", new BigDecimal("19.95"), true)))
+				.isInstanceOf(SellException.class)
+				.hasMessageContaining("second-hand");
+		verify(bookAdminService, never()).lookupCandidateByIsbn(any());
+		verify(listings, never()).saveAndFlush(any(BookCopy.class));
+	}
+
+	@Test
 	void rejectsEbookIsbnBeforePublishing() {
 		when(formats.classifyIsbn("9780441172719")).thenReturn("EBOOK");
 		assertThatThrownBy(() -> service.publish(7L,
@@ -85,6 +95,7 @@ class SellServiceTest {
 		assertThat(result.id()).isEqualTo(12L);
 		assertThat(result.editionId()).isEqualTo(3L);
 		assertThat(result.price()).isEqualByComparingTo("19.95");
+		assertThat(result.isNew()).isFalse();
 		verify(bookAdminService, never()).add(any(BookRequest.class), any(User.class));
 		verify(listings).saveAndFlush(any(BookCopy.class));
 	}
@@ -104,9 +115,10 @@ class SellServiceTest {
 		});
 
 		SellListingResponse result = service.publish(7L,
-				new SellCreateRequest("9780441172719", new BigDecimal("24.00"), true));
+				new SellCreateRequest("9780441172719", new BigDecimal("24.00"), false));
 
 		assertThat(result.id()).isEqualTo(13L);
+		assertThat(result.isNew()).isFalse();
 		verify(bookAdminService).add(any(BookRequest.class), any(User.class));
 	}
 

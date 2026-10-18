@@ -29,7 +29,6 @@ export interface SellListing {
 export interface SellCreatePayload {
   isbn: string;
   price: number;
-  isNew: boolean;
 }
 
 export function lookupSellBook(isbn: string): Promise<SellCandidate> {

@@ -45,6 +45,9 @@ public class SellService {
 	@Transactional
 	public SellListingResponse publish(Long sellerId, SellCreateRequest request) {
 		User seller = loginService.requireAccount(sellerId);
+		if (request.isNew()) {
+			throw SellException.newBookNotAllowed();
+		}
 		String isbn = normalizeIsbn(request.isbn());
 		requirePhysical(isbn);
 		BookCandidateDto candidate = findCandidate(isbn);
@@ -68,7 +71,7 @@ public class SellService {
 					List.of()), seller));
 
 		BookCopy copy = listings.saveAndFlush(
-				new BookCopy(edition, seller, request.isNew(), request.price(), null));
+				new BookCopy(edition, seller, false, request.price(), null));
 		return SellListingResponse.from(copy);
 	}
 

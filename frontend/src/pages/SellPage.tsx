@@ -28,7 +28,6 @@ export default function SellPage() {
   const [isbn, setIsbn] = useState("");
   const [candidate, setCandidate] = useState<SellCandidate | null>(null);
   const [price, setPrice] = useState("");
-  const [isNew, setIsNew] = useState(false);
   const [listings, setListings] = useState<SellListing[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
   const [lookingUp, setLookingUp] = useState(false);
@@ -93,14 +92,12 @@ export default function SellPage() {
       const listing = await publishListing({
         isbn: candidate.isbn13 || candidate.isbn10 || isbn.trim(),
         price: amount,
-        isNew,
       });
       setListings((current) => [listing, ...current]);
       setNotice(`Your copy of ${listing.title} is now listed for sale.`);
       setCandidate(null);
       setIsbn("");
       setPrice("");
-      setIsNew(false);
     } catch (err) {
       setError(errorMessage(err, "Could not publish your listing."));
     } finally {
@@ -133,7 +130,7 @@ export default function SellPage() {
     return (
       <main className="mx-auto max-w-2xl px-6 py-20 text-center">
         <BookOpen className="mx-auto h-12 w-12 text-openbook-600" />
-        <h1 className="mt-5 font-serif text-4xl font-bold">Sell a book</h1>
+        <h1 className="mt-5 font-serif text-4xl font-bold">Sell a second-hand book</h1>
         <p className="mt-4 text-openbook-600">
           Sign in to list and manage your books.
         </p>
@@ -154,10 +151,10 @@ export default function SellPage() {
           Sell on OpenBooks
         </p>
         <h1 className="mt-2 font-serif text-4xl font-bold text-openbook-900">
-          List a physical book
+          List a second-hand book
         </h1>
         <p className="mt-3 max-w-2xl text-openbook-600">
-          Look up your book by ISBN, set a price, and publish one copy to the
+          Look up your second-hand book by ISBN, set a price, and publish one copy to the
           catalogue.
         </p>
       </div>
@@ -266,29 +263,6 @@ export default function SellPage() {
                     className="w-full rounded-lg border border-openbook-line px-4 py-3 outline-none focus:border-openbook-500"
                   />
                 </div>
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">
-                    Condition
-                  </legend>
-                  <div className="flex gap-5 text-sm">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        checked={!isNew}
-                        onChange={() => setIsNew(false)}
-                      />{" "}
-                      Used
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        checked={isNew}
-                        onChange={() => setIsNew(true)}
-                      />{" "}
-                      New
-                    </label>
-                  </div>
-                </fieldset>
                 <button
                   type="submit"
                   disabled={publishing}

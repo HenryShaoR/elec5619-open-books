@@ -1,6 +1,6 @@
 # Sell module (initial version)
 
-This module lets a signed-in user list one physical copy of a book. It lives in
+This module lets a signed-in user list one second-hand physical copy of a book. It lives in
 `backend/.../bookStore/sell/`, `frontend/src/api/sell.ts`, and
 `frontend/src/pages/SellPage.tsx`. The page is exported for the storefront team to mount.
 
@@ -14,14 +14,14 @@ read-only and needs no sign-in.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/sell/lookup/{isbn}` | Validate ISBN-10/13 and look up local catalogue, then OpenLibrary. |
-| POST | `/api/sell/listings` | Publish one copy. Body: `{ "isbn": "9780441172719", "price": 19.95, "isNew": false }`. Returns the new listing (201). |
+| POST | `/api/sell/listings` | Publish one second-hand copy. Body: `{ "isbn": "9780441172719", "price": 19.95 }`. Returns the new listing (201). An omitted `isNew` defaults to false; `isNew: true` is rejected. |
 | GET | `/api/sell/listings` | List the current user's active and inactive copies. |
 | DELETE | `/api/sell/listings/{id}` | Make only the current user's copy unavailable (204). The row is retained. |
 | GET | `/api/sell/public/editions/{editionId}/listings` | List available physical copies, including each `copyId` as response `id`, for the catalogue/cart. |
 
 `POST` performs its own ISBN lookup, so book metadata cannot be forged by the
 browser. It reuses `BookEdition` for shared metadata and stores ownership,
-condition, and asking price in `BookCopy`. No schema migration is required.
+used condition, and asking price in `BookCopy`. No schema migration is required.
 Available copies already appear in the public catalogue.
 The seller's ISBN input is a search key. The server fills the catalogue edition's
 ISBN from the matched book record and generates a separate ID for the seller's
@@ -49,7 +49,7 @@ listing; the seller does not choose either stored ID.
 
 ## Initial-version limits
 
-- One publish action lists one physical copy. It supports new/used and a buy
+- One publish action lists one second-hand physical copy. It supports a buy
   price; listing edits, photos of a used copy, borrowing, and shipping details
   are not included.
 - Format classification rejects ISBNs recognized as eBooks; unknown Open Library formats are accepted as paper books. New editions use the generic `PHYSICAL` type.

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-/** One physical copy offered by the signed-in seller. */
+/** One second-hand physical copy offered by the signed-in seller. */
 public record SellCreateRequest(
 		@NotBlank String isbn,
 		@NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal price,
