@@ -5,6 +5,7 @@ BACKEND_FILES := $(shell find backend/src backend/gradle backend/build.gradle ba
 all: backend frontend
 
 backend: .backend-built
+	stripe listen --all-snapshot --forward-to localhost:8080/api/webhooks/stripe/platform &
 	docker compose -f backend/docker-compose.yml up --no-deps backend
 
 redis:
