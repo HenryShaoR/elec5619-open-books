@@ -314,11 +314,13 @@ function EditionPrices({ id }: { id: string | undefined }) {
                       <QuantitySelector
                         quantity={buyItem?.quantity || 0}
                         setQuantity={(newQuant) => {
-                          if (buyItem && newQuant < buyItem.quantity) {
-                            updateQuantity(buyItem.id, newQuant);
-                          } else {
-                            add(String(book.id), { ...selection, mode: "buy" });
+                          if (!buyItem) {
+                            for (let i = 0; i < newQuant; i++) {
+                              add(String(book.id), { ...selection, mode: "buy" });
+                            }
+                            return;
                           }
+                          updateQuantity(buyItem.id, newQuant);
                         }}
                         maxQuantity={selection.stock - (borrowItem?.quantity || 0)}
                       />
