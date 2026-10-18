@@ -389,7 +389,6 @@ function BookDetails({ book }: { book: BookResponse }) {
             {book.bookType?.toUpperCase() === "EBOOK" ? (
               <div className="mt-5 rounded-xl border border-openbook-line bg-openbook-50 p-4 text-sm text-openbook-800">
                 {book.price != null && <p>Buy: ${Number(book.price).toFixed(2)}</p>}
-                {book.borrowPrice != null && <p>Borrow: ${Number(book.borrowPrice).toFixed(2)}</p>}
                 <p className="mt-2">eBook checkout and access will be available after the order module is connected.</p>
               </div>
             ) : <div className="mt-5 flex flex-wrap items-center gap-4">

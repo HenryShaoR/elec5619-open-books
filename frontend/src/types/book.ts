@@ -35,7 +35,6 @@ export interface BookResponse {
   isbn13: string | null;
   isbn10: string | null;
   price: number | null;
-  borrowPrice: number | null;
   bookType: string | null;
   pageNumber: number | null;
   description: string | null;

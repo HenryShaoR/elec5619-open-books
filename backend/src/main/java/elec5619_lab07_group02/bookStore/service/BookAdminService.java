@@ -80,11 +80,11 @@ public class BookAdminService {
 			throw BookAdminException.invalidDigitalBook("A valid ISBN-13 is required for an eBook.");
 		}
 		if ("PAPER".equals(formats.classifyIsbn(isbn))) {
-			throw BookAdminException.invalidDigitalBook("This ISBN is a paper book. Use Add Paper Book instead.");
+			throw BookAdminException.invalidDigitalBook("This ISBN is a paper book. Select Paper Book on the Add Book page.");
 		}
 		if (editions.existsByIsbn13(isbn)) throw BookAdminException.isbnAlreadyListed();
-		if (metadata.buyPrice() == null && metadata.rentPrice() == null) {
-			throw BookAdminException.invalidDigitalBook("Enter a buy price, a borrow price, or both.");
+		if (metadata.buyPrice() == null) {
+			throw BookAdminException.invalidDigitalBook("Enter a buy price for the eBook.");
 		}
 		if (epub == null || epub.isEmpty() || epub.getSize() > 25L * 1024 * 1024
 				|| epub.getOriginalFilename() == null
@@ -119,7 +119,6 @@ public class BookAdminService {
 				metadata.publisher(), List.of());
 		BookEdition edition = add(request, adminUser);
 		edition.setUrl(key);
-		edition.setBorrowPrice(metadata.rentPrice());
 		return editions.saveAndFlush(edition);
 	}
 

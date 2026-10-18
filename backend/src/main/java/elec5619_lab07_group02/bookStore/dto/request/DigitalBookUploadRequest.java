@@ -19,5 +19,4 @@ public record DigitalBookUploadRequest(
         String coverImage,
         String publishYear,
         String publisher,
-        @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal buyPrice,
-        @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal rentPrice) {}
+        @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal buyPrice) {}

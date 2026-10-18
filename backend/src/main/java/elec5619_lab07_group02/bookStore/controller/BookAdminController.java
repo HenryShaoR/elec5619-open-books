@@ -81,11 +81,11 @@ public class BookAdminController {
 			@Valid @RequestBody BookRequest book, HttpServletRequest request) {
 		elec5619_lab07_group02.bookStore.model.User admin = adminAccess.require(request);
 		if ("EBOOK".equalsIgnoreCase(book.bookType())) {
-			throw BookAdminException.invalidDigitalBook("Use the eBook upload form to attach an EPUB.");
+			throw BookAdminException.invalidDigitalBook("Select eBook and attach an EPUB on the Add Book page.");
 		}
 		String isbn = BookProviderClient.cleanIsbn(book.isbn13());
 		if (BookProviderClient.isValidIsbn13(isbn) && "EBOOK".equals(bookAdminService.classifyIsbn(isbn))) {
-			throw BookAdminException.invalidDigitalBook("This ISBN is an eBook. Use Add eBook instead.");
+			throw BookAdminException.invalidDigitalBook("This ISBN is an eBook. Select eBook on the Add Book page.");
 		}
 
 		return ResponseEntity.status(HttpStatus.CREATED)

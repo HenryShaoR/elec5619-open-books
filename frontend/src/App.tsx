@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AdminPage from "./pages/admin/AdminPage";
 import AddBookPage from "./pages/admin/AddBookPage";
-import AddEbookPage from "./pages/admin/AddEbookPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
 import PriceViewPage from "./pages/PriceViewPage";
@@ -42,7 +41,7 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="books/add" element={<AddBookPage />} />
-        <Route path="books/add/ebook" element={<AddEbookPage />} />
+        <Route path="books/add/ebook" element={<Navigate to="/admin/books/add?type=ebook" replace />} />
       </Route>
     </Routes>
   );

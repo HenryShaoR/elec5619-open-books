@@ -69,9 +69,6 @@ public class BookEdition {
 	@Column(precision = 10, scale = 2)
 	private BigDecimal price;
 
-	/** Optional digital borrowing price; physical borrowing prices remain on copies. */
-	@Column(name = "borrow_price", precision = 10, scale = 2)
-	private BigDecimal borrowPrice;
 
 	@Column(name = "book_type", length = 20)
 	private String bookType;
@@ -187,14 +184,6 @@ public class BookEdition {
 
 	public void setPrice(BigDecimal price) {
 		this.price = price;
-	}
-
-	public BigDecimal getBorrowPrice() {
-		return borrowPrice;
-	}
-
-	public void setBorrowPrice(BigDecimal borrowPrice) {
-		this.borrowPrice = borrowPrice;
 	}
 
 	public String getBookType() {

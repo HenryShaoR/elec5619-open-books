@@ -53,8 +53,7 @@ class BookAdminDigitalServiceTest {
 
     private static DigitalBookUploadRequest metadata() {
         return new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, "", 120,
-                "Description", "", "2024", "Publisher", new BigDecimal("12.00"),
-                new BigDecimal("3.00"));
+                "Description", "", "2024", "Publisher", new BigDecimal("12.00"));
     }
 
     @Test
@@ -76,6 +75,16 @@ class BookAdminDigitalServiceTest {
     }
 
     @Test
+    void requiresBuyPriceBeforeUploading() {
+        when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
+        var noPrice = new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, "", 120,
+                "Description", "", "2024", "Publisher", null);
+        assertThatThrownBy(() -> service.addDigital(noPrice, null, null))
+                .isInstanceOf(BookAdminException.class).hasMessageContaining("buy price");
+        verify(storage, never()).uploadPrivateBytes(anyString(), any(), anyString());
+    }
+
+    @Test
     void storesDigitalPricesAndPrivateKeyOnOrdinaryEdition() throws Exception {
         when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
         when(storage.isConfigured()).thenReturn(true);
@@ -89,7 +98,6 @@ class BookAdminDigitalServiceTest {
             assertThat(saved.getBookType()).isEqualTo("EBOOK");
             assertThat(saved.getUrl()).startsWith("ebooks/").endsWith(".epub");
             assertThat(saved.getPrice()).isEqualByComparingTo("12.00");
-            assertThat(saved.getBorrowPrice()).isEqualByComparingTo("3.00");
             verify(storage).uploadPrivateBytes(anyString(), any(), anyString());
         } finally {
             TransactionSynchronizationManager.clearSynchronization();

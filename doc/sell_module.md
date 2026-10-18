@@ -23,6 +23,9 @@ read-only and needs no sign-in.
 browser. It reuses `BookEdition` for shared metadata and stores ownership,
 condition, and asking price in `BookCopy`. No schema migration is required.
 Available copies already appear in the public catalogue.
+The seller's ISBN input is a search key. The server fills the catalogue edition's
+ISBN from the matched book record and generates a separate ID for the seller's
+listing; the seller does not choose either stored ID.
 
 ## Ownership and integration
 

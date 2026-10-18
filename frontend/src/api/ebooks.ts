@@ -25,7 +25,6 @@ export interface EbookUploadPayload {
   publishYear: string | null;
   publisher: string | null;
   buyPrice: number | null;
-  rentPrice: number | null;
 }
 
 export async function uploadEbook(

@@ -1,6 +1,5 @@
 export interface PriceableBook {
   price?: number | null;
-  borrowPrice?: number | null;
   availableCopies?: {
     isNew: boolean;
     buyPrice: number | null;
@@ -64,10 +63,6 @@ export function getBookPriceInfo(book: PriceableBook): BookPriceInfo {
     };
   }
 
-  if (book.borrowPrice != null) {
-    const priceNum = Number(book.borrowPrice);
-    return { price: priceNum, isUsed: false, displayPrice: `$${priceNum.toFixed(2)}` };
-  }
 
   return {
     price: null,

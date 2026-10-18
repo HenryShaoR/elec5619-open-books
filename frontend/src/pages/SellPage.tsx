@@ -91,7 +91,7 @@ export default function SellPage() {
     setPublishing(true);
     try {
       const listing = await publishListing({
-        isbn: isbn.trim(),
+        isbn: candidate.isbn13 || candidate.isbn10 || isbn.trim(),
         price: amount,
         isNew,
       });
