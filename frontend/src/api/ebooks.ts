@@ -1,43 +1,17 @@
 import { ApiError, send } from "./auth";
+import type { BookCandidate, BookResponse } from "../types/book";
 
-export interface EbookLookupResponse {
-  title: string;
-  authors: string[];
-  isbn13: string | null;
-  isbn10: string | null;
-  pageNumber: number | null;
-  description: string | null;
-  coverImage: string | null;
-  publishYear: string | null;
-  publisher: string | null;
-  provider: string;
+export interface EbookLookupResponse extends BookCandidate {
   format: "PAPER" | "EBOOK" | "UNKNOWN";
 }
 
-export interface EbookResponse {
-  id: number;
-  title: string;
-  authors: string[];
-  isbn13: string | null;
-  coverImage: string | null;
-  description: string | null;
-  buyPrice: number | null;
-  rentPrice: number | null;
-}
-
-export function lookupEbookIsbn(isbn: string): Promise<EbookLookupResponse> {
-  return send<EbookLookupResponse>(
-    "GET",
-    `/api/admin/ebooks/lookup/${encodeURIComponent(isbn)}`,
-  );
-}
-
-export function listEbooks(): Promise<EbookResponse[]> {
-  return send<EbookResponse[]>("GET", "/api/ebooks");
-}
-
-export function getEbook(id: number | string): Promise<EbookResponse> {
-  return send<EbookResponse>("GET", `/api/ebooks/${id}`);
+export async function lookupEbookIsbn(isbn: string): Promise<EbookLookupResponse> {
+  const encoded = encodeURIComponent(isbn);
+  const [candidate, classification] = await Promise.all([
+    send<BookCandidate>("GET", `/api/admin/books/external/isbn/${encoded}`),
+    send<{ format: EbookLookupResponse["format"] }>("GET", `/api/admin/books/external/format/${encoded}`),
+  ]);
+  return { ...candidate, format: classification.format };
 }
 
 export interface EbookUploadPayload {
@@ -57,7 +31,7 @@ export interface EbookUploadPayload {
 export async function uploadEbook(
   book: EbookUploadPayload,
   epub: File,
-): Promise<EbookResponse> {
+): Promise<BookResponse> {
   const form = new FormData();
   form.append(
     "book",
@@ -66,7 +40,7 @@ export async function uploadEbook(
   form.append("epub", epub);
   let response: Response;
   try {
-    response = await fetch("/api/admin/ebooks", {
+    response = await fetch("/api/admin/books/ebook", {
       method: "POST",
       credentials: "include",
       body: form,
@@ -80,5 +54,5 @@ export async function uploadEbook(
       response.status,
       payload?.message ?? "Could not upload eBook.",
     );
-  return payload as EbookResponse;
+  return payload as BookResponse;
 }

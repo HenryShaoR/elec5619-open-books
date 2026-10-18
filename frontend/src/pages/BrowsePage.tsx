@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
 import { FilterBar } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
@@ -11,6 +11,8 @@ import type { Category, SortKey } from "../types/book";
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
+  const requestedFormat = searchParams.get("format");
+  const format = requestedFormat === "paper" || requestedFormat === "ebook" ? requestedFormat : "all";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
@@ -56,7 +58,10 @@ export default function BrowsePage() {
   }, [query]);
 
   const books = useMemo(() => {
-    return [...allBooks].sort((a, b) => {
+    return allBooks
+      .filter((book) => format === "all" ||
+        (format === "ebook" ? book.bookType?.toUpperCase() === "EBOOK" : book.bookType?.toUpperCase() !== "EBOOK"))
+      .sort((a, b) => {
       const priceInfoA = getBookPriceInfo(a);
       const priceInfoB = getBookPriceInfo(b);
       const priceA =
@@ -80,7 +85,7 @@ export default function BrowsePage() {
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
       }
     });
-  }, [allBooks, sort]);
+  }, [allBooks, sort, format]);
 
   // Pagination calculation (4 rows × 6 columns = 24 books per page)
   const totalItems = books.length;
@@ -104,8 +109,13 @@ export default function BrowsePage() {
     <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <nav aria-label="Book format" className="mb-8 flex gap-2 text-sm font-semibold">
-          <span aria-current="page" className="rounded-full bg-openbook-600 px-4 py-2 text-white">Paper books</span>
-          <Link to="/ebooks" className="rounded-full border border-openbook-line px-4 py-2 text-openbook-600 hover:bg-openbook-100">eBooks</Link>
+          {([ ["all", "All books"], ["paper", "Paper books"], ["ebook", "eBooks"] ] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-current={format === value ? "page" : undefined}
+              className={format === value ? "rounded-full bg-openbook-600 px-4 py-2 text-white" : "rounded-full border border-openbook-line px-4 py-2 text-openbook-600 hover:bg-openbook-100"}
+              onClick={() => { const next = new URLSearchParams(searchParams); if (value === "all") next.delete("format"); else next.set("format", value); next.delete("page"); setSearchParams(next); }}>
+              {label}
+            </button>
+          ))}
         </nav>
         <FilterBar
           category={category}

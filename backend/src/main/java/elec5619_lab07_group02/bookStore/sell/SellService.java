@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
-import elec5619_lab07_group02.bookStore.ebook.EbookFormatService;
+import elec5619_lab07_group02.bookStore.service.BookFormatService;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.User;
@@ -23,10 +23,10 @@ public class SellService {
 	private final BookEditionRepository editions;
 	private final SellListingRepository listings;
 	private final LoginService loginService;
-	private final EbookFormatService formats;
+	private final BookFormatService formats;
 
 	public SellService(BookAdminService bookAdminService, BookEditionRepository editions,
-			SellListingRepository listings, LoginService loginService, EbookFormatService formats) {
+			SellListingRepository listings, LoginService loginService, BookFormatService formats) {
 		this.bookAdminService = bookAdminService;
 		this.editions = editions;
 		this.listings = listings;

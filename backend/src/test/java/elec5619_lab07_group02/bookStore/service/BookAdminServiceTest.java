@@ -56,6 +56,9 @@ class BookAdminServiceTest {
 	@Mock
 	private UserRepository users;
 
+	@Mock
+	private BookFormatService formats;
+
 	private AuthorService authorService;
 	private BookCopyService bookCopyService;
 	private BookAdminService service;
@@ -64,7 +67,7 @@ class BookAdminServiceTest {
 	void setUp() {
 		authorService = new AuthorService(authors);
 		bookCopyService = new BookCopyService(copies);
-		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users);
+		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users, formats);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {

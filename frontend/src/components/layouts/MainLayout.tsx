@@ -80,11 +80,11 @@ export default function MainLayout() {
                   type="search"
                   value={query}
                   onChange={(event) => {
-                    if (event.target.value) {
-                      setSearchParams({ q: event.target.value });
-                    } else {
-                      setSearchParams({});
-                    }
+                    const next = new URLSearchParams(searchParams);
+                    if (event.target.value) next.set("q", event.target.value);
+                    else next.delete("q");
+                    next.delete("page");
+                    setSearchParams(next);
                   }}
                   placeholder="Search books..."
                   className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"

@@ -2,8 +2,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AdminPage from "./pages/admin/AdminPage";
 import AddBookPage from "./pages/admin/AddBookPage";
 import AddEbookPage from "./pages/admin/AddEbookPage";
-import EbookBrowsePage from "./pages/EbookBrowsePage";
-import EbookDetailPage from "./pages/EbookDetailPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
 import PriceViewPage from "./pages/PriceViewPage";
@@ -26,8 +24,7 @@ export default function App() {
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
-        <Route path="/ebooks" element={<EbookBrowsePage />} />
-        <Route path="/ebooks/:id" element={<EbookDetailPage />} />
+        <Route path="/ebooks" element={<Navigate to="/gallery?format=ebook" replace />} />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/checkout/return" element={<PaymentReturnPage />} />

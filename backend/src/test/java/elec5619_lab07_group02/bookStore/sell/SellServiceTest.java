@@ -18,7 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
-import elec5619_lab07_group02.bookStore.ebook.EbookFormatService;
+import elec5619_lab07_group02.bookStore.service.BookFormatService;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.User;
@@ -31,7 +31,7 @@ class SellServiceTest {
 	private BookEditionRepository editions;
 	private SellListingRepository listings;
 	private LoginService loginService;
-	private EbookFormatService formats;
+	private BookFormatService formats;
 	private SellService service;
 	private User seller;
 
@@ -41,7 +41,7 @@ class SellServiceTest {
 		editions = mock(BookEditionRepository.class);
 		listings = mock(SellListingRepository.class);
 		loginService = mock(LoginService.class);
-		formats = mock(EbookFormatService.class);
+		formats = mock(BookFormatService.class);
 		service = new SellService(bookAdminService, editions, listings, loginService, formats);
 		seller = new User("seller@example.com", "hash", "salt", "Seller");
 		ReflectionTestUtils.setField(seller, "id", 7L);

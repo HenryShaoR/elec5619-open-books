@@ -1,31 +1,30 @@
-package elec5619_lab07_group02.bookStore.ebook;
+package elec5619_lab07_group02.bookStore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-import java.util.zip.CRC32;
 
 import org.junit.jupiter.api.Test;
 
-
-class EbookFormatTest {
+class BookFormatServiceTest {
     @Test
-    void classifiesKnownOpenLibraryFormatsWithoutGuessingMissingMetadata() {
-        assertThat(EbookFormatService.classifyFormat("Paperback")).isEqualTo("PAPER");
-        assertThat(EbookFormatService.classifyFormat("Hardcover")).isEqualTo("PAPER");
-        assertThat(EbookFormatService.classifyFormat("eBook")).isEqualTo("EBOOK");
-        assertThat(EbookFormatService.classifyFormat(null)).isEqualTo("UNKNOWN");
+    void classifiesExplicitFormatsWithoutGuessingUnknownMetadata() {
+        assertThat(BookFormatService.classifyFormat("Paperback")).isEqualTo("PAPER");
+        assertThat(BookFormatService.classifyFormat("Hardcover")).isEqualTo("PAPER");
+        assertThat(BookFormatService.classifyFormat("eBook")).isEqualTo("EBOOK");
+        assertThat(BookFormatService.classifyFormat(null)).isEqualTo("UNKNOWN");
     }
 
     @Test
     void acceptsEpubMimetypeAndRejectsOrdinaryZip() throws Exception {
-        assertThat(EbookStorageService.isEpub(archive("application/epub+zip", true))).isTrue();
-        assertThat(EbookStorageService.isEpub(archive("application/zip", true))).isFalse();
-        assertThat(EbookStorageService.isEpub(archive("application/epub+zip", false))).isFalse();
-        assertThat(EbookStorageService.isEpub(new byte[]{1, 2, 3})).isFalse();
+        assertThat(EpubValidator.isEpub(archive("application/epub+zip", true))).isTrue();
+        assertThat(EpubValidator.isEpub(archive("application/zip", true))).isFalse();
+        assertThat(EpubValidator.isEpub(archive("application/epub+zip", false))).isFalse();
+        assertThat(EpubValidator.isEpub(new byte[]{1, 2, 3})).isFalse();
     }
 
     private static byte[] archive(String type, boolean withContainer) throws Exception {

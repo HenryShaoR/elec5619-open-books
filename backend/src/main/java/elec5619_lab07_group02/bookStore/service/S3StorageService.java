@@ -20,6 +20,7 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /**
@@ -172,6 +173,21 @@ public class S3StorageService {
 		// Default to proxy endpoint (/api/books/covers/<filename>)
 		String cleanFilename = key.startsWith("covers/") ? key.substring("covers/".length()) : key;
 		return "/api/books/covers/" + cleanFilename;
+	}
+
+	/** Stores a private object and returns only its key, never a public URL. */
+	public String uploadPrivateBytes(String key, byte[] content, String contentType) {
+		if (!isConfigured()) throw new IllegalStateException("S3 storage is not configured");
+		s3Client.putObject(PutObjectRequest.builder().bucket(bucketName).key(key)
+				.contentType(contentType).build(), RequestBody.fromBytes(content));
+		return key;
+	}
+
+	/** Removes a private object after a failed catalogue update. */
+	public void deletePrivateObject(String key) {
+		if (isConfigured() && key != null) {
+			s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(key).build());
+		}
 	}
 
 	/**

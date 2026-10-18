@@ -17,10 +17,10 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 	@Query("SELECT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE e.isbn13 = :isbn OR e.isbn10 = :isbn")
 	Optional<BookEdition> findByIsbnAny(@Param("isbn") String isbn);
 
-	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.copies c WHERE c.available = true")
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.available = true)")
 	java.util.List<BookEdition> findAvailable(org.springframework.data.domain.Sort sort);
 
-	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.copies c WHERE c.available = true AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE ((e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.available = true)) AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
 	java.util.List<BookEdition> searchAvailable(@Param("search") String search, org.springframework.data.domain.Sort sort);
 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors")

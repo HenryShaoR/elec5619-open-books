@@ -27,7 +27,7 @@ Available copies already appear in the public catalogue.
 ## Ownership and integration
 
 - Sell owns its controller, service, repository, request/response DTOs, error
-  handler, API client, and page. Shared frontend files register `/sell` and its account menu link; shared backend source is unchanged.
+  handler, API client, and page. Shared frontend files register `/sell` and its account menu link. The shared format classifier is used by both Sell and the admin book upload flow.
 - The existing `BookAdminService` is used internally for ISBN lookup and to
   create a missing catalogue edition. The admin HTTP endpoints remain admin
   only.

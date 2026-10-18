@@ -1,25 +1,27 @@
-package elec5619_lab07_group02.bookStore.ebook;
+package elec5619_lab07_group02.bookStore.service;
 
 import java.time.Duration;
 import java.util.Locale;
+
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 
-/** Format check kept inside the eBook module so the shared Open Library client is untouched. */
+/** Classifies an ISBN using the existing catalogue, then Open Library metadata. */
 @Service
-public class EbookFormatService {
+public class BookFormatService {
     private final BookEditionRepository editions;
     private final RestClient openLibrary;
 
-    public EbookFormatService(BookEditionRepository editions) {
+    public BookFormatService(BookEditionRepository editions) {
         this.editions = editions;
         SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(Duration.ofSeconds(5));
         requests.setReadTimeout(Duration.ofSeconds(10));
         this.openLibrary = RestClient.builder().baseUrl("https://openlibrary.org")
-                .requestFactory(requests).defaultHeader("User-Agent", "OpenBooks/1.0 (ebook-module)")
+                .requestFactory(requests).defaultHeader("User-Agent", "OpenBooks/1.0")
                 .build();
     }
 
@@ -47,5 +49,5 @@ public class EbookFormatService {
         return "UNKNOWN";
     }
 
-    public record EditionFormat(String physical_format) {}
+    private record EditionFormat(String physical_format) {}
 }

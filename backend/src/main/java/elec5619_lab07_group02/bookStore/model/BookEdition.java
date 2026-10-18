@@ -69,6 +69,10 @@ public class BookEdition {
 	@Column(precision = 10, scale = 2)
 	private BigDecimal price;
 
+	/** Optional digital borrowing price; physical borrowing prices remain on copies. */
+	@Column(name = "borrow_price", precision = 10, scale = 2)
+	private BigDecimal borrowPrice;
+
 	@Column(name = "book_type", length = 20)
 	private String bookType;
 
@@ -79,6 +83,7 @@ public class BookEdition {
 	@Column(name = "rating_number", nullable = false)
 	private Integer ratingNumber = 0;
 
+	/** Private S3 object key for an EPUB when book_type is EBOOK. */
 	@Column(columnDefinition = "text")
 	private String url;
 
@@ -182,6 +187,14 @@ public class BookEdition {
 
 	public void setPrice(BigDecimal price) {
 		this.price = price;
+	}
+
+	public BigDecimal getBorrowPrice() {
+		return borrowPrice;
+	}
+
+	public void setBorrowPrice(BigDecimal borrowPrice) {
+		this.borrowPrice = borrowPrice;
 	}
 
 	public String getBookType() {
