@@ -7,6 +7,7 @@ import { AdminTableShell } from "../components/admin/AdminTableShell";
 import { useCart } from "../hooks/useCart";
 import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
+import { QuantitySelector } from "../components/QuantitySelector";
 
 type PriceSort = {
   column: "buyPrice" | "rentPrice";
@@ -33,7 +34,6 @@ export default function PriceViewPage() {
 function EditionPrices({ id }: { id: string | undefined }) {
   const [book, setBook] = useState<BookResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
-  const [message, setMessage] = useState("");
   const [condition, setCondition] = useState("all");
   const [borrowing, setBorrowing] = useState("all");
   const [sort, setSort] = useState<PriceSort | null>(null);
@@ -253,12 +253,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
               );
               const stock = remainingStock(items, String(book.id), selection);
               const outOfStock = stock === 0;
-              const addCopy = (mode: "buy" | "borrow") => {
-                add(String(book.id), { ...selection, mode });
-                setMessage(
-                  `${group.isNew ? "New" : "Used"} copy added to cart to ${mode}.`,
-                );
-              };
               return (
                 <tr
                   key={`${group.isNew}|${group.buyPrice}|${group.rentPrice}`}
@@ -283,13 +277,13 @@ function EditionPrices({ id }: { id: string | undefined }) {
                   </td>
                   <td className="px-4 py-3.5 text-center">
                     <span className="inline-flex min-w-7 justify-center rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">
-                      {stock}
+                      {selection.amount}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-center">
                     <div className="mx-auto grid w-max grid-cols-[7rem_7rem_5rem] items-center gap-3">
                       <div>
-                        {group.rentPrice != null && (
+                        {group.rentPrice != null && group.buyPrice != null && (
                           <button
                             type="button"
                             disabled={
@@ -299,11 +293,8 @@ function EditionPrices({ id }: { id: string | undefined }) {
                             onClick={() => {
                               if (borrowItem) {
                                 remove(borrowItem.id);
-                                setMessage(
-                                  "Borrow cancelled. Copy removed from your cart.",
-                                );
                               } else {
-                                addCopy("borrow");
+                                add(String(book.id), { ...selection, mode: "borrow" });
                               }
                             }}
                             title={
@@ -319,57 +310,22 @@ function EditionPrices({ id }: { id: string | undefined }) {
                           </button>
                         )}
                       </div>
-                      {buyItem ? (
-                        <div
-                          role="group"
-                          aria-label="Purchase quantity"
-                          className="grid grid-cols-3 overflow-hidden rounded-lg border border-openbook-line"
-                        >
-                          <button
-                            type="button"
-                            aria-label="Decrease purchase quantity"
-                            onClick={() => {
-                              updateQuantity(buyItem.id, buyItem.quantity - 1);
-                              setMessage(
-                                "One purchase copy removed from your cart.",
-                              );
-                            }}
-                            className="h-9 cursor-pointer text-lg text-openbook-600 hover:bg-openbook-100"
-                          >
-                            −
-                          </button>
-                          <span
-                            aria-live="polite"
-                            className="flex items-center justify-center border-x border-openbook-line text-sm font-semibold text-openbook-900"
-                          >
-                            {buyItem.quantity}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="Increase purchase quantity"
-                            disabled={outOfStock}
-                            onClick={() => addCopy("buy")}
-                            className="h-9 cursor-pointer text-lg text-openbook-600 hover:bg-openbook-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                          >
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={outOfStock || group.buyPrice == null}
-                          onClick={() => addCopy("buy")}
-                          className="h-9 cursor-pointer rounded-lg bg-openbook-600 px-4 text-sm font-semibold text-white hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
-                        >
-                          Buy
-                        </button>
-                      )}
+
+                      <QuantitySelector
+                        quantity={buyItem?.quantity || 0}
+                        setQuantity={(newQuant) => {
+                          if (!buyItem) {
+                            for (let i = 0; i < newQuant; i++) {
+                              add(String(book.id), { ...selection, mode: "buy" });
+                            }
+                            return;
+                          }
+                          updateQuantity(buyItem.id, newQuant);
+                        }}
+                        maxQuantity={selection.stock - (borrowItem?.quantity || 0)}
+                        addText="Buy"
+                      />
                     </div>
-                    {outOfStock && (
-                      <p className="mt-2 text-xs text-openbook-500">
-                        All stock in your cart
-                      </p>
-                    )}
                   </td>
                 </tr>
               );
@@ -377,9 +333,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
           </tbody>
         </table>
       </AdminTableShell>
-      <p role="status" className="mt-4 min-h-6 text-sm text-openbook-600">
-        {message}
-      </p>
     </>
   );
 }

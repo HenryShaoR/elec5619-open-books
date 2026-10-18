@@ -1,6 +1,7 @@
 package elec5619_lab07_group02.bookStore.payments;
 
 import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
+import elec5619_lab07_group02.bookStore.repository.BookReturnRepository;
 
 import java.util.Map;
 import java.time.Instant;
@@ -91,6 +92,26 @@ public class StripeGateway {
                 ? client.v1().refunds().create(RefundCreateParams.builder().setPaymentIntent(r.intentId()).setAmount(r.amount())
                     .putMetadata("refund_request_id", r.id().toString()).build(), options("refund-" + r.id()))
                 : client.v1().refunds().retrieve(r.providerId());
+        return new RefundResult(result.getId(), result.getStatus());
+    }
+    public RefundResult refundBookReturn(BookReturnRepository.ReturnRefund r) throws StripeException {
+        requireConfigured();
+        var result = r.providerId() == null
+                ? client.v1().refunds().create(RefundCreateParams.builder()
+                    .setCharge(r.chargeId()).setAmount(r.refundCents())
+                    .putMetadata("book_return_id", r.id().toString())
+                    .putMetadata("order_id", Long.toString(r.orderId()))
+                    .putMetadata("book_copy_id", Long.toString(r.bookCopyId())).build(),
+                    options("book-return-" + r.id()))
+                : client.v1().refunds().retrieve(r.providerId());
+        if (result.getId() == null || result.getStatus() == null
+                || !java.util.Objects.equals(r.chargeId(), result.getCharge())
+                || !Long.valueOf(r.refundCents()).equals(result.getAmount())
+                || !r.currency().equals(result.getCurrency())
+                || result.getMetadata() == null
+                || !r.id().toString().equals(result.getMetadata().get("book_return_id"))) {
+            throw new IllegalStateException("Stripe refund does not match the recorded book return");
+        }
         return new RefundResult(result.getId(), result.getStatus());
     }
     public VerifiedEvent verify(String payload, String signature) {

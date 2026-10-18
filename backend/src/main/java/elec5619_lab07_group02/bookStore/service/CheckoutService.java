@@ -61,15 +61,17 @@ public class CheckoutService {
             var valid = candidates.stream().filter(BookCopy::isAvailable)
                     .filter(c -> c.getEdition().getId().equals(item.editionId()) && c.isNew() == item.isNew())
                     .filter(c -> !selectedIds.contains(c.getId()))
+                    .filter(c -> !"borrow".equals(item.mode()) || c.getRentPrice() != null)
                     .filter(c -> {
-                        BigDecimal price = "buy".equals(item.mode()) ? c.getBuyPrice() : c.getRentPrice();
+                        BigDecimal price = c.getBuyPrice();
+                        // Borrowing requires the full book price upfront, just like buying.
                         // The client price selects a listing tier; the database supplies the amount charged.
                         return price != null && price.signum() >= 0 && price.compareTo(item.unitPrice()) == 0;
                     }).toList();
             if (valid.size() < item.quantity()) throw new IllegalArgumentException("Insufficient stock or changed price for edition " + item.editionId());
             for (int i = 0; i < item.quantity(); i++) {
                 BookCopy copy = valid.get(i);
-                BigDecimal price = "buy".equals(item.mode()) ? copy.getBuyPrice() : copy.getRentPrice();
+                BigDecimal price = copy.getBuyPrice();
                 selected.add(copy); selectedIds.add(copy.getId()); modes.add(item.mode()); prices.add(price);
                 subtotal = subtotal.add(price);
             }
@@ -84,7 +86,9 @@ public class CheckoutService {
         var lines = new ArrayList<OrderBooks>();
         for (int i = 0; i < selected.size(); i++) {
             var line = new OrderBooks(order, selected.get(i), prices.get(i));
-            line.setTransactionMode(modes.get(i)); lines.add(line); selected.get(i).setAvailable(false);
+            line.setTransactionMode(modes.get(i));
+            if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
+            lines.add(line); selected.get(i).setAvailable(false);
         }
         books.saveAll(lines);
         copies.saveAll(selected);

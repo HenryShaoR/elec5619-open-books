@@ -2,10 +2,12 @@ package elec5619_lab07_group02.bookStore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +44,8 @@ class PurchaseServiceTest {
         when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
         when(books.findByOrder_Id(50L)).thenReturn(List.of(item));
 
-        var history = new PurchaseService(books, orders).getPurchaseOrders(1L);
+        var service = new PurchaseService(books, orders);
+        var history = service.getPurchaseOrders(1L);
 
         assertThat(history).hasSize(1);
         var result = history.getFirst();
@@ -58,5 +61,25 @@ class PurchaseServiceTest {
         assertThat(book.paymentAmount()).isEqualByComparingTo("5.00");
         assertThat(book.orderStatus()).isEqualTo("PAID");
         assertThat(book.transactionMode()).isEqualTo("borrow");
+        assertThat(book.rentPrice()).isEqualByComparingTo("8.00");
+
+        when(orders.findById(50L)).thenReturn(Optional.of(order));
+        assertThat(service.findOrderById(50L)).contains(result);
+
+        item.setTransactionMode("buy");
+        assertThat(service.findOrderById(50L).orElseThrow().books().getFirst().rentPrice()).isNull();
+
+        item.setTransactionMode("borrow");
+        copy.setRentPrice(null);
+        assertThat(service.findOrderById(50L).orElseThrow().books().getFirst().rentPrice()).isNull();
+    }
+
+    @Test
+    void missingOrderDoesNotReadBookLines() {
+        when(orders.findById(999L)).thenReturn(Optional.empty());
+
+        assertThat(new PurchaseService(books, orders).findOrderById(999L)).isEmpty();
+
+        verifyNoInteractions(books);
     }
 }

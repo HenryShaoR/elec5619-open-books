@@ -1,11 +1,14 @@
 export interface PurchaseHistory {
   bookTitle: string;
-  isbn10: string;
+  isbn10: string | null;
   isbn13: string;
   purchaseDate: string;
   paymentAmount: number;
   orderStatus: string;
   transactionMode: "buy" | "borrow";
+  rentPrice: number | null;
+  bookCopyId: number;
+  returnTime: string | null;
 }
 
 export interface PurchaseOrder {

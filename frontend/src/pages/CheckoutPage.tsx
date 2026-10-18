@@ -171,6 +171,21 @@ export default function CheckoutPage() {
                         {" · "}
                         Quantity: {item.quantity}
                       </p>
+                      {item.selection?.mode === "borrow" && (
+                        <p className="mt-2 text-sm text-openbook-600">
+                          Pay the full book price of{" "}
+                          {currency.format(getCartItemPrice(item, item.book))}{" "}
+                          upfront.
+                          {item.selection.rentPrice != null && (
+                            <>
+                              {" "}
+                              Borrowing costs{" "}
+                              {currency.format(item.selection.rentPrice)} per
+                              week.
+                            </>
+                          )}
+                        </p>
+                      )}
                     </div>
 
                     <p className="font-semibold text-openbook-900">

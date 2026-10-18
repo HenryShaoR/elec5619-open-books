@@ -10,6 +10,9 @@ public record PurchaseHistoryResponse(
         Instant purchaseDate,
         BigDecimal paymentAmount,
         String orderStatus,
-        String transactionMode
+        String transactionMode,
+        BigDecimal rentPrice,
+        Long bookCopyId,
+        Instant returnTime
 ) {
 }

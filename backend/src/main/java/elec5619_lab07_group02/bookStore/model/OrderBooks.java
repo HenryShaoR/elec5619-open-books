@@ -39,6 +39,9 @@ public class OrderBooks {
     @Column(name = "actual_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal actualPrice;
 
+    @Column(name = "borrow_rent_price", precision = 10, scale = 2)
+    private BigDecimal borrowRentPrice;
+
     @Column(name = "transaction_mode", nullable = false, length = 10)
     private String transactionMode = "buy";
 
@@ -83,6 +86,14 @@ public class OrderBooks {
 
     public BigDecimal getActualPrice() {
         return actualPrice;
+    }
+
+    public BigDecimal getBorrowRentPrice() {
+        return borrowRentPrice;
+    }
+
+    public void setBorrowRentPrice(BigDecimal borrowRentPrice) {
+        this.borrowRentPrice = borrowRentPrice;
     }
 
     public String getTransactionMode() {

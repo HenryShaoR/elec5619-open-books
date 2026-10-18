@@ -6,6 +6,7 @@ import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo } from "../utils/pricing";
 import { getCartItemPrice } from "../utils/cart";
 import { ShoppingBag } from "lucide-react";
+import { QuantitySelector } from "../components/QuantitySelector";
 
 const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -25,7 +26,7 @@ export default function ShoppingCartPage() {
           setCatalogue(data);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) {
           setLoading(false);
@@ -110,15 +111,15 @@ export default function ShoppingCartPage() {
                 const priceInfo = getBookPriceInfo(book);
                 const itemPrice = getCartItemPrice(item, book);
                 const isBorrow = selection?.mode === "borrow";
+                console.log(item)
 
                 return (
                   <article
                     key={id}
-                    className={`grid gap-4 border-b border-openbook-line pb-5 ${
-                      isBorrow
-                        ? "sm:grid-cols-[96px_minmax(0,1fr)]"
-                        : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
-                    }`}
+                    className={`grid gap-4 border-b border-openbook-line pb-5 ${isBorrow
+                      ? "sm:grid-cols-[96px_minmax(0,1fr)]"
+                      : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
+                      }`}
                   >
                     {/* Book Cover Thumbnail */}
                     <div className="h-36 w-24 overflow-hidden rounded-lg border border-openbook-line bg-openbook-50 flex items-center justify-center shadow-xs">
@@ -167,7 +168,6 @@ export default function ShoppingCartPage() {
                       <div className="mt-3 flex items-center gap-2">
                         <p className="text-lg font-bold text-openbook-900">
                           {currency.format(itemPrice)}
-                          {isBorrow && "/week"}
                         </p>
                         {(selection ? !selection.isNew : priceInfo.isUsed) && (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
@@ -175,6 +175,19 @@ export default function ShoppingCartPage() {
                           </span>
                         )}
                       </div>
+                      {isBorrow && (
+                        <p className="mt-2 text-sm text-openbook-600">
+                          Pay the full book price of{" "}
+                          {currency.format(itemPrice)} upfront.
+                          {selection?.rentPrice != null && (
+                            <>
+                              {" "}
+                              Borrowing costs{" "}
+                              {currency.format(selection.rentPrice)} per week.
+                            </>
+                          )}
+                        </p>
+                      )}
                       {isBorrow && (
                         <button
                           type="button"
@@ -188,27 +201,11 @@ export default function ShoppingCartPage() {
 
                     {!isBorrow && (
                       <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end">
-                        <div className="flex items-center rounded-lg border border-openbook-line">
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(id, quantity - 1)}
-                            className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                            aria-label={`Decrease quantity of ${book.title}`}
-                          >
-                            -
-                          </button>
-                          <span className="flex h-10 min-w-10 items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
-                            {quantity}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(id, quantity + 1)}
-                            className="h-10 w-10 cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
-                            aria-label={`Increase quantity of ${book.title}`}
-                          >
-                            +
-                          </button>
-                        </div>
+                        <QuantitySelector
+                          quantity={quantity}
+                          setQuantity={(q) => updateQuantity(id, q)}
+                          maxQuantity={book.availableCopies.find(c => c.isNew === !isBorrow && c.buyPrice === priceInfo.price)?.amount}
+                        />
 
                         <div className="text-right">
                           <p className="font-semibold text-openbook-900">

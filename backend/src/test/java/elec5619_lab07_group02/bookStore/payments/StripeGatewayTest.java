@@ -1,10 +1,12 @@
 package elec5619_lab07_group02.bookStore.payments;
 
 import elec5619_lab07_group02.bookStore.repository.PaymentRepository;
+import elec5619_lab07_group02.bookStore.repository.BookReturnRepository;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -116,5 +118,45 @@ class StripeGatewayTest {
     @Test void liveModeMustMatchBackendKey() {
         var gateway = new StripeGateway(new StripeClient("sk_test_dummy"), "sk_test_dummy", "whsec_test", true);
         assertThatThrownBy(gateway::requireConfigured).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test void bookReturnUsesExactChargePartialAmountAndStableIdempotencyKey() throws Exception {
+        var id = UUID.randomUUID();
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response("""
+            {"id":"re_return","object":"refund","charge":"ch_paid","amount":1500,
+             "currency":"aud","livemode":false,"status":"pending","metadata":{"book_return_id":"%s"}}
+            """.formatted(id)));
+        var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
+        var gateway = new StripeGateway(client, "sk_test_dummy", "whsec_test", false);
+        var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
+                new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", null,
+                "PROCESSING", 1, Instant.now());
+
+        assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("pending");
+        var request = ArgumentCaptor.forClass(StripeRequest.class);
+        verify(http).requestWithRetries(request.capture());
+        assertThat(request.getValue().options().getIdempotencyKey()).isEqualTo("book-return-" + id);
+        assertThat(request.getValue().params()).containsEntry("charge", "ch_paid").containsEntry("amount", 1500L);
+    }
+
+    @Test void pendingBookReturnRefundIsRetrievedInsteadOfCreatedAgain() throws Exception {
+        var id = UUID.randomUUID();
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response("""
+            {"id":"re_return","object":"refund","charge":"ch_paid","amount":1500,
+             "currency":"aud","livemode":false,"status":"succeeded","metadata":{"book_return_id":"%s"}}
+            """.formatted(id)));
+        var gateway = new StripeGateway(StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build(),
+                "sk_test_dummy", "whsec_test", false);
+        var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
+                new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", "re_return",
+                "PROCESSING", 2, Instant.now());
+
+        assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("succeeded");
+        var request = ArgumentCaptor.forClass(StripeRequest.class);
+        verify(http).requestWithRetries(request.capture());
+        assertThat(request.getValue().method().name()).isEqualTo("GET");
+        assertThat(request.getValue().url().toString()).endsWith("/v1/refunds/re_return");
     }
 }
