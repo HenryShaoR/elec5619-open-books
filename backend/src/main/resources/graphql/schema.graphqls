@@ -1,0 +1,43 @@
+type Query {
+    bookById(id: ID!): Book
+    books(search: String): [Book!]!
+    booksByIds(ids: [ID!]!): [Book!]!
+}
+
+type Book {
+    id: ID!
+    title: String!
+    authors: [String!]!
+    isbn13: String
+    isbn10: String
+    price: Float
+    bookType: String
+    pageNumber: Int
+    description: String
+    coverImage: String
+    rating: Float
+    ratingNumber: Int
+    createdAt: String
+    publisher: String
+    publishDate: String
+    availableCopies: [AvailableCopyGroup!]!
+    recommendations: [Book!]!
+    comments: [Comment!]!
+}
+
+type AvailableCopyGroup {
+    isNew: Boolean!
+    buyPrice: Float
+    rentPrice: Float
+    isPlatformUpload: Boolean!
+    amount: Int!
+}
+
+type Comment {
+    id: ID!
+    userId: ID
+    userName: String!
+    rating: Int!
+    text: String!
+    createdAt: String!
+}

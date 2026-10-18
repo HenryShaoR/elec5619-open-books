@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { fetchBooks, type BookResponse } from "../api/books";
+import { fetchBooksByIds, type BookResponse } from "../api/books";
 import {
   submitCheckout,
   readCheckoutDraft,
@@ -21,14 +21,34 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
 
   const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
+  const bookIdsKey = useMemo(
+    () =>
+      Array.from(new Set(items.map((item) => item.bookId)))
+        .sort()
+        .join(","),
+    [items],
+  );
+  const [prevBookIdsKey, setPrevBookIdsKey] = useState(bookIdsKey);
+  const [loading, setLoading] = useState(Boolean(bookIdsKey));
 
-    fetchBooks()
+  if (bookIdsKey !== prevBookIdsKey) {
+    setPrevBookIdsKey(bookIdsKey);
+    setLoading(Boolean(bookIdsKey));
+    if (!bookIdsKey) {
+      setCatalogue([]);
+    }
+  }
+
+  useEffect(() => {
+    if (!bookIdsKey) return;
+
+    let active = true;
+    const ids = bookIdsKey.split(",");
+
+    fetchBooksByIds(ids)
       .then((data) => {
         if (active) setCatalogue(data);
       })
@@ -44,7 +64,7 @@ export default function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [bookIdsKey]);
 
   // Include both Buy and Borrow items.
   const cartBooks = items

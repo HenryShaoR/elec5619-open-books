@@ -294,7 +294,10 @@ function EditionPrices({ id }: { id: string | undefined }) {
                               if (borrowItem) {
                                 remove(borrowItem.id);
                               } else {
-                                add(String(book.id), { ...selection, mode: "borrow" });
+                                add(String(book.id), {
+                                  ...selection,
+                                  mode: "borrow",
+                                });
                               }
                             }}
                             title={
@@ -316,13 +319,18 @@ function EditionPrices({ id }: { id: string | undefined }) {
                         setQuantity={(newQuant) => {
                           if (!buyItem) {
                             for (let i = 0; i < newQuant; i++) {
-                              add(String(book.id), { ...selection, mode: "buy" });
+                              add(String(book.id), {
+                                ...selection,
+                                mode: "buy",
+                              });
                             }
                             return;
                           }
                           updateQuantity(buyItem.id, newQuant);
                         }}
-                        maxQuantity={selection.stock - (borrowItem?.quantity || 0)}
+                        maxQuantity={
+                          selection.stock - (borrowItem?.quantity || 0)
+                        }
                         addText="Buy"
                       />
                     </div>

@@ -1,0 +1,125 @@
+package elec5619_lab07_group02.bookStore.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
+import elec5619_lab07_group02.bookStore.dto.response.CommentResponse;
+import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.Comment;
+import elec5619_lab07_group02.bookStore.model.User;
+import elec5619_lab07_group02.bookStore.service.BookService;
+import elec5619_lab07_group02.bookStore.service.CommentService;
+
+class BookGraphQLControllerTest {
+
+	private BookService bookService;
+	private CommentService commentService;
+	private BookGraphQLController controller;
+
+	@BeforeEach
+	void setUp() {
+		bookService = mock(BookService.class);
+		commentService = mock(CommentService.class);
+		controller = new BookGraphQLController(bookService, commentService);
+	}
+
+	@Test
+	void booksReturnsBooksFromService() {
+		BookEdition edition = new BookEdition("Clean Code");
+		edition.setPrice(new BigDecimal("35.50"));
+		when(bookService.listAll("Clean")).thenReturn(List.of(edition));
+
+		List<BookResponse> responses = controller.books("Clean");
+
+		assertThat(responses).hasSize(1);
+		assertThat(responses.get(0).title()).isEqualTo("Clean Code");
+		assertThat(responses.get(0).price()).isEqualByComparingTo("35.50");
+	}
+
+	@Test
+	void bookByIdReturnsBookWithRecommendationsWhenPresent() {
+		BookEdition edition = new BookEdition("The Pragmatic Programmer");
+		org.springframework.test.util.ReflectionTestUtils.setField(edition, "id", 42L);
+
+		BookEdition rec1 = new BookEdition("Clean Architecture");
+		org.springframework.test.util.ReflectionTestUtils.setField(rec1, "id", 43L);
+
+		when(bookService.findById(42L)).thenReturn(Optional.of(edition));
+		when(bookService.listAll(null)).thenReturn(List.of(edition, rec1));
+
+		BookResponse response = controller.bookById(42L);
+
+		assertThat(response).isNotNull();
+		assertThat(response.id()).isEqualTo(42L);
+		assertThat(response.title()).isEqualTo("The Pragmatic Programmer");
+		assertThat(response.recommendations()).hasSize(1);
+		assertThat(response.recommendations().get(0).id()).isEqualTo(43L);
+		assertThat(response.recommendations().get(0).title()).isEqualTo("Clean Architecture");
+	}
+
+	@Test
+	void bookByIdReturnsNullWhenAbsent() {
+		when(bookService.findById(999L)).thenReturn(Optional.empty());
+
+		BookResponse response = controller.bookById(999L);
+
+		assertThat(response).isNull();
+	}
+
+	@Test
+	void booksByIdsReturnsRequestedBooks() {
+		BookEdition b1 = new BookEdition("Book 1");
+		org.springframework.test.util.ReflectionTestUtils.setField(b1, "id", 1L);
+		BookEdition b2 = new BookEdition("Book 2");
+		org.springframework.test.util.ReflectionTestUtils.setField(b2, "id", 2L);
+
+		when(bookService.findAllById(List.of(1L, 2L))).thenReturn(List.of(b1, b2));
+
+		List<BookResponse> responses = controller.booksByIds(List.of(1L, 2L));
+
+		assertThat(responses).hasSize(2);
+		assertThat(responses.get(0).title()).isEqualTo("Book 1");
+		assertThat(responses.get(1).title()).isEqualTo("Book 2");
+	}
+
+	@Test
+	void booksByIdsReturnsEmptyWhenIdsNullOrEmpty() {
+		assertThat(controller.booksByIds(null)).isEmpty();
+		assertThat(controller.booksByIds(List.of())).isEmpty();
+	}
+
+	@Test
+	void commentsReturnsCommentsForBook() {
+		BookResponse book = new BookResponse(
+				10L, "Sample Book", List.of("Author"), null, null, null, null, null,
+				null, null, null, 0, null, null, null, List.of(), List.of());
+
+		BookEdition edition = new BookEdition("Sample Book");
+		org.springframework.test.util.ReflectionTestUtils.setField(edition, "id", 10L);
+
+		User user = new User("reader@test.com", "h", "s", "reader_one");
+		org.springframework.test.util.ReflectionTestUtils.setField(user, "id", 201L);
+
+		Comment comment = new Comment(edition, user, 5, "Great read!");
+		org.springframework.test.util.ReflectionTestUtils.setField(comment, "id", 101L);
+
+		when(commentService.getCommentsByEdition(10L)).thenReturn(List.of(comment));
+
+		List<CommentResponse> comments = controller.comments(book);
+
+		assertThat(comments).hasSize(1);
+		assertThat(comments.get(0).id()).isEqualTo(101L);
+		assertThat(comments.get(0).text()).isEqualTo("Great read!");
+		assertThat(comments.get(0).rating()).isEqualTo(5);
+		assertThat(comments.get(0).userName()).isEqualTo("reader_one");
+	}
+}

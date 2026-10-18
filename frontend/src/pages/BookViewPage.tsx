@@ -107,7 +107,9 @@ function BookDetails({ book }: { book: BookResponse }) {
     "description",
   );
 
-  const [comments, setComments] = useState<CommentResponse[]>([]);
+  const [comments, setComments] = useState<CommentResponse[]>(
+    book.comments || [],
+  );
   const [commentText, setCommentText] = useState("");
   const [commentRating, setCommentRating] = useState(5);
   const [submitting, setSubmitting] = useState(false);
@@ -119,8 +121,10 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    fetchComments(book.id).then(setComments).catch(console.error);
-  }, [book.id]);
+    if (!book.comments) {
+      fetchComments(book.id).then(setComments).catch(console.error);
+    }
+  }, [book.id, book.comments]);
 
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
@@ -252,9 +256,9 @@ function BookDetails({ book }: { book: BookResponse }) {
   const averageRating =
     comments.length > 0
       ? (
-        comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
-        comments.length
-      ).toFixed(1)
+          comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
+          comments.length
+        ).toFixed(1)
       : book.rating != null
         ? Number(book.rating).toFixed(1)
         : "5.0";
@@ -414,19 +418,21 @@ function BookDetails({ book }: { book: BookResponse }) {
           <nav className="-mb-px flex space-x-8" aria-label="Tabs">
             <button
               onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "description"
-                ? "border-openbook-900 text-openbook-900"
-                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-                }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === "description"
+                  ? "border-openbook-900 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
             >
               Description
             </button>
             <button
               onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "details"
-                ? "border-openbook-900 text-openbook-900"
-                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-                }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === "details"
+                  ? "border-openbook-900 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
             >
               Product Details
             </button>
@@ -552,10 +558,11 @@ function BookDetails({ book }: { book: BookResponse }) {
 
           {/* Smooth Slide-out Review Form */}
           <div
-            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${showReviewForm
-              ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80"
-              : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
-              }`}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
+              showReviewForm
+                ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80"
+                : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+            }`}
           >
             <div className="overflow-hidden">
               {user ? (
@@ -583,10 +590,11 @@ function BookDetails({ book }: { book: BookResponse }) {
                             aria-label={`Rate ${star} stars`}
                           >
                             <Star
-                              className={`h-6 w-6 ${star <= commentRating
-                                ? "fill-amber-400 text-amber-400"
-                                : "fill-transparent text-neutral-300 stroke-[1.5]"
-                                }`}
+                              className={`h-6 w-6 ${
+                                star <= commentRating
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "fill-transparent text-neutral-300 stroke-[1.5]"
+                              }`}
                             />
                           </button>
                         ))}
@@ -763,10 +771,11 @@ function DistributionStars({ count }: { count: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3 w-3 ${i <= count
-            ? "fill-neutral-500 text-neutral-500"
-            : "fill-transparent text-neutral-300 stroke-[1.5]"
-            }`}
+          className={`h-3 w-3 ${
+            i <= count
+              ? "fill-neutral-500 text-neutral-500"
+              : "fill-transparent text-neutral-300 stroke-[1.5]"
+          }`}
         />
       ))}
     </div>

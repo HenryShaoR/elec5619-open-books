@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loading } from "../components/Loading";
-import { fetchBooks, type BookResponse } from "../api/books";
+import { fetchBooksByIds, type BookResponse } from "../api/books";
 import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo } from "../utils/pricing";
 import { getCartItemPrice } from "../utils/cart";
@@ -16,11 +16,32 @@ const currency = new Intl.NumberFormat("en-AU", {
 export default function ShoppingCartPage() {
   const { items, count, updateQuantity, remove, clear } = useCart();
   const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const bookIdsKey = useMemo(
+    () =>
+      Array.from(new Set(items.map((item) => item.bookId)))
+        .sort()
+        .join(","),
+    [items],
+  );
+  const [prevBookIdsKey, setPrevBookIdsKey] = useState(bookIdsKey);
+  const [loading, setLoading] = useState(Boolean(bookIdsKey));
+
+  if (bookIdsKey !== prevBookIdsKey) {
+    setPrevBookIdsKey(bookIdsKey);
+    setLoading(Boolean(bookIdsKey));
+    if (!bookIdsKey) {
+      setCatalogue([]);
+    }
+  }
 
   useEffect(() => {
+    if (!bookIdsKey) return;
+
     let active = true;
-    fetchBooks()
+    const ids = bookIdsKey.split(",");
+
+    fetchBooksByIds(ids)
       .then((data) => {
         if (active) {
           setCatalogue(data);
@@ -36,7 +57,7 @@ export default function ShoppingCartPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [bookIdsKey]);
 
   const cartBooks = items
     .map((item) => {
@@ -111,14 +132,13 @@ export default function ShoppingCartPage() {
                 const priceInfo = getBookPriceInfo(book);
                 const itemPrice = getCartItemPrice(item, book);
                 const isBorrow = selection?.mode === "borrow";
-                console.log(item)
 
                 return (
                   <article
                     key={id}
                     className={`grid gap-4 border-b border-openbook-line pb-5 ${isBorrow
-                      ? "sm:grid-cols-[96px_minmax(0,1fr)]"
-                      : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
+                        ? "sm:grid-cols-[96px_minmax(0,1fr)]"
+                        : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
                       }`}
                   >
                     {/* Book Cover Thumbnail */}
@@ -204,7 +224,13 @@ export default function ShoppingCartPage() {
                         <QuantitySelector
                           quantity={quantity}
                           setQuantity={(q) => updateQuantity(id, q)}
-                          maxQuantity={book.availableCopies.find(c => c.isNew === !isBorrow && c.buyPrice === priceInfo.price)?.amount}
+                          maxQuantity={
+                            book.availableCopies?.find(
+                              (c) =>
+                                c.isNew === selection?.isNew &&
+                                c.buyPrice === priceInfo.price,
+                            )?.amount
+                          }
                         />
 
                         <div className="text-right">
