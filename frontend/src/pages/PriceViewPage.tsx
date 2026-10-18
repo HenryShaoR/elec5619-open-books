@@ -34,7 +34,6 @@ export default function PriceViewPage() {
 function EditionPrices({ id }: { id: string | undefined }) {
   const [book, setBook] = useState<BookResponse | null>(null);
   const [loading, setLoading] = useState(Boolean(id));
-  const [message, setMessage] = useState("");
   const [condition, setCondition] = useState("all");
   const [borrowing, setBorrowing] = useState("all");
   const [sort, setSort] = useState<PriceSort | null>(null);
@@ -254,12 +253,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
               );
               const stock = remainingStock(items, String(book.id), selection);
               const outOfStock = stock === 0;
-              const addCopy = (mode: "buy" | "borrow") => {
-                add(String(book.id), { ...selection, mode });
-                setMessage(
-                  `${group.isNew ? "New" : "Used"} copy added to cart to ${mode}.`,
-                );
-              };
               return (
                 <tr
                   key={`${group.isNew}|${group.buyPrice}|${group.rentPrice}`}
@@ -284,7 +277,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                   </td>
                   <td className="px-4 py-3.5 text-center">
                     <span className="inline-flex min-w-7 justify-center rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">
-                      {stock}
+                      {selection.amount}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-center">
@@ -300,11 +293,8 @@ function EditionPrices({ id }: { id: string | undefined }) {
                             onClick={() => {
                               if (borrowItem) {
                                 remove(borrowItem.id);
-                                setMessage(
-                                  "Borrow cancelled. Copy removed from your cart.",
-                                );
                               } else {
-                                addCopy("borrow");
+                                add(String(book.id), { ...selection, mode: "borrow" });
                               }
                             }}
                             title={
@@ -327,10 +317,10 @@ function EditionPrices({ id }: { id: string | undefined }) {
                           if (buyItem && newQuant < buyItem.quantity) {
                             updateQuantity(buyItem.id, newQuant);
                           } else {
-                            addCopy("buy");
+                            add(String(book.id), { ...selection, mode: "buy" });
                           }
                         }}
-                        maxQuantity={selection.stock}
+                        maxQuantity={selection.stock - (borrowItem?.quantity || 0)}
                       />
                     </div>
                   </td>
@@ -340,9 +330,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
           </tbody>
         </table>
       </AdminTableShell>
-      <p role="status" className="mt-4 min-h-6 text-sm text-openbook-600">
-        {message}
-      </p>
     </>
   );
 }
