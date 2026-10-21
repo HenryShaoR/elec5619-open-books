@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookCard } from "../components/BookCard";
-import { FilterBar } from "../components/FilterBar";
+import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooks, type BookResponse } from "../api/books";
 import { getBookPriceInfo } from "../utils/pricing";
-import type { Category, SortKey } from "../types/book";
+import type { SortKey } from "../types/book";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
+  const requestedFormat = searchParams.get("format");
+  const format: BookTypeFilter = requestedFormat === "paper" || requestedFormat === "ebook" ? requestedFormat : "all";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
   const PAGE_SIZE = 24; // 6 books per row × 4 rows = 24 per page
-  const [category, setCategory] = useState<Category | "All">("All");
   const [sort, setSort] = useState<SortKey>("top-rated");
 
   const [prevQuery, setPrevQuery] = useState(query);
@@ -56,7 +57,10 @@ export default function BrowsePage() {
   }, [query]);
 
   const books = useMemo(() => {
-    return [...allBooks].sort((a, b) => {
+    return allBooks
+      .filter((book) => format === "all" ||
+        (format === "ebook" ? book.bookType?.toUpperCase() === "EBOOK" : book.bookType?.toUpperCase() !== "EBOOK"))
+      .sort((a, b) => {
       const priceInfoA = getBookPriceInfo(a);
       const priceInfoB = getBookPriceInfo(b);
       const priceA =
@@ -80,7 +84,7 @@ export default function BrowsePage() {
           return (b.rating ?? 5.0) - (a.rating ?? 5.0);
       }
     });
-  }, [allBooks, sort]);
+  }, [allBooks, sort, format]);
 
   // Pagination calculation (4 rows × 6 columns = 24 books per page)
   const totalItems = books.length;
@@ -100,12 +104,20 @@ export default function BrowsePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleBookTypeChange = (bookType: BookTypeFilter) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (bookType === "all") nextParams.delete("format");
+    else nextParams.set("format", bookType);
+    nextParams.delete("page");
+    setSearchParams(nextParams);
+  };
+
   return (
     <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar
-          category={category}
-          onCategoryChange={setCategory}
+          bookType={format}
+          onBookTypeChange={handleBookTypeChange}
           sort={sort}
           onSortChange={setSort}
         />
@@ -132,13 +144,13 @@ export default function BrowsePage() {
             <p className="text-lg font-semibold text-openbook-900">
               {allBooks.length === 0
                 ? "No books in the catalogue yet"
-                : "No books match your search"}
+                : "No books match this book type or search"}
             </p>
             <p className="mt-2 text-sm text-openbook-600">
               {allBooks.length === 0 ? (
                 <>No books available right now.</>
               ) : (
-                "Try searching for another title, author, or ISBN."
+                "Try another book type, title, author, or ISBN."
               )}
             </p>
           </div>

@@ -1,40 +1,46 @@
-import { CATEGORIES } from "../data/books";
 import { SORT_OPTIONS } from "../data/sortOptions";
-import type { Category, SortKey } from "../types/book";
+import type { SortKey } from "../types/book";
 import { ChevronDownIcon } from "lucide-react";
 
+export type BookTypeFilter = "all" | "paper" | "ebook";
+
 interface FilterBarProps {
-  category: Category | "All";
-  onCategoryChange: (category: Category | "All") => void;
+  bookType: BookTypeFilter;
+  onBookTypeChange: (bookType: BookTypeFilter) => void;
   sort: SortKey;
   onSortChange: (sort: SortKey) => void;
 }
 
 export function FilterBar({
-  category,
-  onCategoryChange,
+  bookType,
+  onBookTypeChange,
   sort,
   onSortChange,
 }: FilterBarProps) {
-  const options: (Category | "All")[] = ["All", ...CATEGORIES];
+  const options: { value: BookTypeFilter; label: string }[] = [
+    { value: "all", label: "All books" },
+    { value: "paper", label: "Paper books" },
+    { value: "ebook", label: "eBooks" },
+  ];
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex flex-wrap items-center gap-3">
         {options.map((option) => {
-          const active = option === category;
+          const active = option.value === bookType;
           return (
             <button
-              key={option}
+              key={option.value}
               type="button"
-              onClick={() => onCategoryChange(option)}
+              aria-pressed={active}
+              onClick={() => onBookTypeChange(option.value)}
               className={`cursor-pointer rounded-full border px-5 py-2 text-[15px] font-medium transition-colors ${
                 active
                   ? "border-openbook-600 bg-openbook-600 text-white"
                   : "border-openbook-line bg-white text-openbook-900 hover:border-openbook-400"
               }`}
             >
-              {option}
+              {option.label}
             </button>
           );
         })}

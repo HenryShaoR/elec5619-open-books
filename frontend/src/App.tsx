@@ -11,6 +11,7 @@ import CheckoutPage from "./pages/CheckoutPage";
 import PaymentReturnPage from "./pages/PaymentReturnPage";
 import PurchaseHistoryPage from "./pages/PurchaseHistoryPage";
 import SignInPage from "./pages/SignInPage";
+import SellPage from "./pages/SellPage";
 import MainLayout from "./components/layouts/MainLayout";
 import AuthLayout from "./components/layouts/AuthLayout";
 import AdminLayout from "./components/layouts/AdminLayout";
@@ -22,10 +23,12 @@ export default function App() {
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
+        <Route path="/ebooks" element={<Navigate to="/gallery?format=ebook" replace />} />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/checkout/return" element={<PaymentReturnPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
+        <Route path="/sell" element={<SellPage />} />
         <Route path="*" element={<Navigate to="/gallery" replace />} />
       </Route>
 
@@ -38,6 +41,7 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="books/add" element={<AddBookPage />} />
+        <Route path="books/add/ebook" element={<Navigate to="/admin/books/add?type=ebook" replace />} />
       </Route>
     </Routes>
   );

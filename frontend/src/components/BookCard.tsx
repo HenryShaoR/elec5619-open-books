@@ -106,7 +106,7 @@ export function BookCard({
                 )}
               </div>
             </div>
-            <button
+            {book.bookType?.toUpperCase() !== "EBOOK" && <button
               type="button"
               disabled={!canAdd}
               onClick={(e) => {
@@ -119,7 +119,7 @@ export function BookCard({
               className="disabled:cursor-not-allowed disabled:opacity-50 relative z-10 cursor-pointer rounded-lg bg-openbook-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-openbook-600 transition-colors hover:bg-openbook-600 hover:text-white"
             >
               + Cart
-            </button>
+            </button>}
           </div>
         )}
       </div>

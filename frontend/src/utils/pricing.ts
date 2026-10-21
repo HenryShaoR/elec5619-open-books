@@ -63,6 +63,7 @@ export function getBookPriceInfo(book: PriceableBook): BookPriceInfo {
     };
   }
 
+
   return {
     price: null,
     isUsed: false,

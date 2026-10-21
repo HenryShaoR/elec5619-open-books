@@ -25,6 +25,15 @@ public class BookAdminException extends RuntimeException {
 				HttpStatus.CONFLICT, "That ISBN is already in the catalogue.");
 	}
 
+	public static BookAdminException invalidDigitalBook(String message) {
+		return new BookAdminException(HttpStatus.BAD_REQUEST, message);
+	}
+
+	public static BookAdminException storageUnavailable() {
+		return new BookAdminException(HttpStatus.SERVICE_UNAVAILABLE,
+				"Private book storage is not configured.");
+	}
+
 	/**
 	 * book_copies references an edition with no ON DELETE rule, so the database
 	 * refuses rather than orphaning somebody's listing. Say so plainly instead

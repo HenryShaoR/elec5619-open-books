@@ -2,6 +2,9 @@ package elec5619_lab07_group02.bookStore.service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.io.IOException;
+import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,8 +12,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
@@ -37,6 +44,7 @@ public class BookAdminService {
 	private final BookProviderClient bookProviderClient;
 	private final S3StorageService s3StorageService;
 	private final UserRepository users;
+	private final BookFormatService formats;
 
 	public BookAdminService(
 			BookEditionRepository editions,
@@ -44,13 +52,74 @@ public class BookAdminService {
 			AuthorService authorService,
 			BookProviderClient bookProviderClient,
 			S3StorageService s3StorageService,
-			UserRepository users) {
+			UserRepository users,
+			BookFormatService formats) {
 		this.editions = editions;
 		this.bookCopyService = bookCopyService;
 		this.authorService = authorService;
 		this.bookProviderClient = bookProviderClient;
 		this.s3StorageService = s3StorageService;
 		this.users = users;
+		this.formats = formats;
+	}
+
+	@Transactional(readOnly = true)
+	public String classifyIsbn(String rawIsbn) {
+		String isbn = BookProviderClient.cleanIsbn(rawIsbn);
+		if (!BookProviderClient.isValidIsbn10(isbn) && !BookProviderClient.isValidIsbn13(isbn)) {
+			throw BookAdminException.invalidDigitalBook("Enter a valid ISBN-10 or ISBN-13.");
+		}
+		return formats.classifyIsbn(isbn);
+	}
+
+	/** Adds an EPUB as an ordinary edition with book_type=EBOOK and a private url key. */
+	@Transactional
+	public BookEdition addDigital(DigitalBookUploadRequest metadata, MultipartFile epub, User adminUser) {
+		String isbn = BookProviderClient.cleanIsbn(metadata.isbn13());
+		if (!BookProviderClient.isValidIsbn13(isbn)) {
+			throw BookAdminException.invalidDigitalBook("A valid ISBN-13 is required for an eBook.");
+		}
+		if ("PAPER".equals(formats.classifyIsbn(isbn))) {
+			throw BookAdminException.invalidDigitalBook("This ISBN is a paper book. Select Paper Book on the Add Book page.");
+		}
+		if (editions.existsByIsbn13(isbn)) throw BookAdminException.isbnAlreadyListed();
+		if (metadata.buyPrice() == null) {
+			throw BookAdminException.invalidDigitalBook("Enter a buy price for the eBook.");
+		}
+		if (epub == null || epub.isEmpty() || epub.getSize() > 25L * 1024 * 1024
+				|| epub.getOriginalFilename() == null
+				|| !epub.getOriginalFilename().toLowerCase(Locale.ROOT).endsWith(".epub")) {
+			throw BookAdminException.invalidDigitalBook("Upload an EPUB file no larger than 25 MB.");
+		}
+		if (!s3StorageService.isConfigured()) throw BookAdminException.storageUnavailable();
+
+		byte[] bytes;
+		try {
+			bytes = epub.getBytes();
+		} catch (IOException error) {
+			throw BookAdminException.invalidDigitalBook("Could not read the EPUB file.");
+		}
+		if (!EpubValidator.isEpub(bytes)) {
+			throw BookAdminException.invalidDigitalBook("The uploaded file is not a valid EPUB archive.");
+		}
+		String key = "ebooks/" + UUID.randomUUID() + ".epub";
+		s3StorageService.uploadPrivateBytes(key, bytes, "application/epub+zip");
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCompletion(int status) {
+				if (status != STATUS_COMMITTED) {
+					try { s3StorageService.deletePrivateObject(key); }
+					catch (RuntimeException cleanupFailure) { log.warn("Could not remove EPUB after rollback", cleanupFailure); }
+				}
+			}
+		});
+		BookRequest request = new BookRequest(metadata.title(), metadata.authors(), isbn,
+				metadata.isbn10(), metadata.buyPrice(), "EBOOK", metadata.pageNumber(),
+				metadata.description(), metadata.coverImage(), metadata.publishYear(),
+				metadata.publisher(), List.of());
+		BookEdition edition = add(request, adminUser);
+		edition.setUrl(key);
+		return editions.saveAndFlush(edition);
 	}
 
 	/**
@@ -142,6 +211,7 @@ public class BookAdminService {
 		BookEdition edition;
 
 		if (isbn13 != null && editions.existsByIsbn13(isbn13)) {
+			if ("EBOOK".equalsIgnoreCase(request.bookType())) throw BookAdminException.isbnAlreadyListed();
 			// Instead of throwing an error, retrieve the existing edition
 			edition = editions.findByIsbn13(isbn13).orElseThrow();
 		} else {
@@ -225,6 +295,16 @@ public class BookAdminService {
 			editions.flush();
 		} catch (DataIntegrityViolationException e) {
 			throw BookAdminException.stillHasCopies();
+		}
+		if ("EBOOK".equalsIgnoreCase(edition.getBookType()) && edition.getUrl() != null) {
+			String key = edition.getUrl();
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					try { s3StorageService.deletePrivateObject(key); }
+					catch (RuntimeException cleanupFailure) { log.warn("Could not remove EPUB after catalogue deletion", cleanupFailure); }
+				}
+			});
 		}
 
 		log.info("Removed edition {} — {}", editionId, edition.getTitle());
