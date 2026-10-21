@@ -4,11 +4,14 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
@@ -32,6 +35,53 @@ public class BookCopyService {
 		return copies.findAllWithDetails(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
 				.map(AdminCopyResponse::from)
 				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public Page<AdminCopyResponse> listCopiesForEdition(Long editionId, Long copyIdFilter, Pageable pageable) {
+		return copies.findByEditionIdWithDetails(editionId, copyIdFilter, pageable)
+				.map(AdminCopyResponse::from);
+	}
+
+	@Transactional
+	public void updateCopies(Long editionId, UpdateCopiesRequest request) {
+		if (request == null || request.copyIds() == null || request.copyIds().isEmpty()) {
+			return;
+		}
+		List<BookCopy> toUpdate = copies.findByIdInAndEditionId(request.copyIds(), editionId);
+		for (BookCopy copy : toUpdate) {
+			if (!copy.isAvailable()) {
+				throw BookAdminException.badRequest("Cannot update copy #" + copy.getId() + " because it is not available (already sold or rented).");
+			}
+			if (request.isNew() != null) {
+				copy.setNew(request.isNew());
+			}
+			if (request.buyPrice() != null) {
+				copy.setBuyPrice(request.buyPrice());
+			}
+			if (Boolean.FALSE.equals(request.canBorrow())) {
+				copy.setRentPrice(null);
+			} else if (request.rentPrice() != null) {
+				copy.setRentPrice(request.rentPrice());
+			}
+		}
+		copies.saveAll(toUpdate);
+		log.info("Updated {} copies for edition {}", toUpdate.size(), editionId);
+	}
+
+	@Transactional
+	public void batchDeleteCopies(Long editionId, List<Long> copyIds) {
+		if (copyIds == null || copyIds.isEmpty()) {
+			return;
+		}
+		List<BookCopy> toDelete = copies.findByIdInAndEditionId(copyIds, editionId);
+		for (BookCopy copy : toDelete) {
+			if (!copy.isAvailable()) {
+				throw BookAdminException.badRequest("Cannot delete copy #" + copy.getId() + " because it is not available (already sold or rented).");
+			}
+		}
+		copies.deleteAll(toDelete);
+		log.info("Deleted {} copies for edition {}", toDelete.size(), editionId);
 	}
 
 	@Transactional

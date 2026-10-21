@@ -55,6 +55,26 @@ export interface BookResponse {
   comments?: CommentResponse[];
 }
 
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface UpdateCopiesPayload {
+  copyIds: number[];
+  isNew?: boolean;
+  buyPrice?: number | null;
+  rentPrice?: number | null;
+  canBorrow?: boolean;
+}
+
+export interface BatchDeleteCopiesPayload {
+  copyIds: number[];
+}
+
 export interface AdminCopyResponse {
   id: number;
   editionId: number;

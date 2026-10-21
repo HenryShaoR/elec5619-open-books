@@ -2,6 +2,9 @@ package elec5619_lab07_group02.bookStore.repository;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,11 +21,17 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 	Optional<BookEdition> findByIsbnAny(@Param("isbn") String isbn);
 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.available = true)")
-	java.util.List<BookEdition> findAvailable(org.springframework.data.domain.Sort sort);
+	java.util.List<BookEdition> findAvailable(Sort sort);
 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE ((e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.available = true)) AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
-	java.util.List<BookEdition> searchAvailable(@Param("search") String search, org.springframework.data.domain.Sort sort);
+	java.util.List<BookEdition> searchAvailable(@Param("search") String search, Sort sort);
 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors")
-	java.util.List<BookEdition> findAllWithAuthors(org.springframework.data.domain.Sort sort);
+	java.util.List<BookEdition> findAllWithAuthors(Sort sort);
+
+	@Query(
+		value = "SELECT e FROM BookEdition e WHERE (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))",
+		countQuery = "SELECT count(e) FROM BookEdition e WHERE (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))"
+	)
+	Page<BookEdition> searchAdmin(@Param("search") String search, Pageable pageable);
 }

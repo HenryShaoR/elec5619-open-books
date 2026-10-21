@@ -3,11 +3,15 @@ package elec5619_lab07_group02.bookStore.controller;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,19 +19,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import elec5619_lab07_group02.bookStore.dto.request.BatchDeleteCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
 import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
+import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.security.AdminAccess;
 import elec5619_lab07_group02.bookStore.service.BookAdminService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import org.springframework.web.multipart.MultipartFile;
 
 /** Admin console: the catalogue screen. */
 @RestController
@@ -70,10 +78,20 @@ public class BookAdminController {
 	}
 
 	@GetMapping
-	public ResponseEntity<List<BookResponse>> list(HttpServletRequest request) {
+	public ResponseEntity<PageResponse<BookResponse>> list(
+			@RequestParam(required = false) String q,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "50") int size,
+			HttpServletRequest request) {
 		adminAccess.require(request);
+		Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by(Sort.Direction.DESC, "createdAt"));
+		return ResponseEntity.ok(PageResponse.from(bookAdminService.list(q, pageable), BookResponse::from));
+	}
 
-		return ResponseEntity.ok(bookAdminService.list().stream().map(BookResponse::from).toList());
+	@GetMapping("/{id}")
+	public ResponseEntity<BookResponse> getById(@PathVariable long id, HttpServletRequest request) {
+		adminAccess.require(request);
+		return ResponseEntity.ok(BookResponse.from(bookAdminService.getById(id)));
 	}
 
 	@PostMapping
@@ -108,16 +126,45 @@ public class BookAdminController {
 		return ResponseEntity.noContent().build();
 	}
 
-	@GetMapping("/copies")
-	public ResponseEntity<List<AdminCopyResponse>> listCopies(HttpServletRequest request) {
+	@GetMapping("/{editionId}/copies")
+	public ResponseEntity<PageResponse<AdminCopyResponse>> listCopies(
+			@PathVariable long editionId,
+			@RequestParam(required = false) Long copyId,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "50") int size,
+			HttpServletRequest request) {
 		adminAccess.require(request);
-		return ResponseEntity.ok(bookAdminService.listCopies());
+		Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by(Sort.Direction.DESC, "createdAt"));
+		return ResponseEntity.ok(PageResponse.from(bookAdminService.listCopiesForEdition(editionId, copyId, pageable)));
 	}
 
-	@DeleteMapping("/copies/{id}")
-	public ResponseEntity<Void> removeCopy(@PathVariable long id, HttpServletRequest request) {
+	@PostMapping("/{editionId}/copies")
+	public ResponseEntity<Void> addCopies(
+			@PathVariable long editionId,
+			@Valid @RequestBody List<CopyRequest> copyRequests,
+			HttpServletRequest request) {
+		elec5619_lab07_group02.bookStore.model.User admin = adminAccess.require(request);
+		bookAdminService.addCopiesForEdition(editionId, admin, copyRequests);
+		return ResponseEntity.status(HttpStatus.CREATED).build();
+	}
+
+	@PatchMapping("/{editionId}/copies")
+	public ResponseEntity<Map<String, String>> updateCopies(
+			@PathVariable long editionId,
+			@Valid @RequestBody UpdateCopiesRequest updateRequest,
+			HttpServletRequest request) {
 		adminAccess.require(request);
-		bookAdminService.removeCopy(id);
+		bookAdminService.updateCopies(editionId, updateRequest);
+		return ResponseEntity.ok(Map.of("message", "Copies updated successfully"));
+	}
+
+	@DeleteMapping("/{editionId}/copies")
+	public ResponseEntity<Void> removeCopies(
+			@PathVariable long editionId,
+			@Valid @RequestBody BatchDeleteCopiesRequest deleteRequest,
+			HttpServletRequest request) {
+		adminAccess.require(request);
+		bookAdminService.batchDeleteCopies(editionId, deleteRequest.copyIds());
 		return ResponseEntity.noContent().build();
 	}
 }

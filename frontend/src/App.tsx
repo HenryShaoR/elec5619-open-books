@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AdminPage from "./pages/admin/AdminPage";
 import AddBookPage from "./pages/admin/AddBookPage";
+import BookCopiesPage from "./pages/admin/BookCopiesPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
 import PriceViewPage from "./pages/PriceViewPage";
@@ -22,7 +23,10 @@ export default function App() {
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
-        <Route path="/ebooks" element={<Navigate to="/gallery?format=ebook" replace />} />
+        <Route
+          path="/ebooks"
+          element={<Navigate to="/gallery?format=ebook" replace />}
+        />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="/order-detail" element={<OrderDetailPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
@@ -39,7 +43,11 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="books/add" element={<AddBookPage />} />
-        <Route path="books/add/ebook" element={<Navigate to="/admin/books/add?type=ebook" replace />} />
+        <Route
+          path="books/add/ebook"
+          element={<Navigate to="/admin/books/add?type=ebook" replace />}
+        />
+        <Route path="books/:id/copies" element={<BookCopiesPage />} />
       </Route>
     </Routes>
   );

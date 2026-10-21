@@ -3,6 +3,7 @@ package elec5619_lab07_group02.bookStore.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,11 +14,15 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
@@ -60,6 +65,90 @@ class BookCopyServiceTest {
 		assertThat(resp.buyPrice()).isEqualByComparingTo("25.00");
 		assertThat(resp.rentPrice()).isEqualByComparingTo("5.00");
 		assertThat(resp.uploadedByEmail()).isEqualTo("admin@bookstore.com");
+	}
+
+	@Test
+	void listCopiesForEditionReturnsPagedAdminCopies() {
+		BookEdition edition = new BookEdition("Dune");
+		ReflectionTestUtils.setField(edition, "id", 10L);
+		edition.setIsbn13("9780441172719");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		BookCopy copy = new BookCopy(edition, admin, true, new BigDecimal("25.00"), new BigDecimal("5.00"));
+		ReflectionTestUtils.setField(copy, "id", 100L);
+
+		when(copies.findByEditionIdWithDetails(eq(10L), eq(100L), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(copy)));
+
+		Page<AdminCopyResponse> result = service.listCopiesForEdition(10L, 100L, Pageable.unpaged());
+
+		assertThat(result.getContent()).hasSize(1);
+		AdminCopyResponse resp = result.getContent().get(0);
+		assertThat(resp.id()).isEqualTo(100L);
+		assertThat(resp.editionId()).isEqualTo(10L);
+	}
+
+	@Test
+	void updateCopiesUpdatesMatchingAvailableCopies() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
+		ReflectionTestUtils.setField(copy, "id", 100L);
+
+		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
+
+		UpdateCopiesRequest req = new UpdateCopiesRequest(List.of(100L), true, new BigDecimal("25.00"), new BigDecimal("6.00"), true);
+		service.updateCopies(10L, req);
+
+		assertThat(copy.isNew()).isTrue();
+		assertThat(copy.getBuyPrice()).isEqualByComparingTo("25.00");
+		assertThat(copy.getRentPrice()).isEqualByComparingTo("6.00");
+		verify(copies).saveAll(List.of(copy));
+	}
+
+	@Test
+	void updateCopiesThrowsWhenCopyIsUnavailable() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
+		ReflectionTestUtils.setField(copy, "id", 100L);
+		copy.setAvailable(false);
+
+		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
+
+		UpdateCopiesRequest req = new UpdateCopiesRequest(List.of(100L), true, new BigDecimal("25.00"), null, null);
+		assertThatThrownBy(() -> service.updateCopies(10L, req))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("not available");
+	}
+
+	@Test
+	void batchDeleteCopiesDeletesAvailableCopies() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
+		ReflectionTestUtils.setField(copy, "id", 100L);
+
+		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
+
+		service.batchDeleteCopies(10L, List.of(100L));
+
+		verify(copies).deleteAll(List.of(copy));
+	}
+
+	@Test
+	void batchDeleteCopiesThrowsWhenCopyUnavailable() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
+		ReflectionTestUtils.setField(copy, "id", 100L);
+		copy.setAvailable(false);
+
+		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
+
+		assertThatThrownBy(() -> service.batchDeleteCopies(10L, List.of(100L)))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("not available");
 	}
 
 	@Test

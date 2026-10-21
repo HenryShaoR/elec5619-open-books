@@ -6,6 +6,9 @@ import type {
   BookCandidate,
   CopyRequest,
   GroupedCopy,
+  PageResponse,
+  UpdateCopiesPayload,
+  BatchDeleteCopiesPayload,
 } from "../types/book";
 
 export type {
@@ -15,12 +18,33 @@ export type {
   BookCandidate,
   CopyRequest,
   GroupedCopy,
+  PageResponse,
+  UpdateCopiesPayload,
+  BatchDeleteCopiesPayload,
 };
 
 // ---------- catalogue ----------
 
-export function listBooks(): Promise<BookResponse[]> {
-  return send<BookResponse[]>("GET", "/api/admin/books");
+export function listBooks(
+  query: string = "",
+  page: number = 0,
+  size: number = 50,
+): Promise<PageResponse<BookResponse>> {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  if (query.trim()) {
+    params.set("q", query.trim());
+  }
+  return send<PageResponse<BookResponse>>(
+    "GET",
+    `/api/admin/books?${params.toString()}`,
+  );
+}
+
+export function getBook(id: number): Promise<BookResponse> {
+  return send<BookResponse>("GET", `/api/admin/books/${id}`);
 }
 
 export function addBook(book: BookPayload): Promise<BookResponse> {
@@ -31,12 +55,50 @@ export function removeBook(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/${id}`);
 }
 
-export function listCopies(): Promise<AdminCopyResponse[]> {
-  return send<AdminCopyResponse[]>("GET", "/api/admin/books/copies");
+export function listEditionCopies(
+  editionId: number,
+  copyId?: number,
+  page: number = 0,
+  size: number = 50,
+): Promise<PageResponse<AdminCopyResponse>> {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  if (copyId != null && !isNaN(copyId)) {
+    params.set("copyId", String(copyId));
+  }
+  return send<PageResponse<AdminCopyResponse>>(
+    "GET",
+    `/api/admin/books/${editionId}/copies?${params.toString()}`,
+  );
 }
 
-export function removeCopy(id: number): Promise<void> {
-  return send<void>("DELETE", `/api/admin/books/copies/${id}`);
+export function addEditionCopies(
+  editionId: number,
+  copies: CopyRequest[],
+): Promise<void> {
+  return post<void>(`/api/admin/books/${editionId}/copies`, copies);
+}
+
+export function updateCopies(
+  editionId: number,
+  payload: UpdateCopiesPayload,
+): Promise<{ message: string }> {
+  return send<{ message: string }>(
+    "PATCH",
+    `/api/admin/books/${editionId}/copies`,
+    payload,
+  );
+}
+
+export function deleteCopies(
+  editionId: number,
+  copyIds: number[],
+): Promise<void> {
+  return send<void>("DELETE", `/api/admin/books/${editionId}/copies`, {
+    copyIds,
+  });
 }
 
 export function searchExternalBooks(
