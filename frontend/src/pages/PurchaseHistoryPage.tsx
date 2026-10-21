@@ -3,7 +3,7 @@ import { History } from "lucide-react";
 import { Loading } from "../components/Loading";
 import { getPurchaseHistory, type PurchaseOrder } from "../api/purchaseHistory";
 import { OrderCard } from "../components/orders/OrderCard";
-import {BackButton} from "../components/BackButton.tsx";
+import { BackButton } from "../components/BackButton.tsx";
 
 const PAGE_SIZE = 10;
 
@@ -23,7 +23,7 @@ export default function PurchaseHistoryPage() {
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
   return (
-    <div className="pt-20 bg-white">
+    <div className="bg-white">
       <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-16">
         <div className="border-b border-openbook-line pb-8">
           <BackButton />

@@ -8,7 +8,7 @@ import { useCart } from "../hooks/useCart";
 import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 import { QuantitySelector } from "../components/QuantitySelector";
-import {BackButton} from "../components/BackButton.tsx";
+import { BackButton } from "../components/BackButton.tsx";
 
 type PriceSort = {
   column: "buyPrice" | "rentPrice";
@@ -18,7 +18,7 @@ type PriceSort = {
 export default function PriceViewPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <div className="pt-20 bg-white">
+    <div className="bg-white">
       <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
         <EditionPrices key={id} id={id} />

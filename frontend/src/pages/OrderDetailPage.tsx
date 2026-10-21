@@ -176,10 +176,10 @@ export default function OrderDetailPage() {
   const groupedBooks = payment ? groupPurchasedBooks(payment.books ?? []) : [];
 
   return (
-    <div className="pt-20 bg-white">
+    <div className="bg-white">
       <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
         <div className="mb-6">
-          <BackButton label="Orders" to="/purchase-history"/>
+          <BackButton label="Orders" to="/purchase-history" />
         </div>
 
         <p className="text-sm font-semibold tracking-[0.18em] text-openbook-500 uppercase">
@@ -193,7 +193,7 @@ export default function OrderDetailPage() {
                 ? "Loading order"
                 : "Order detail"}
           </h1>
-          { payment &&
+          {payment && (
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusBadgeClass(
@@ -203,7 +203,7 @@ export default function OrderDetailPage() {
                 {payment.orderStatus}
               </span>
             </div>
-          }
+          )}
         </div>
 
         {payment && (

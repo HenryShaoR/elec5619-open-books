@@ -12,7 +12,10 @@ export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const requestedFormat = searchParams.get("format");
-  const format: BookTypeFilter = requestedFormat === "paper" || requestedFormat === "ebook" ? requestedFormat : "all";
+  const format: BookTypeFilter =
+    requestedFormat === "paper" || requestedFormat === "ebook"
+      ? requestedFormat
+      : "all";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
@@ -58,32 +61,37 @@ export default function BrowsePage() {
 
   const books = useMemo(() => {
     return allBooks
-      .filter((book) => format === "all" ||
-        (format === "ebook" ? book.bookType?.toUpperCase() === "EBOOK" : book.bookType?.toUpperCase() !== "EBOOK"))
+      .filter(
+        (book) =>
+          format === "all" ||
+          (format === "ebook"
+            ? book.bookType?.toUpperCase() === "EBOOK"
+            : book.bookType?.toUpperCase() !== "EBOOK"),
+      )
       .sort((a, b) => {
-      const priceInfoA = getBookPriceInfo(a);
-      const priceInfoB = getBookPriceInfo(b);
-      const priceA =
-        priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
-      const priceB =
-        priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
+        const priceInfoA = getBookPriceInfo(a);
+        const priceInfoB = getBookPriceInfo(b);
+        const priceA =
+          priceInfoA.price ?? (sort === "price-low" ? Infinity : -Infinity);
+        const priceB =
+          priceInfoB.price ?? (sort === "price-low" ? Infinity : -Infinity);
 
-      switch (sort) {
-        case "price-low":
-          return priceA - priceB;
-        case "price-high":
-          return priceB - priceA;
-        case "title":
-          return a.title.localeCompare(b.title);
-        case "newest":
-          return (
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-        case "top-rated":
-        default:
-          return (b.rating ?? 5.0) - (a.rating ?? 5.0);
-      }
-    });
+        switch (sort) {
+          case "price-low":
+            return priceA - priceB;
+          case "price-high":
+            return priceB - priceA;
+          case "title":
+            return a.title.localeCompare(b.title);
+          case "newest":
+            return (
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+          case "top-rated":
+          default:
+            return (b.rating ?? 5.0) - (a.rating ?? 5.0);
+        }
+      });
   }, [allBooks, sort, format]);
 
   // Pagination calculation (4 rows × 6 columns = 24 books per page)
@@ -113,7 +121,7 @@ export default function BrowsePage() {
   };
 
   return (
-    <div className="pt-20 bg-white">
+    <div className="bg-white">
       <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
         <FilterBar
           bookType={format}

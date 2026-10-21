@@ -20,7 +20,7 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { Star, SquarePen, ChevronDown, Trash2 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
-import {BackButton} from "../components/BackButton.tsx";
+import { BackButton } from "../components/BackButton.tsx";
 
 const RATING_LABELS: Record<number, string> = {
   1: "1 - Terrible",
@@ -68,7 +68,7 @@ export default function BookViewPage() {
   }, [id]);
 
   return (
-    <div className="pt-20 min-h-screen bg-white">
+    <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
 
@@ -379,31 +379,40 @@ function BookDetails({ book }: { book: BookResponse }) {
                   Used
                 </span>
               )}
-              {book.bookType?.toUpperCase() !== "EBOOK" && <Link
-                to={`/gallery/view/${book.id}/prices`}
-                className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800"
-              >
-                View more prices
-              </Link>}
+              {book.bookType?.toUpperCase() !== "EBOOK" && (
+                <Link
+                  to={`/gallery/view/${book.id}/prices`}
+                  className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800"
+                >
+                  View more prices
+                </Link>
+              )}
             </div>
             {book.bookType?.toUpperCase() === "EBOOK" ? (
               <div className="mt-5 rounded-xl border border-openbook-line bg-openbook-50 p-4 text-sm text-openbook-800">
-                {book.price != null && <p>Buy: ${Number(book.price).toFixed(2)}</p>}
-                <p className="mt-2">eBook checkout and access will be available after the order module is connected.</p>
+                {book.price != null && (
+                  <p>Buy: ${Number(book.price).toFixed(2)}</p>
+                )}
+                <p className="mt-2">
+                  eBook checkout and access will be available after the order
+                  module is connected.
+                </p>
               </div>
-            ) : <div className="mt-5 flex flex-wrap items-center gap-4">
-              <QuantitySelector
-                quantity={currentCartQuantity}
-                setQuantity={handleQuantityChange}
-                maxQuantity={maxCartQuantity}
-                addText={
-                  maxCartQuantity === 0
-                    ? "Out of stock"
-                    : "Add to shopping cart"
-                }
-                className="w-50"
-              />
-            </div>}
+            ) : (
+              <div className="mt-5 flex flex-wrap items-center gap-4">
+                <QuantitySelector
+                  quantity={currentCartQuantity}
+                  setQuantity={handleQuantityChange}
+                  maxQuantity={maxCartQuantity}
+                  addText={
+                    maxCartQuantity === 0
+                      ? "Out of stock"
+                      : "Add to shopping cart"
+                  }
+                  className="w-50"
+                />
+              </div>
+            )}
           </div>
         </div>
       </section>
