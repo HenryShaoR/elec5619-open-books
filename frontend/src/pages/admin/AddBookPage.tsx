@@ -118,6 +118,12 @@ export default function AddBookPage() {
   }
 
   function handleSelect(candidate: BookCandidate) {
+    if (candidate.provider === "Local Database" && detectedFormat === "EBOOK") {
+      setFormError(
+        "eBooks do not have physical copies and are already in the store.",
+      );
+      return;
+    }
     setSelectedCandidate(candidate);
     const initialBookType = detectedFormat === "EBOOK" ? "EBOOK" : "PAPERBACK";
     setForm({
@@ -491,23 +497,29 @@ export default function AddBookPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(book)}
-                      className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                        isSelected
-                          ? "bg-openbook-700 text-white"
+                    {isFromLocal && detectedFormat === "EBOOK" ? (
+                      <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
+                        Existing eBook (No physical copies)
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(book)}
+                        className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          isSelected
+                            ? "bg-openbook-700 text-white"
+                            : isFromLocal
+                              ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                              : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
+                        }`}
+                      >
+                        {isSelected
+                          ? "✓ Selected Book"
                           : isFromLocal
-                            ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-                            : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
-                      }`}
-                    >
-                      {isSelected
-                        ? "✓ Selected Book"
-                        : isFromLocal
-                          ? "Inspect Local Book"
-                          : "Select This Book"}
-                    </button>
+                            ? "Add Copies to Existing Book"
+                            : "Select This Book"}
+                      </button>
+                    )}
                   </div>
                 );
               })}

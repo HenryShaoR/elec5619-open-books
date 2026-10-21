@@ -37,9 +37,7 @@ export function BooksPanel() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(
-          err instanceof Error ? err.message : "Failed to load catalogue.",
-        );
+        setError(err instanceof Error ? err.message : "Failed to load books.");
         setLoading(false);
       });
 
@@ -196,56 +194,79 @@ export function BooksPanel() {
                     </td>
                   </tr>
                 ))
-              : books.map((book) => (
-                  <tr
-                    key={book.id}
-                    onClick={() => navigate(`/admin/books/${book.id}/copies`)}
-                    className="group cursor-pointer transition-colors duration-150 hover:bg-openbook-50/60"
-                    title="Click to view and manage copies"
-                  >
-                    <td className="px-5 py-3.5 text-left font-semibold leading-snug text-openbook-900">
-                      <div className="flex items-center gap-2">
-                        <span className="transition-colors group-hover:text-openbook-700">
-                          {book.title}
-                        </span>
-                        {book.bookType === "EBOOK" && (
-                          <span className="chip bg-sky-50 text-sky-800 ring-1 ring-sky-200/70">
-                            eBook
-                          </span>
-                        )}
-                        <ChevronRight
-                          className="h-4 w-4 shrink-0 text-openbook-400 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-                          aria-hidden
-                        />
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 text-left text-openbook-700">
-                      {book.authors && book.authors.length > 0
-                        ? book.authors.join(", ")
-                        : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3.5 text-center font-mono text-xs tabular-nums text-openbook-700">
-                      {book.isbn13 ?? "—"}
-                    </td>
-                    <td
-                      className="whitespace-nowrap px-3 py-3.5 text-center"
-                      onClick={(e) => e.stopPropagation()}
+              : books.map((book) => {
+                  const isEbook = book.bookType === "EBOOK";
+                  return (
+                    <tr
+                      key={book.id}
+                      onClick={
+                        isEbook
+                          ? undefined
+                          : () => navigate(`/admin/books/${book.id}/copies`)
+                      }
+                      className={
+                        isEbook
+                          ? "transition-colors duration-150"
+                          : "group cursor-pointer transition-colors duration-150 hover:bg-openbook-50/60"
+                      }
+                      title={
+                        isEbook
+                          ? "Digital eBook — No physical copies"
+                          : "Click to view and manage copies"
+                      }
                     >
-                      <button
-                        type="button"
-                        onClick={() => setBookToDelete(book)}
-                        title="Delete book"
-                        aria-label="Delete book"
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:text-red-600"
+                      <td className="px-5 py-3.5 text-left font-semibold leading-snug text-openbook-900">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={
+                              isEbook
+                                ? ""
+                                : "transition-colors group-hover:text-openbook-700"
+                            }
+                          >
+                            {book.title}
+                          </span>
+                          {isEbook && (
+                            <span className="chip bg-sky-50 text-sky-800 ring-1 ring-sky-200/70">
+                              eBook
+                            </span>
+                          )}
+                          {!isEbook && (
+                            <ChevronRight
+                              className="h-4 w-4 shrink-0 text-openbook-400 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                              aria-hidden
+                            />
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-left text-openbook-700">
+                        {book.authors && book.authors.length > 0
+                          ? book.authors.join(", ")
+                          : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-center font-mono text-xs tabular-nums text-openbook-700">
+                        {book.isbn13 ?? "—"}
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-3.5 text-center"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        <button
+                          type="button"
+                          onClick={() => setBookToDelete(book)}
+                          title="Delete book"
+                          aria-label="Delete book"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
           </tbody>
         </table>
-        {loading && <span className="sr-only">Loading catalogue…</span>}
+        {loading && <span className="sr-only">Loading books…</span>}
 
         {/* Pagination Navigator - Always Visible */}
         <div className="border-t border-openbook-line/70 bg-paper-50/60 px-4 py-3">
