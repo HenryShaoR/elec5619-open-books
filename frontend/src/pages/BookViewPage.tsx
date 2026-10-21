@@ -314,7 +314,7 @@ function BookDetails({ book }: { book: BookResponse }) {
 
   return (
     <>
-      <section className="mt-8 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14">
+      <section className="pt-20 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14">
         {/* Book Jacket / Cover */}
         <div className="self-start justify-self-center w-full max-w-80">
           {book.coverImage ? (

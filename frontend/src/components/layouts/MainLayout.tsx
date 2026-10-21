@@ -63,8 +63,8 @@ export default function MainLayout() {
   }, [menuOpen]);
 
   return (
-    <>
-      <header className="sticky top-0 z-20 border-b border-openbook-300/60 bg-openbook-200">
+    <div className="relative min-h-screen">
+      <header className="fixed inset-x-0 top-0 z-20 border-b border-openbook-300/60 bg-openbook-200">
         <div className="mx-auto flex max-w-8xl flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
           <Logo />
 
@@ -192,7 +192,9 @@ export default function MainLayout() {
           </nav>
         </div>
       </header>
-      <Outlet />
-    </>
+      <div className="w-full">
+        <Outlet />
+      </div>
+    </div>
   );
 }

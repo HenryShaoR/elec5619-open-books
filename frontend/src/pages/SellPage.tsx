@@ -128,7 +128,7 @@ export default function SellPage() {
 
   if (!user) {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-20 text-center">
+      <main className="pt-20 mx-auto max-w-2xl px-6 py-20 text-center">
         <BookOpen className="mx-auto h-12 w-12 text-openbook-600" />
         <h1 className="mt-5 font-serif text-4xl font-bold">Sell a second-hand book</h1>
         <p className="mt-4 text-openbook-600">
@@ -145,7 +145,7 @@ export default function SellPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
+    <main className="pt-20 mx-auto max-w-6xl px-6 py-10 sm:px-10">
       <div className="border-b border-openbook-line pb-7">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-openbook-500">
           Sell on OpenBooks

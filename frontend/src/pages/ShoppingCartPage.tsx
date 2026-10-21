@@ -143,7 +143,7 @@ export default function ShoppingCartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="pt-20 bg-white">
       <main className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10 lg:px-16">
         <div className="flex flex-col gap-3 border-b border-openbook-line pb-8 md:flex-row md:items-end md:justify-between">
           <div>

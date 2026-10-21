@@ -176,7 +176,7 @@ export default function OrderDetailPage() {
   const groupedBooks = payment ? groupPurchasedBooks(payment.books ?? []) : [];
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="pt-20 bg-white">
       <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
         <div className="mb-6">
           <BackButton label="Orders" to="/purchase-history"/>

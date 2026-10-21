@@ -18,7 +18,7 @@ type PriceSort = {
 export default function PriceViewPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <div className="min-h-screen bg-white">
+    <div className="pt-20 bg-white">
       <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
         <EditionPrices key={id} id={id} />

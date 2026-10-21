@@ -22,7 +22,7 @@ export default function PurchaseHistoryPage() {
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="pt-20 bg-white">
       <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-16">
         <div className="border-b border-openbook-line pb-8">
           <p className="text-sm font-semibold tracking-[0.18em] text-openbook-500 uppercase">

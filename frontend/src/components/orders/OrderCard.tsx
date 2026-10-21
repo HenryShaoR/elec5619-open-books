@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import type { PurchaseOrder } from "../../api/purchaseHistory";
 import {
   groupPurchasedBooks,
@@ -58,7 +58,8 @@ export function OrderCard({
     <article className="rounded-2xl border border-openbook-line bg-openbook-50/70 p-6 shadow-xs transition hover:border-openbook-300">
       <Link
         to={detailsUrl}
-        className="flex flex-col gap-4 border-b border-openbook-line pb-5 sm:flex-row sm:items-center sm:justify-between">
+        className="flex flex-col gap-4 border-b border-openbook-line pb-5 sm:flex-row sm:items-center sm:justify-between"
+      >
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-serif text-2xl font-bold text-openbook-900 hover:underline">
@@ -86,9 +87,7 @@ export function OrderCard({
         </div>
 
         <div className="shrink-0">
-          <div
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 transition hover:text-openbook-700 hover:underline"
-          >
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 transition hover:text-openbook-700 hover:underline">
             View order details <ChevronRight className="h-4 w-4" />
           </div>
         </div>
