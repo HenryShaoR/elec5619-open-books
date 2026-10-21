@@ -68,7 +68,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
           Unable to load book prices
         </h1>
         <p className="mt-3 text-sm text-openbook-600">
-          This edition could not be loaded. Please try again later.
+          This book could not be loaded. Please try again later.
         </p>
       </section>
     );
@@ -102,7 +102,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
   };
   return (
     <div className="mt-6">
-      <p className="eyebrow">Edition Pricing</p>
+      <p className="eyebrow">Book Pricing</p>
       <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-openbook-900">
         {book.title}
       </h1>
@@ -116,7 +116,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
       )}
       <AdminTableShell
         title="Available copies"
-        subtitle="Compare purchase and borrowing prices for available copies of this edition."
+        subtitle="Compare purchase and borrowing prices for available copies of this book."
         isEmpty={groups.length === 0}
         emptyState={
           <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-paper-100/60 p-12 text-center">

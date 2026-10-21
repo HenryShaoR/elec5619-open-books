@@ -27,7 +27,7 @@ export interface Book {
   releasedAt: string;
 }
 
-/** A catalogue entry as returned by the book API endpoints. */
+/** A book entry as returned by the book API endpoints. */
 export interface BookResponse {
   id: number;
   title: string;

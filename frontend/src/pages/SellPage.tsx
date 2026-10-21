@@ -118,7 +118,7 @@ export default function SellPage() {
           listing.id === id ? { ...listing, available: false } : listing,
         ),
       );
-      setNotice("The listing is no longer visible in the catalogue.");
+      setNotice("The listing is no longer visible in the store.");
       setConfirmId(null);
     } catch (err) {
       setError(errorMessage(err, "Could not unlist this book."));
@@ -136,7 +136,7 @@ export default function SellPage() {
             Sell a second-hand book
           </h1>
           <p className="mt-3 text-sm text-openbook-600">
-            Sign in to list your books and manage active catalogue inventory.
+            Sign in to list your books and manage active listings.
           </p>
           <Link to="/signin" className="btn btn-primary mt-6 px-6 py-2.5">
             Sign in
@@ -156,7 +156,7 @@ export default function SellPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-openbook-600">
           Look up your copy by ISBN, set your asking price, and publish it
-          directly to the marketplace catalogue.
+          directly to the store.
         </p>
       </div>
 
@@ -211,7 +211,7 @@ export default function SellPage() {
             </button>
           </form>
           <p className="mt-2.5 text-xs text-openbook-500">
-            We check the OpenBooks catalogue first, then OpenLibrary.
+            We check OpenBooks first, then OpenLibrary.
           </p>
 
           {candidate && (
@@ -367,7 +367,7 @@ export default function SellPage() {
       <ConfirmModal
         isOpen={confirmId !== null}
         title="Unlist this book?"
-        message="This copy will stop appearing in the catalogue."
+        message="This copy will stop appearing in the store."
         confirmText="Unlist"
         isLoading={withdrawingId !== null}
         onConfirm={() => void handleWithdraw()}

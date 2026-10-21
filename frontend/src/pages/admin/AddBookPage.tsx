@@ -308,9 +308,7 @@ export default function AddBookPage() {
       setShowSuccessModal(true);
     } catch (err) {
       setFormError(
-        err instanceof ApiError
-          ? err.message
-          : "Failed to add book to catalogue.",
+        err instanceof ApiError ? err.message : "Failed to add book.",
       );
     } finally {
       setSubmitting(false);
@@ -329,7 +327,7 @@ export default function AddBookPage() {
       {/* Title */}
       <div className="mt-3">
         <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-openbook-900">
-          Add Book to Catalogue
+          Add Book
         </h1>
         <p className="mt-1 text-sm text-openbook-500">
           Search for a book by ISBN to import details and list physical copies
@@ -913,14 +911,14 @@ export default function AddBookPage() {
                         <Loading
                           className="flex gap-2 items-center"
                           spinnerClassName="h-4 w-4 text-current"
-                          message="Adding to Catalogue..."
+                          message="Adding Book..."
                         />
                       ) : isEbook ? (
                         <span>Add eBook</span>
                       ) : isLocalDb ? (
                         <span>Add Copies</span>
                       ) : (
-                        <span>Add to Catalogue</span>
+                        <span>Add Book</span>
                       )}
                     </button>
                   </div>
@@ -936,7 +934,7 @@ export default function AddBookPage() {
                 Storefront Preview
               </h3>
               <p className="mt-1 text-xs text-openbook-500">
-                How this edition will appear to bookstore customers.
+                How this book will appear to bookstore customers.
               </p>
 
               <div className="mt-5 overflow-hidden rounded-xl border border-openbook-line bg-openbook-50 p-4">

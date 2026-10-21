@@ -22,7 +22,7 @@ const currency = new Intl.NumberFormat("en-AU", {
 export default function ShoppingCartPage() {
   const { items, count, updateQuantity, remove, clear } = useCart();
   const navigate = useNavigate();
-  const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
+  const [loadedBooks, setLoadedBooks] = useState<BookResponse[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,7 +40,7 @@ export default function ShoppingCartPage() {
     setPrevBookIdsKey(bookIdsKey);
     setLoading(Boolean(bookIdsKey));
     if (!bookIdsKey) {
-      setCatalogue([]);
+      setLoadedBooks([]);
     }
   }
 
@@ -53,7 +53,7 @@ export default function ShoppingCartPage() {
     fetchBooksByIds(ids)
       .then((data) => {
         if (active) {
-          setCatalogue(data);
+          setLoadedBooks(data);
         }
       })
       .catch(() => {})
@@ -70,7 +70,7 @@ export default function ShoppingCartPage() {
 
   const cartBooks = items
     .map((item) => {
-      const book = catalogue.find(
+      const book = loadedBooks.find(
         (candidate) => String(candidate.id) === item.bookId,
       );
       return book ? { ...item, book } : null;
@@ -168,7 +168,7 @@ export default function ShoppingCartPage() {
             Your cart is empty
           </h2>
           <p className="mt-2 text-sm text-openbook-600">
-            Add a few books from the catalogue and they will appear here.
+            Add a few books to your cart and they will appear here.
           </p>
           <Link to="/gallery" className="btn btn-primary mt-6 px-6 py-2.5">
             Browse books

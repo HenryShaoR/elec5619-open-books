@@ -55,9 +55,7 @@ export default function BrowsePage() {
       })
       .catch((err) => {
         if (active) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load catalogue",
-          );
+          setError(err instanceof Error ? err.message : "Failed to load books");
         }
       })
       .finally(() => {
@@ -102,18 +100,17 @@ export default function BrowsePage() {
       {/* Compact Editorial Header */}
       <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between border-b border-openbook-line/80 pb-6">
         <div>
-          <p className="eyebrow">Catalogue</p>
+          <p className="eyebrow">Books</p>
           <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
             {query ? `Search results for "${query}"` : "Explore the Collection"}
           </h1>
           <p className="mt-1.5 text-sm text-openbook-600">
-            Browse second-hand classics, contemporary bestsellers, and digital
-            eBooks.
+            Browse second-hand books, bestsellers, and digital eBooks.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
-            {totalElements} {totalElements === 1 ? "edition" : "editions"}
+            {totalElements} {totalElements === 1 ? "book" : "books"}
           </span>
         </div>
       </div>
@@ -126,7 +123,7 @@ export default function BrowsePage() {
       />
 
       {loading ? (
-        <Loading fullPage message="Loading bookstore catalogue…" />
+        <Loading fullPage message="Loading books…" />
       ) : error ? (
         <div className="surface-card my-20 mx-auto max-w-md border-red-200 bg-red-50/50 p-6 text-center">
           <p className="text-sm font-semibold text-openbook-badge">{error}</p>

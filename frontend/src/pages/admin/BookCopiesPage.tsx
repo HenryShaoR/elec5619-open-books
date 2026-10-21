@@ -311,7 +311,7 @@ export default function BookCopiesPage() {
     return (
       <div className="space-y-6">
         <div>
-          <BackButton to="/admin" label="Back to Category List" />
+          <BackButton to="/admin" label="Back to Books" />
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
           Invalid Book ID.

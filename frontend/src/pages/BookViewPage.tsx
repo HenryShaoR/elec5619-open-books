@@ -612,8 +612,7 @@ function BookDetails({ book }: { book: BookResponse }) {
               key="description"
               className="max-w-3xl leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base"
             >
-              {book.description ||
-                "No synopsis available for this catalogue edition."}
+              {book.description || "No synopsis available for this book."}
             </p>
           )}
           {activeTab === "details" && (
@@ -634,7 +633,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                 )}
               />
               <BookDetailsRow
-                attr="Added to Catalogue"
+                attr="Date Added"
                 value={new Date(book.createdAt).toLocaleDateString(undefined, {
                   year: "numeric",
                   month: "long",

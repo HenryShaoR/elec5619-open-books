@@ -94,7 +94,7 @@ export async function fetchBooksPage(
 }
 
 /**
- * Fetch books in the public catalogue matching an optional search term via GraphQL.
+ * Fetch books in the bookstore matching an optional search term via GraphQL.
  */
 export async function fetchBooks(search?: string): Promise<BookResponse[]> {
   const page = await fetchBooksPage({ search, size: 25 });
@@ -124,7 +124,7 @@ export async function fetchBooksByIds(
 }
 
 /**
- * Fetch paginated comments for a specific book edition via GraphQL.
+ * Fetch paginated comments for a specific book via GraphQL.
  */
 export async function fetchBookComments(
   bookId: number | string,
@@ -173,7 +173,7 @@ export async function fetchBookComments(
 }
 
 /**
- * Fetch detailed information for a single book edition by its ID via GraphQL,
+ * Fetch detailed information for a single book by its ID via GraphQL,
  * including nested available copies, recommendations, and reviews.
  */
 export async function fetchBookById(

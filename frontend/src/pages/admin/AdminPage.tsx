@@ -6,7 +6,7 @@ import { BooksPanel } from "./BooksPanel";
 import { UsersPanel } from "./UsersPanel";
 import { BookReturnPanel } from "./BookReturnPanel";
 
-type Tab = "catalogue" | "users" | "returns";
+type Tab = "books" | "users" | "returns";
 
 const tabClass = (active: boolean) =>
   `relative flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-openbook-500 ${
@@ -20,7 +20,7 @@ const iconClass = (active: boolean) =>
 
 export default function AdminPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("catalogue");
+  const [tab, setTab] = useState<Tab>("books");
 
   if (!user) return <Navigate to="/signin" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
@@ -36,12 +36,12 @@ export default function AdminPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={tab === "catalogue"}
-            onClick={() => setTab("catalogue")}
-            className={tabClass(tab === "catalogue")}
+            aria-selected={tab === "books"}
+            onClick={() => setTab("books")}
+            className={tabClass(tab === "books")}
           >
-            <Library className={iconClass(tab === "catalogue")} aria-hidden />
-            <span>Category List</span>
+            <Library className={iconClass(tab === "books")} aria-hidden />
+            <span>Books</span>
           </button>
 
           <button
@@ -72,7 +72,7 @@ export default function AdminPage() {
       <div key={tab}>
         {tab === "returns" ? (
           <BookReturnPanel />
-        ) : tab === "catalogue" ? (
+        ) : tab === "books" ? (
           <BooksPanel />
         ) : (
           <UsersPanel />

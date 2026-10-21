@@ -94,14 +94,12 @@ export function BooksPanel() {
         <BookOpen className="h-8 w-8 text-openbook-400" />
       </div>
       <p className="mt-4 font-serif text-lg font-semibold text-openbook-900">
-        {searchQuery
-          ? "No matching books found"
-          : "No book categories in catalogue"}
+        {searchQuery ? "No matching books found" : "No books found"}
       </p>
       <p className="mx-auto mt-1 max-w-sm text-sm text-openbook-600">
         {searchQuery
           ? "Try adjusting your search by title or ISBN-13."
-          : 'Use the "Add Book" button to import or create book editions.'}
+          : 'Use the "Add Book" button to import or add new books.'}
       </p>
       {searchQuery && (
         <button
@@ -119,8 +117,8 @@ export function BooksPanel() {
   return (
     <>
       <AdminTableShell
-        title="Category List"
-        subtitle={`All registered book titles and editions in the system (${totalElements} total). Click any book to manage its physical copies.`}
+        title="Books"
+        subtitle={`All registered books in the system (${totalElements} total). Click any book to manage its physical copies.`}
         action={actionButton}
         maxWidthClassName="max-w-8xl mx-auto"
         isEmpty={!loading && books.length === 0}
@@ -282,7 +280,7 @@ export function BooksPanel() {
                 <span className="font-semibold text-openbook-900">
                   {bookToDelete.title}
                 </span>{" "}
-                from the catalogue?
+                from the system?
               </p>
               <div className="space-y-1.5 rounded-xl border border-openbook-line bg-paper-100/70 p-3.5 text-xs text-openbook-700">
                 <div className="flex justify-between">
@@ -301,8 +299,8 @@ export function BooksPanel() {
                 </div>
               </div>
               <p className="text-xs text-openbook-500">
-                This action removes the title and its catalogue category. This
-                cannot be undone.
+                This action removes the book and all its copies. This cannot be
+                undone.
               </p>
             </div>
           )
