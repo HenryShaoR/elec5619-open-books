@@ -89,7 +89,7 @@ export function UsersPanel() {
       <AdminTableShell
         title="User Accounts"
         subtitle={`Manage user permissions and account statuses (${users.length} registered).`}
-        maxWidthClassName="max-w-[1150px] mx-auto"
+        maxWidthClassName="max-w-8xl mx-auto"
       >
         {loading ? (
           <Loading

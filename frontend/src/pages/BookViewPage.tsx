@@ -68,7 +68,7 @@ export default function BookViewPage() {
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="pt-20 min-h-screen bg-white">
       <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
 
@@ -314,7 +314,7 @@ function BookDetails({ book }: { book: BookResponse }) {
 
   return (
     <>
-      <section className="pt-20 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14">
+      <section className="mt-4 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14">
         {/* Book Jacket / Cover */}
         <div className="self-start justify-self-center w-full max-w-80">
           {book.coverImage ? (

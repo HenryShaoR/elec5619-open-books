@@ -12,6 +12,7 @@ import {
 } from "../api/sell";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { useAuth } from "../hooks/useAuth";
+import {BackButton} from "../components/BackButton.tsx";
 
 const money = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -145,9 +146,10 @@ export default function SellPage() {
   }
 
   return (
-    <main className="pt-20 mx-auto max-w-6xl px-6 py-10 sm:px-10">
-      <div className="border-b border-openbook-line pb-7">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-openbook-500">
+    <main className="pt-20 mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <div className="border-b border-openbook-line py-7">
+        <BackButton />
+        <p className="mt-4 text-sm font-semibold uppercase tracking-[0.18em] text-openbook-500">
           Sell on OpenBooks
         </p>
         <h1 className="mt-2 font-serif text-4xl font-bold text-openbook-900">
