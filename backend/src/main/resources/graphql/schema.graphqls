@@ -1,7 +1,27 @@
 type Query {
     bookById(id: ID!): Book
     books(search: String): [Book!]!
+    booksPage(search: String, format: String, sort: String, page: Int, size: Int): BookPage!
     booksByIds(ids: [ID!]!): [Book!]!
+    bookComments(bookId: ID!, page: Int, size: Int, sort: String): CommentPage!
+}
+
+type BookPage {
+    content: [Book!]!
+    page: Int!
+    size: Int!
+    totalElements: Int!
+    totalPages: Int!
+    hasMore: Boolean!
+}
+
+type CommentPage {
+    content: [Comment!]!
+    page: Int!
+    size: Int!
+    totalElements: Int!
+    totalPages: Int!
+    hasMore: Boolean!
 }
 
 type Book {
@@ -22,7 +42,7 @@ type Book {
     publishDate: String
     availableCopies: [AvailableCopyGroup!]!
     recommendations: [Book!]!
-    comments: [Comment!]!
+    comments(page: Int, size: Int, sort: String): CommentPage!
 }
 
 type AvailableCopyGroup {

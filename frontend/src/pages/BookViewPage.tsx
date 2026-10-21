@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { StarRating } from "../components/StarRating";
 import { getBookPriceInfo } from "../utils/pricing";
 import {
   fetchBookById,
-  fetchComments,
+  fetchBookComments,
   postComment,
   deleteComment,
   type BookResponse,
@@ -141,9 +141,26 @@ function BookDetails({ book }: { book: BookResponse }) {
     "description",
   );
 
-  const [comments, setComments] = useState<CommentResponse[]>(
-    book.comments || [],
-  );
+  const COMMENTS_PAGE_SIZE = 50;
+
+  const initialComments = Array.isArray(book.comments)
+    ? book.comments
+    : (book.comments?.content ?? []);
+  const initialHasMore = Array.isArray(book.comments)
+    ? false
+    : (book.comments?.hasMore ?? initialComments.length >= COMMENTS_PAGE_SIZE);
+  const initialTotal = Array.isArray(book.comments)
+    ? initialComments.length
+    : (book.comments?.totalElements ?? book.ratingNumber ?? 0);
+
+  const [comments, setComments] = useState<CommentResponse[]>(initialComments);
+  const [commentsPage, setCommentsPage] = useState<number>(0);
+  const [hasMoreComments, setHasMoreComments] =
+    useState<boolean>(initialHasMore);
+  const [totalComments, setTotalComments] = useState<number>(initialTotal);
+  const [loadingComments, setLoadingComments] = useState(!book.comments);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const [commentText, setCommentText] = useState("");
   const [commentRating, setCommentRating] = useState(5);
   const [submitting, setSubmitting] = useState(false);
@@ -154,11 +171,98 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!book.comments) {
-      fetchComments(book.id).then(setComments).catch(console.error);
+      let active = true;
+      fetchBookComments(book.id, 0, COMMENTS_PAGE_SIZE, sortBy)
+        .then((data) => {
+          if (active) {
+            setComments(data.content);
+            setCommentsPage(0);
+            setHasMoreComments(data.hasMore ?? false);
+            setTotalComments(data.totalElements);
+          }
+        })
+        .catch(console.error)
+        .finally(() => {
+          if (active) {
+            setLoadingComments(false);
+          }
+        });
+
+      return () => {
+        active = false;
+      };
     }
-  }, [book.id, book.comments]);
+  }, [book.id, book.comments, sortBy]);
+
+  const loadMoreComments = useCallback(async () => {
+    if (loadingMore || !hasMoreComments) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = commentsPage + 1;
+      const data = await fetchBookComments(
+        book.id,
+        nextPage,
+        COMMENTS_PAGE_SIZE,
+        sortBy,
+      );
+      setComments((prev) => [...prev, ...data.content]);
+      setCommentsPage(data.page);
+      setHasMoreComments(data.hasMore ?? false);
+      setTotalComments(data.totalElements);
+    } catch (err) {
+      console.error("Failed to load more comments:", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [book.id, commentsPage, hasMoreComments, loadingMore, sortBy]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries;
+        if (
+          entry.isIntersecting &&
+          hasMoreComments &&
+          !loadingMore &&
+          !loadingComments
+        ) {
+          loadMoreComments();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreComments, loadingMore, loadingComments, loadMoreComments]);
+
+  const handleSortChange = async (newSort: "recent" | "highest" | "lowest") => {
+    setSortBy(newSort);
+    setLoadingComments(true);
+    try {
+      const data = await fetchBookComments(
+        book.id,
+        0,
+        COMMENTS_PAGE_SIZE,
+        newSort,
+      );
+      setComments(data.content);
+      setCommentsPage(0);
+      setHasMoreComments(data.hasMore ?? false);
+      setTotalComments(data.totalElements);
+    } catch (err) {
+      console.error("Failed to change comments sort:", err);
+    } finally {
+      setLoadingComments(false);
+    }
+  };
 
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
@@ -286,30 +390,21 @@ function BookDetails({ book }: { book: BookResponse }) {
 
   // Ratings distribution & summary calculations
   const totalReviews =
-    comments.length > 0 ? comments.length : book.ratingNumber || 0;
+    totalComments > 0 ? totalComments : book.ratingNumber || 0;
   const averageRating =
-    comments.length > 0
-      ? (
-          comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
-          comments.length
-        ).toFixed(1)
-      : book.rating != null
-        ? Number(book.rating).toFixed(1)
+    book.rating != null
+      ? Number(book.rating).toFixed(1)
+      : comments.length > 0
+        ? (
+            comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
+            comments.length
+          ).toFixed(1)
         : "5.0";
 
   const ratingCounts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
   comments.forEach((c) => {
     const r = Math.min(5, Math.max(1, Math.round(c.rating || 5)));
     ratingCounts[r] = (ratingCounts[r] || 0) + 1;
-  });
-
-  const sortedComments = [...comments].sort((a, b) => {
-    if (sortBy === "highest") return (b.rating || 0) - (a.rating || 0);
-    if (sortBy === "lowest") return (a.rating || 0) - (b.rating || 0);
-    const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    if (dateA !== dateB) return dateB - dateA;
-    return b.id - a.id;
   });
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
@@ -322,8 +417,16 @@ function BookDetails({ book }: { book: BookResponse }) {
         rating: commentRating,
         text: commentText.trim(),
       });
-      const updated = await fetchComments(book.id);
-      setComments(updated);
+      const data = await fetchBookComments(
+        book.id,
+        0,
+        COMMENTS_PAGE_SIZE,
+        sortBy,
+      );
+      setComments(data.content);
+      setCommentsPage(0);
+      setHasMoreComments(data.hasMore ?? false);
+      setTotalComments(data.totalElements);
       setCommentText("");
       setCommentRating(5);
       setShowReviewForm(false);
@@ -340,8 +443,16 @@ function BookDetails({ book }: { book: BookResponse }) {
     setDeleting(true);
     try {
       await deleteComment(book.id, commentToDelete);
-      const updated = await fetchComments(book.id);
-      setComments(updated);
+      const data = await fetchBookComments(
+        book.id,
+        0,
+        COMMENTS_PAGE_SIZE,
+        sortBy,
+      );
+      setComments(data.content);
+      setCommentsPage(0);
+      setHasMoreComments(data.hasMore ?? false);
+      setTotalComments(data.totalElements);
       setCommentToDelete(null);
     } catch (err) {
       console.error("Failed to delete comment:", err);
@@ -718,7 +829,7 @@ function BookDetails({ book }: { book: BookResponse }) {
               Reviews
             </span>
             <span className="chip bg-openbook-100 text-openbook-800">
-              {comments.length}
+              {totalReviews}
             </span>
           </div>
           <div className="relative pb-2">
@@ -726,7 +837,9 @@ function BookDetails({ book }: { book: BookResponse }) {
               <select
                 value={sortBy}
                 onChange={(e) =>
-                  setSortBy(e.target.value as "recent" | "highest" | "lowest")
+                  handleSortChange(
+                    e.target.value as "recent" | "highest" | "lowest",
+                  )
                 }
                 aria-label="Sort reviews"
                 className="cursor-pointer bg-transparent text-xs font-medium text-openbook-800 focus:outline-none pr-4"
@@ -742,7 +855,12 @@ function BookDetails({ book }: { book: BookResponse }) {
 
         {/* Reviews List */}
         <div className="mt-4 flex flex-col">
-          {sortedComments.length === 0 ? (
+          {loadingComments ? (
+            <div className="flex flex-col items-center py-12 text-center text-openbook-600">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-openbook-600 border-t-transparent" />
+              <p className="mt-3 text-sm">Loading reviews…</p>
+            </div>
+          ) : comments.length === 0 ? (
             <div className="flex flex-col items-center py-14 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-openbook-100 shadow-inset-line">
                 <MessageSquare
@@ -755,63 +873,83 @@ function BookDetails({ book }: { book: BookResponse }) {
               </p>
             </div>
           ) : (
-            sortedComments.map((comment) => {
-              const initial = (comment.userName || "U")
-                .trim()
-                .charAt(0)
-                .toUpperCase();
-              const formattedDate = comment.createdAt
-                ? new Date(comment.createdAt).toLocaleDateString("en-GB")
-                : "";
-              const isOwnComment = Boolean(
-                user &&
-                ((comment.userId != null && comment.userId === user.id) ||
-                  (user.username && comment.userName === user.username)),
-              );
+            <>
+              {comments.map((comment) => {
+                const initial = (comment.userName || "U")
+                  .trim()
+                  .charAt(0)
+                  .toUpperCase();
+                const formattedDate = comment.createdAt
+                  ? new Date(comment.createdAt).toLocaleDateString("en-GB")
+                  : "";
+                const isOwnComment = Boolean(
+                  user &&
+                  ((comment.userId != null && comment.userId === user.id) ||
+                    (user.username && comment.userName === user.username)),
+                );
 
-              return (
-                <article
-                  key={comment.id}
-                  className="border-b border-openbook-line/70 py-6 last:border-b-0"
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-openbook-100 to-openbook-200 text-sm font-semibold text-openbook-800 shadow-inset-line">
-                        {initial}
+                return (
+                  <article
+                    key={comment.id}
+                    className="border-b border-openbook-line/70 py-6 last:border-b-0"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-openbook-100 to-openbook-200 text-sm font-semibold text-openbook-800 shadow-inset-line">
+                          {initial}
+                        </div>
+                        <span className="font-semibold text-sm text-openbook-900">
+                          {comment.userName || "Anonymous"}
+                        </span>
                       </div>
-                      <span className="font-semibold text-sm text-openbook-900">
-                        {comment.userName || "Anonymous"}
+                      <span className="text-xs text-openbook-500 font-normal tabular-nums">
+                        {formattedDate}
                       </span>
                     </div>
-                    <span className="text-xs text-openbook-500 font-normal tabular-nums">
-                      {formattedDate}
-                    </span>
-                  </div>
 
-                  <div className="mt-2.5">
-                    <StarRating rating={comment.rating} size={16} />
-                  </div>
-
-                  <div className="mt-3 text-sm text-openbook-800 leading-relaxed whitespace-pre-line">
-                    {comment.text}
-                  </div>
-
-                  {isOwnComment && (
-                    <div className="mt-3 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setCommentToDelete(comment.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-openbook-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                        title="Delete your review"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Delete</span>
-                      </button>
+                    <div className="mt-2.5">
+                      <StarRating rating={comment.rating} size={16} />
                     </div>
-                  )}
-                </article>
-              );
-            })
+
+                    <div className="mt-3 text-sm text-openbook-800 leading-relaxed whitespace-pre-line">
+                      {comment.text}
+                    </div>
+
+                    {isOwnComment && (
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setCommentToDelete(comment.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-openbook-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Delete your review"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {/* Infinite Scroll Sentinel */}
+              <div ref={sentinelRef} className="h-4" aria-hidden="true" />
+
+              {/* Loading More Indicator */}
+              {loadingMore && (
+                <div className="flex items-center justify-center gap-2 py-6 text-sm text-openbook-600">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-openbook-600 border-t-transparent" />
+                  <span>Loading more reviews…</span>
+                </div>
+              )}
+
+              {/* End of reviews note */}
+              {!hasMoreComments && comments.length > 0 && (
+                <div className="py-8 text-center text-xs text-openbook-500">
+                  Showing all {totalReviews} reviews
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>

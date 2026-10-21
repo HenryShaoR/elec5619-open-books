@@ -3,6 +3,9 @@ package elec5619_lab07_group02.bookStore.service;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,28 @@ public class BookService {
 			return editions.searchAvailable(search.trim(), Sort.by(Sort.Direction.DESC, "createdAt"));
 		}
 		return editions.findAvailable(Sort.by(Sort.Direction.DESC, "createdAt"));
+	}
+
+	@Transactional(readOnly = true)
+	public Page<BookEdition> listPaginated(String search, String format, String sortKey, int page, int size) {
+		String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
+		String cleanFormat = (format != null && !format.trim().isEmpty()) ? format.trim().toLowerCase() : "all";
+		Sort sort = resolveBookSort(sortKey);
+		Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sort);
+		return editions.findAvailablePaginated(cleanSearch, cleanFormat, pageable);
+	}
+
+	private Sort resolveBookSort(String sortKey) {
+		if ("price-low".equalsIgnoreCase(sortKey)) {
+			return Sort.by(Sort.Order.asc("price").nullsLast(), Sort.Order.desc("id"));
+		} else if ("price-high".equalsIgnoreCase(sortKey)) {
+			return Sort.by(Sort.Order.desc("price").nullsLast(), Sort.Order.desc("id"));
+		} else if ("title".equalsIgnoreCase(sortKey)) {
+			return Sort.by(Sort.Order.asc("title"), Sort.Order.desc("id"));
+		} else if ("newest".equalsIgnoreCase(sortKey)) {
+			return Sort.by(Sort.Order.desc("createdAt").nullsLast(), Sort.Order.desc("id"));
+		}
+		return Sort.by(Sort.Order.desc("rating").nullsLast(), Sort.Order.desc("ratingNumber").nullsLast(), Sort.Order.desc("id"));
 	}
 
 	@Transactional(readOnly = true)

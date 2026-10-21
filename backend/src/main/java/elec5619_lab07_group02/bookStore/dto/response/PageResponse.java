@@ -9,15 +9,21 @@ public record PageResponse<T>(
 		int page,
 		int size,
 		long totalElements,
-		int totalPages
+		int totalPages,
+		boolean hasMore
 ) {
+	public PageResponse(List<T> content, int page, int size, long totalElements, int totalPages) {
+		this(content, page, size, totalElements, totalPages, page + 1 < totalPages);
+	}
+
 	public static <T> PageResponse<T> from(Page<T> page) {
 		return new PageResponse<>(
 				page.getContent(),
 				page.getNumber(),
 				page.getSize(),
 				page.getTotalElements(),
-				page.getTotalPages()
+				page.getTotalPages(),
+				page.hasNext()
 		);
 	}
 
@@ -28,7 +34,8 @@ public record PageResponse<T>(
 				page.getNumber(),
 				page.getSize(),
 				page.getTotalElements(),
-				page.getTotalPages()
+				page.getTotalPages(),
+				page.hasNext()
 		);
 	}
 }

@@ -1,8 +1,20 @@
 import { send, ApiError } from "./auth";
 import { graphqlRequest } from "./graphql";
-import type { BookResponse, CommentResponse } from "../types/book";
+import type {
+  BookResponse,
+  CommentResponse,
+  PageResponse,
+} from "../types/book";
 
 export type { BookResponse };
+
+export interface FetchBooksParams {
+  search?: string | null;
+  format?: string | null;
+  sort?: string | null;
+  page?: number;
+  size?: number;
+}
 
 const BOOK_CARD_FIELDS = `
   id
@@ -30,20 +42,63 @@ const BOOK_CARD_FIELDS = `
 `;
 
 /**
- * Fetch books in the public catalogue matching an optional search term via GraphQL.
+ * Fetch a paginated page of books matching search, format, and sort criteria via GraphQL.
  */
-export async function fetchBooks(search?: string): Promise<BookResponse[]> {
+export async function fetchBooksPage(
+  params: FetchBooksParams = {},
+): Promise<PageResponse<BookResponse>> {
+  const {
+    search,
+    format = "all",
+    sort = "top-rated",
+    page = 0,
+    size = 25,
+  } = params;
   const query = `
-    query GetBooks($search: String) {
-      books(search: $search) {
-        ${BOOK_CARD_FIELDS}
+    query GetBooksPage(
+      $search: String
+      $format: String
+      $sort: String
+      $page: Int
+      $size: Int
+    ) {
+      booksPage(
+        search: $search
+        format: $format
+        sort: $sort
+        page: $page
+        size: $size
+      ) {
+        content {
+          ${BOOK_CARD_FIELDS}
+        }
+        page
+        size
+        totalElements
+        totalPages
+        hasMore
       }
     }
   `;
-  const data = await graphqlRequest<{ books: BookResponse[] }>(query, {
-    search: search || null,
-  });
-  return data.books;
+  const data = await graphqlRequest<{ booksPage: PageResponse<BookResponse> }>(
+    query,
+    {
+      search: search || null,
+      format: format || "all",
+      sort: sort || "top-rated",
+      page,
+      size,
+    },
+  );
+  return data.booksPage;
+}
+
+/**
+ * Fetch books in the public catalogue matching an optional search term via GraphQL.
+ */
+export async function fetchBooks(search?: string): Promise<BookResponse[]> {
+  const page = await fetchBooksPage({ search, size: 25 });
+  return page.content;
 }
 
 /**
@@ -69,6 +124,55 @@ export async function fetchBooksByIds(
 }
 
 /**
+ * Fetch paginated comments for a specific book edition via GraphQL.
+ */
+export async function fetchBookComments(
+  bookId: number | string,
+  page = 0,
+  size = 50,
+  sort = "recent",
+): Promise<PageResponse<CommentResponse>> {
+  const query = `
+    query GetBookComments(
+      $bookId: ID!
+      $page: Int
+      $size: Int
+      $sort: String
+    ) {
+      bookComments(
+        bookId: $bookId
+        page: $page
+        size: $size
+        sort: $sort
+      ) {
+        content {
+          id
+          userId
+          userName
+          rating
+          text
+          createdAt
+        }
+        page
+        size
+        totalElements
+        totalPages
+        hasMore
+      }
+    }
+  `;
+  const data = await graphqlRequest<{
+    bookComments: PageResponse<CommentResponse>;
+  }>(query, {
+    bookId: String(bookId),
+    page,
+    size,
+    sort,
+  });
+  return data.bookComments;
+}
+
+/**
  * Fetch detailed information for a single book edition by its ID via GraphQL,
  * including nested available copies, recommendations, and reviews.
  */
@@ -82,13 +186,20 @@ export async function fetchBookById(
         recommendations {
           ${BOOK_CARD_FIELDS}
         }
-        comments {
-          id
-          userId
-          userName
-          rating
-          text
-          createdAt
+        comments(page: 0, size: 50, sort: "recent") {
+          content {
+            id
+            userId
+            userName
+            rating
+            text
+            createdAt
+          }
+          page
+          size
+          totalElements
+          totalPages
+          hasMore
         }
       }
     }
@@ -102,8 +213,14 @@ export async function fetchBookById(
   return data.bookById;
 }
 
-export function fetchComments(id: number | string): Promise<CommentResponse[]> {
-  return send<CommentResponse[]>("GET", `/api/books/${id}/comments`);
+export async function fetchComments(
+  id: number | string,
+  page = 0,
+  size = 50,
+  sort = "recent",
+): Promise<CommentResponse[]> {
+  const result = await fetchBookComments(id, page, size, sort);
+  return result.content;
 }
 
 export function postComment(

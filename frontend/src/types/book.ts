@@ -52,7 +52,7 @@ export interface BookResponse {
     amount: number;
   }[];
   recommendations?: BookResponse[];
-  comments?: CommentResponse[];
+  comments?: PageResponse<CommentResponse> | CommentResponse[];
 }
 
 export interface PageResponse<T> {
@@ -61,6 +61,7 @@ export interface PageResponse<T> {
   size: number;
   totalElements: number;
   totalPages: number;
+  hasMore?: boolean;
 }
 
 export interface UpdateCopiesPayload {
