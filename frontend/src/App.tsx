@@ -23,10 +23,6 @@ export default function App() {
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
-        <Route
-          path="/ebooks"
-          element={<Navigate to="/gallery?format=ebook" replace />}
-        />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="/order-detail" element={<OrderDetailPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
