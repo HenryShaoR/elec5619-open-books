@@ -56,11 +56,9 @@ function EditionPrices({ id }: { id: string | undefined }) {
 
   if (loading) {
     return (
-      <Loading
-        className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-        spinnerClassName="h-8 w-8 text-openbook-600"
-        message="Loading bookstore catalogue…"
-      />
+      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-16 min-h-[70vh] flex items-center justify-center">
+        <Loading fullPage message="Loading book prices…" />
+      </main>
     );
   }
   if (!book) {

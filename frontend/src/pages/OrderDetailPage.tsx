@@ -220,12 +220,8 @@ export default function OrderDetailPage() {
       )}
 
       {loading ? (
-        <div className="surface-card mt-8 flex h-64 items-center justify-center p-6">
-          <Loading
-            className="flex flex-col items-center justify-center gap-2 text-openbook-600"
-            spinnerClassName="h-10 w-10 text-openbook-600"
-            message="Loading your order"
-          />
+        <div className="surface-card mt-8 flex min-h-[50vh] items-center justify-center p-6">
+          <Loading fullPage message="Loading your order…" />
         </div>
       ) : (
         payment && (

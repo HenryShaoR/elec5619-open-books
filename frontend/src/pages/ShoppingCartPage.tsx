@@ -158,11 +158,7 @@ export default function ShoppingCartPage() {
       </div>
 
       {loading ? (
-        <Loading
-          className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-          spinnerClassName="h-8 w-8 text-openbook-600"
-          message="Loading your cart…"
-        />
+        <Loading fullPage message="Loading your cart…" />
       ) : cartBooks.length === 0 ? (
         <section className="surface-card my-16 mx-auto flex max-w-xl flex-col items-center p-12 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-paper-100 text-openbook-600">

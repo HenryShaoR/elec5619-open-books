@@ -37,11 +37,7 @@ export default function PurchaseHistoryPage() {
       </div>
 
       {loading ? (
-        <Loading
-          className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-          spinnerClassName="h-8 w-8 text-openbook-600"
-          message="Loading purchase history…"
-        />
+        <Loading fullPage message="Loading purchase history…" />
       ) : error ? (
         <div className="surface-card my-20 mx-auto max-w-md border-red-200 bg-red-50 p-6 text-center">
           <p className="text-sm font-semibold text-openbook-badge">{error}</p>
