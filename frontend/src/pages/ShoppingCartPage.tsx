@@ -129,7 +129,7 @@ export default function ShoppingCartPage() {
         clear();
         window.location.assign(response.checkoutUrl);
       } else {
-        navigate(`/checkout/return?order_id=${response.orderId}`);
+        navigate(`/order-detail?order_id=${response.orderId}`);
       }
     } catch (cause) {
       setError(

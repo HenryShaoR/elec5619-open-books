@@ -8,6 +8,7 @@ import { useCart } from "../hooks/useCart";
 import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 import { QuantitySelector } from "../components/QuantitySelector";
+import {BackButton} from "../components/BackButton.tsx";
 
 type PriceSort = {
   column: "buyPrice" | "rentPrice";
@@ -18,13 +19,8 @@ export default function PriceViewPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <div className="min-h-screen bg-white">
-      <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
-        <Link
-          to={`/gallery/view/${id}`}
-          className="text-sm font-semibold text-openbook-600 underline underline-offset-4"
-        >
-          &larr; Back to book
-        </Link>
+      <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 lg:px-16">
+        <BackButton />
         <EditionPrices key={id} id={id} />
       </main>
     </div>
@@ -124,14 +120,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
       <AdminTableShell
         title="Available copies"
         subtitle="Compare purchase and borrowing prices for available copies of this edition."
-        action={
-          <Link
-            to="/shopping-cart"
-            className="text-sm font-semibold text-openbook-600 underline underline-offset-4"
-          >
-            View cart
-          </Link>
-        }
         isEmpty={groups.length === 0}
         emptyState={
           <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">

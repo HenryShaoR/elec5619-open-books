@@ -509,7 +509,32 @@ class PaymentIntegrationTest {
                 .hasMessageContaining("404");
         assertThatThrownBy(() -> payments.resume(2L, paymentRepository.get(id).orderId()))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThatThrownBy(() -> payments.cancel(2L, paymentRepository.get(id).orderId()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("404");
         verify(stripe, never()).create(any());
+    }
+
+    @Test void buyerCanCancelPendingOrderAndReleaseInventory() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_first", false), null);
+        long orderId = paymentRepository.get(id).orderId();
+        var a = paymentRepository.get(id);
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.expire("cs_first")).thenReturn(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid",
+                a.amount(), "aud", false, null, Long.toString(orderId), id.toString(),
+                a.expiresAt().getEpochSecond(), Long.toString(orderId), "payment", null, null));
+
+        var result = payments.cancel(1L, orderId);
+
+        assertThat(result.orderStatus()).isEqualTo("CANCELLED");
+        assertThat(result.paymentStatus()).isEqualTo("EXPIRED");
+        assertThat(result.books()).hasSize(1);
+        assertThat(result.books().getFirst().bookTitle()).isEqualTo("Dune");
+        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+        assertThatThrownBy(() -> payments.cancel(1L, orderId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only pending orders can be cancelled");
     }
     UUID borrowedOrder() {
         var request = new CheckoutRequest(List.of(new CheckoutRequest.CheckoutItem(1L, true, 1, "borrow", new BigDecimal("20.00"))));

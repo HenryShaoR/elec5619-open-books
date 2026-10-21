@@ -65,7 +65,7 @@ export default function MainLayout() {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-openbook-300/60 bg-openbook-200">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
+        <div className="mx-auto flex max-w-8xl flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
           <Logo />
 
           {showSearch && (

@@ -21,7 +21,6 @@ export default function PurchaseHistoryPage() {
   }, []);
 
   const totalPages = Math.ceil(orders.length / PAGE_SIZE);
-  const visibleOrders = orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="min-h-screen bg-white">
@@ -58,20 +57,18 @@ export default function PurchaseHistoryPage() {
         ) : (
           <>
             <section className="space-y-5 py-10">
-              {visibleOrders.map((order) => (
+              {orders.map((order) => (
                 <OrderCard
                   key={order.orderId}
                   order={order}
                   returnStatusDisplay="badge"
                   headerAction={
-                    order.stripeCheckout && (
-                      <Link
-                        to={`/checkout/return?order_id=${order.orderId}`}
-                        className="mt-4 inline-block font-semibold text-openbook-600 underline"
-                      >
-                        View payment details
-                      </Link>
-                    )
+                    <Link
+                      to={`/order-detail?order_id=${order.orderId}`}
+                      className="mt-4 inline-block font-semibold text-openbook-600 underline"
+                    >
+                      View order details
+                    </Link>
                   }
                 />
               ))}

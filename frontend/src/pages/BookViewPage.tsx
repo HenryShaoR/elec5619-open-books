@@ -20,6 +20,7 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { Star, SquarePen, ChevronDown, Trash2 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
+import {BackButton} from "../components/BackButton.tsx";
 
 const RATING_LABELS: Record<number, string> = {
   1: "1 - Terrible",
@@ -69,12 +70,7 @@ export default function BookViewPage() {
   return (
     <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
-        <Link
-          to="/gallery"
-          className="text-sm font-semibold text-openbook-600 underline-offset-4 hover:underline"
-        >
-          &larr; Back to browse
-        </Link>
+        <BackButton />
 
         {loading ? (
           <Loading
@@ -407,12 +403,6 @@ function BookDetails({ book }: { book: BookResponse }) {
                 }
                 className="w-50"
               />
-              <Link
-                to="/shopping-cart"
-                className="font-semibold text-openbook-600 underline underline-offset-4 text-sm"
-              >
-                View cart
-              </Link>
             </div>}
           </div>
         </div>
