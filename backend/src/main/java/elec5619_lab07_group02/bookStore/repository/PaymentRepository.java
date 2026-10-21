@@ -66,7 +66,7 @@ public class PaymentRepository {
                    CASE WHEN ob.transaction_mode = 'borrow'
                         THEN COALESCE(ob.borrow_rent_price, c.rent_price)
                         ELSE NULL END AS rent_price,
-                   c.copy_id, ob.return_time, e.edition_id
+                   c.copy_id, ob.return_time, e.edition_id, e.cover_image
             FROM order_books ob
             JOIN orders o ON o.order_id = ob.order_id
             JOIN book_copies c ON c.copy_id = ob.book_id
@@ -84,7 +84,8 @@ public class PaymentRepository {
                     rs.getBigDecimal("rent_price"),
                     rs.getLong("copy_id"),
                     rs.getTimestamp("return_time") != null ? rs.getTimestamp("return_time").toInstant() : null,
-                    rs.getObject("edition_id", Long.class)
+                    rs.getObject("edition_id", Long.class),
+                    rs.getString("cover_image")
             ), orderId);
     }
 

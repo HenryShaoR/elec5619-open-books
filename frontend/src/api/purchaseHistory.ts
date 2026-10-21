@@ -10,6 +10,7 @@ export interface PurchaseHistory {
   bookCopyId: number;
   returnTime: string | null;
   editionId?: number | null;
+  coverImage?: string | null;
 }
 
 export interface PurchaseOrder {

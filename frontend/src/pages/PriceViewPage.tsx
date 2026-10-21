@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen } from "lucide-react";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { Loading } from "../components/Loading";

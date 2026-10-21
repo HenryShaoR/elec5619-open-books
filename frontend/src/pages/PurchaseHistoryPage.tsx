@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import { Loading } from "../components/Loading";
 import { getPurchaseHistory, type PurchaseOrder } from "../api/purchaseHistory";
@@ -24,7 +23,7 @@ export default function PurchaseHistoryPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <main className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10 lg:px-16">
+      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-16">
         <div className="border-b border-openbook-line pb-8">
           <p className="text-sm font-semibold tracking-[0.18em] text-openbook-500 uppercase">
             Purchase History
@@ -62,14 +61,6 @@ export default function PurchaseHistoryPage() {
                   key={order.orderId}
                   order={order}
                   returnStatusDisplay="badge"
-                  headerAction={
-                    <Link
-                      to={`/order-detail?order_id=${order.orderId}`}
-                      className="mt-4 inline-block font-semibold text-openbook-600 underline"
-                    >
-                      View order details
-                    </Link>
-                  }
                 />
               ))}
             </section>

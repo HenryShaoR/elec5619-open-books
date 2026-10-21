@@ -179,7 +179,7 @@ export default function OrderDetailPage() {
     <div className="min-h-screen bg-white">
       <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
         <div className="mb-6">
-          <BackButton label="Gallery" to="/gallery"/>
+          <BackButton label="Orders" to="/purchase-history"/>
         </div>
 
         <p className="text-sm font-semibold tracking-[0.18em] text-openbook-500 uppercase">

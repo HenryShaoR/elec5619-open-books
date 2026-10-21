@@ -14,7 +14,8 @@ public record PurchaseHistoryResponse(
         BigDecimal rentPrice,
         Long bookCopyId,
         Instant returnTime,
-        Long editionId
+        Long editionId,
+        String coverImage
 ) {
     public PurchaseHistoryResponse(
             String bookTitle,
@@ -27,6 +28,21 @@ public record PurchaseHistoryResponse(
             BigDecimal rentPrice,
             Long bookCopyId,
             Instant returnTime) {
-        this(bookTitle, isbn10, isbn13, purchaseDate, paymentAmount, orderStatus, transactionMode, rentPrice, bookCopyId, returnTime, null);
+        this(bookTitle, isbn10, isbn13, purchaseDate, paymentAmount, orderStatus, transactionMode, rentPrice, bookCopyId, returnTime, null, null);
+    }
+
+    public PurchaseHistoryResponse(
+            String bookTitle,
+            String isbn10,
+            String isbn13,
+            Instant purchaseDate,
+            BigDecimal paymentAmount,
+            String orderStatus,
+            String transactionMode,
+            BigDecimal rentPrice,
+            Long bookCopyId,
+            Instant returnTime,
+            Long editionId) {
+        this(bookTitle, isbn10, isbn13, purchaseDate, paymentAmount, orderStatus, transactionMode, rentPrice, bookCopyId, returnTime, editionId, null);
     }
 }

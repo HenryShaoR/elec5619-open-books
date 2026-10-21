@@ -62,7 +62,8 @@ public class PurchaseService {
                                             ? orderBook.getBorrowRentPrice() : orderBook.getBookCopy().getRentPrice()) : null,
                                 orderBook.getBookCopy().getId(),
                                 orderBook.getReturnTime(),
-                                orderBook.getBookCopy().getEdition().getId()
+                                orderBook.getBookCopy().getEdition().getId(),
+                                orderBook.getBookCopy().getEdition().getCoverImage()
                         ))
                         .toList();
 
