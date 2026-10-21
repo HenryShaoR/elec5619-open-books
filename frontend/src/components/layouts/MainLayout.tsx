@@ -1,6 +1,11 @@
 import { Outlet } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { Logo } from "../Logo";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
@@ -35,11 +40,37 @@ export default function MainLayout() {
   const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
   const { pathname } = useLocation();
   const showSearch = pathname === "/gallery" || pathname === "/";
+
+  const [inputValue, setInputValue] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setInputValue(query);
+  }
+
+  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = new URLSearchParams(searchParams);
+    const trimmed = inputValue.trim();
+    if (trimmed) {
+      next.set("q", trimmed);
+    } else {
+      next.delete("q");
+    }
+    next.delete("page");
+    if (pathname !== "/gallery") {
+      const searchStr = next.toString();
+      navigate(searchStr ? `/gallery?${searchStr}` : "/gallery");
+    } else {
+      setSearchParams(next);
+    }
+  };
 
   // A click anywhere outside the menu, or Escape, closes it — the listeners
   // only exist while it is open.
@@ -70,26 +101,22 @@ export default function MainLayout() {
 
           {showSearch && (
             <div className="order-3 w-full lg:order-none lg:mx-auto lg:w-auto lg:max-w-xl lg:flex-1">
-              <label className="relative block">
-                <span className="sr-only">Search books</span>
-                <Search
-                  className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-openbook-500"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => {
-                    const next = new URLSearchParams(searchParams);
-                    if (event.target.value) next.set("q", event.target.value);
-                    else next.delete("q");
-                    next.delete("page");
-                    setSearchParams(next);
-                  }}
-                  placeholder="Search by title, author, or ISBN..."
-                  className="w-full rounded-full border border-openbook-line bg-white py-2.5 pr-5 pl-10 text-[14px] text-openbook-900 shadow-card placeholder:text-openbook-500/70 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
-                />
-              </label>
+              <form role="search" onSubmit={handleSearchSubmit}>
+                <label className="relative block">
+                  <span className="sr-only">Search books</span>
+                  <Search
+                    className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-openbook-500"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={inputValue}
+                    onChange={(event) => setInputValue(event.target.value)}
+                    placeholder="Search by title, author, or ISBN..."
+                    className="w-full rounded-full border border-openbook-line bg-white py-2.5 pr-5 pl-10 text-[14px] text-openbook-900 shadow-card placeholder:text-openbook-500/70 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
+                  />
+                </label>
+              </form>
             </div>
           )}
 
