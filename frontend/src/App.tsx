@@ -45,7 +45,7 @@ export default function App() {
         <Route path="books/add" element={<AddBookPage />} />
         <Route
           path="books/add/ebook"
-          element={<Navigate to="/admin/books/add?type=ebook" replace />}
+          element={<Navigate to="/admin/books/add" replace />}
         />
         <Route path="books/:id/copies" element={<BookCopiesPage />} />
       </Route>
