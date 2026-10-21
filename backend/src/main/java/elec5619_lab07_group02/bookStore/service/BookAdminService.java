@@ -9,6 +9,8 @@ import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +19,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
 import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
+import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
@@ -191,6 +195,16 @@ public class BookAdminService {
 				"Local Database");
 	}
 
+	@Transactional(readOnly = true)
+	public BookEdition getById(long id) {
+		return editions.findById(id).orElseThrow(BookAdminException::notFound);
+	}
+
+	@Transactional(readOnly = true)
+	public Page<BookEdition> list(String search, Pageable pageable) {
+		return editions.searchAdmin(search, pageable);
+	}
+
 	/** The whole catalogue, newest first with authors eagerly loaded. */
 	@Transactional(readOnly = true)
 	public List<BookEdition> list() {
@@ -214,6 +228,9 @@ public class BookAdminService {
 			if ("EBOOK".equalsIgnoreCase(request.bookType())) throw BookAdminException.isbnAlreadyListed();
 			// Instead of throwing an error, retrieve the existing edition
 			edition = editions.findByIsbn13(isbn13).orElseThrow();
+			if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+				throw BookAdminException.badRequest("eBooks do not have physical copies.");
+			}
 		} else {
 			String rawCover = blankToNull(request.coverImage());
 			String storedCover = rawCover;
@@ -268,6 +285,9 @@ public class BookAdminService {
 		}
 
 		if (request.copies() != null && !request.copies().isEmpty()) {
+			if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+				throw BookAdminException.badRequest("eBooks do not have physical copies.");
+			}
 			User uploader = adminUser;
 			if (uploader == null) {
 				uploader = users.findFirstByRole(User.Role.ADMIN)
@@ -308,6 +328,52 @@ public class BookAdminService {
 		}
 
 		log.info("Removed edition {} — {}", editionId, edition.getTitle());
+	}
+
+	@Transactional(readOnly = true)
+	public Page<AdminCopyResponse> listCopiesForEdition(Long editionId, Long copyIdFilter, Pageable pageable) {
+		BookEdition edition = editions.findById(editionId)
+				.orElseThrow(BookAdminException::notFound);
+		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+			throw BookAdminException.badRequest("eBooks do not have physical copies.");
+		}
+		return bookCopyService.listCopiesForEdition(editionId, copyIdFilter, pageable);
+	}
+
+	@Transactional
+	public void addCopiesForEdition(Long editionId, User adminUser, List<CopyRequest> requests) {
+		BookEdition edition = editions.findById(editionId)
+				.orElseThrow(BookAdminException::notFound);
+		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+			throw BookAdminException.badRequest("eBooks do not have physical copies.");
+		}
+		User uploader = adminUser;
+		if (uploader == null) {
+			uploader = users.findFirstByRole(User.Role.ADMIN)
+					.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
+		}
+		bookCopyService.createCopies(edition, uploader, requests);
+		editions.save(edition);
+	}
+
+	@Transactional
+	public void updateCopies(Long editionId, UpdateCopiesRequest req) {
+		BookEdition edition = editions.findById(editionId)
+				.orElseThrow(BookAdminException::notFound);
+		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+			throw BookAdminException.badRequest("eBooks do not have physical copies.");
+		}
+		bookCopyService.updateCopies(editionId, req);
+	}
+
+	@Transactional
+	public void batchDeleteCopies(Long editionId, List<Long> copyIds) {
+		BookEdition edition = editions.findById(editionId)
+				.orElseThrow(BookAdminException::notFound);
+		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
+			throw BookAdminException.badRequest("eBooks do not have physical copies.");
+		}
+		bookCopyService.batchDeleteCopies(editionId, copyIds);
 	}
 
 	@Transactional(readOnly = true)

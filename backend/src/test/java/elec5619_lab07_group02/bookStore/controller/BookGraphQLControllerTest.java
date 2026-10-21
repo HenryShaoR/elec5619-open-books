@@ -1,6 +1,8 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,9 +12,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
 import elec5619_lab07_group02.bookStore.dto.response.CommentResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.Comment;
 import elec5619_lab07_group02.bookStore.model.User;
@@ -98,6 +104,22 @@ class BookGraphQLControllerTest {
 	}
 
 	@Test
+	void booksPageReturnsPaginatedBooksFromService() {
+		BookEdition edition = new BookEdition("Clean Code");
+		edition.setPrice(new BigDecimal("35.50"));
+		when(bookService.listPaginated(eq("Clean"), eq("paper"), eq("price-low"), eq(0), eq(25)))
+				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+
+		PageResponse<BookResponse> response = controller.booksPage("Clean", "paper", "price-low", 0, 25);
+
+		assertThat(response.content()).hasSize(1);
+		assertThat(response.content().get(0).title()).isEqualTo("Clean Code");
+		assertThat(response.totalElements()).isEqualTo(1);
+		assertThat(response.totalPages()).isEqualTo(1);
+		assertThat(response.hasMore()).isFalse();
+	}
+
+	@Test
 	void commentsReturnsCommentsForBook() {
 		BookResponse book = new BookResponse(
 				10L, "Sample Book", List.of("Author"), null, null, null, null, null,
@@ -112,14 +134,38 @@ class BookGraphQLControllerTest {
 		Comment comment = new Comment(edition, user, 5, "Great read!");
 		org.springframework.test.util.ReflectionTestUtils.setField(comment, "id", 101L);
 
-		when(commentService.getCommentsByEdition(10L)).thenReturn(List.of(comment));
+		when(commentService.getCommentsByEdition(eq(10L), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(comment), PageRequest.of(0, 50), 1));
 
-		List<CommentResponse> comments = controller.comments(book);
+		PageResponse<CommentResponse> comments = controller.comments(book, 0, 50, "recent");
 
-		assertThat(comments).hasSize(1);
-		assertThat(comments.get(0).id()).isEqualTo(101L);
-		assertThat(comments.get(0).text()).isEqualTo("Great read!");
-		assertThat(comments.get(0).rating()).isEqualTo(5);
-		assertThat(comments.get(0).userName()).isEqualTo("reader_one");
+		assertThat(comments.content()).hasSize(1);
+		assertThat(comments.content().get(0).id()).isEqualTo(101L);
+		assertThat(comments.content().get(0).text()).isEqualTo("Great read!");
+		assertThat(comments.content().get(0).rating()).isEqualTo(5);
+		assertThat(comments.content().get(0).userName()).isEqualTo("reader_one");
+		assertThat(comments.totalElements()).isEqualTo(1);
+		assertThat(comments.hasMore()).isFalse();
+	}
+
+	@Test
+	void bookCommentsReturnsPaginatedComments() {
+		BookEdition edition = new BookEdition("Sample Book");
+		org.springframework.test.util.ReflectionTestUtils.setField(edition, "id", 10L);
+
+		User user = new User("reader@test.com", "h", "s", "reader_one");
+		org.springframework.test.util.ReflectionTestUtils.setField(user, "id", 201L);
+
+		Comment comment = new Comment(edition, user, 5, "Great read!");
+		org.springframework.test.util.ReflectionTestUtils.setField(comment, "id", 101L);
+
+		when(commentService.getCommentsByEdition(eq(10L), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(comment), PageRequest.of(0, 50), 1));
+
+		PageResponse<CommentResponse> comments = controller.bookComments(10L, 0, 50, "recent");
+
+		assertThat(comments.content()).hasSize(1);
+		assertThat(comments.content().get(0).id()).isEqualTo(101L);
+		assertThat(comments.totalElements()).isEqualTo(1);
 	}
 }

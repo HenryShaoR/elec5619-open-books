@@ -26,8 +26,8 @@ export function StarRating({
           aria-hidden="true"
           className={`shrink-0 ${
             star <= rounded
-              ? "fill-amber-400 text-amber-400"
-              : "fill-transparent text-neutral-300 stroke-[1.5]"
+              ? "fill-gold-400 text-gold-400"
+              : "fill-transparent text-paper-300 stroke-[1.5]"
           }`}
         />
       ))}

@@ -74,14 +74,8 @@ export function OrderLookup({
 
   return (
     <div className="mt-6 space-y-6">
-      <form
-        onSubmit={search}
-        className="rounded-2xl border border-openbook-line bg-white p-5 sm:p-6"
-      >
-        <label
-          htmlFor={inputId}
-          className="block text-sm font-semibold text-openbook-900"
-        >
+      <form onSubmit={search} className="surface-card p-5 sm:p-6 shadow-card">
+        <label htmlFor={inputId} className="field-label text-xs tracking-wider">
           Order ID
         </label>
         <div className="mt-2 flex flex-col gap-3 sm:flex-row">
@@ -101,18 +95,18 @@ export function OrderLookup({
             }}
             aria-invalid={Boolean(error)}
             aria-describedby={`${inputId}-help${error ? ` ${inputId}-error` : ""}`}
-            className="min-w-0 flex-1 rounded-lg border border-openbook-line px-4 py-3 text-sm text-openbook-900 focus:outline-none focus:ring-2 focus:ring-openbook-500"
+            className="field-input flex-1"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-openbook-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-openbook-700 disabled:cursor-wait disabled:opacity-50"
+            className="btn btn-primary px-5 py-2.5"
           >
             <Search className="h-4 w-4" />
-            {loading ? "Searching…" : "Search Order"}
+            <span>{loading ? "Searching…" : "Search Order"}</span>
           </button>
         </div>
-        <p id={`${inputId}-help`} className="mt-3 text-sm text-openbook-600">
+        <p id={`${inputId}-help`} className="mt-3 text-xs text-openbook-600">
           Use the Order ID shown in the customer's purchase history.
         </p>
       </form>
@@ -121,7 +115,7 @@ export function OrderLookup({
         <p
           id={`${inputId}-error`}
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           {error}
         </p>
@@ -129,12 +123,13 @@ export function OrderLookup({
       {loading && (
         <Loading
           className="flex items-center justify-center gap-3 py-10 text-openbook-600"
+          spinnerClassName="h-6 w-6 text-openbook-600"
           message="Searching for order…"
         />
       )}
       {order && (children ? children(order) : <OrderCard order={order} />)}
       {!loading && !error && !order && (
-        <p className="rounded-2xl border border-dashed border-openbook-line p-10 text-center text-sm text-openbook-600">
+        <p className="surface-card border-dashed p-10 text-center text-sm text-openbook-600">
           Search by Order ID to view the order's books, quantities and total.
         </p>
       )}

@@ -1,6 +1,8 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,14 +13,20 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import elec5619_lab07_group02.bookStore.dto.request.BatchDeleteCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.security.AdminAccess;
@@ -79,17 +87,33 @@ class BookAdminControllerTest {
 	}
 
 	@Test
-	void listReturnsAllEditions() {
+	void listReturnsPagedEditions() {
 		BookEdition edition = new BookEdition("Dune");
 		ReflectionTestUtils.setField(edition, "id", 1L);
-		when(bookAdminService.list()).thenReturn(List.of(edition));
+		when(bookAdminService.list(eq("Dune"), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(edition)));
 
-		ResponseEntity<List<BookResponse>> response = controller.list(request);
+		ResponseEntity<PageResponse<BookResponse>> response = controller.list("Dune", 0, 50, request);
 
 		verify(adminAccess).require(request);
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-		assertThat(response.getBody()).hasSize(1);
-		assertThat(response.getBody().get(0).title()).isEqualTo("Dune");
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().content()).hasSize(1);
+		assertThat(response.getBody().content().get(0).title()).isEqualTo("Dune");
+	}
+
+	@Test
+	void getByIdReturnsEdition() {
+		BookEdition edition = new BookEdition("Dune");
+		ReflectionTestUtils.setField(edition, "id", 1L);
+		when(bookAdminService.getById(1L)).thenReturn(edition);
+
+		ResponseEntity<BookResponse> response = controller.getById(1L, request);
+
+		verify(adminAccess).require(request);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().title()).isEqualTo("Dune");
 	}
 
 	@Test
@@ -122,24 +146,53 @@ class BookAdminControllerTest {
 	}
 
 	@Test
-	void listCopiesReturnsAdminCopies() {
+	void listCopiesReturnsAdminCopiesForEdition() {
 		AdminCopyResponse copy = new AdminCopyResponse(1L, 10L, "Dune", "9780441172719", true,
 				new BigDecimal("25.00"), null, true, "admin@bookstore.com");
-		when(bookAdminService.listCopies()).thenReturn(List.of(copy));
+		when(bookAdminService.listCopiesForEdition(eq(10L), eq(1L), any(Pageable.class)))
+				.thenReturn(new PageImpl<>(List.of(copy)));
 
-		ResponseEntity<List<AdminCopyResponse>> response = controller.listCopies(request);
+		ResponseEntity<PageResponse<AdminCopyResponse>> response = controller.listCopies(10L, 1L, 0, 50, request);
 
 		verify(adminAccess).require(request);
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-		assertThat(response.getBody()).containsExactly(copy);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().content()).containsExactly(copy);
 	}
 
 	@Test
-	void removeCopyDeletesCopy() {
-		ResponseEntity<Void> response = controller.removeCopy(100L, request);
+	void addCopiesCreatesCopiesForEdition() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+		List<CopyRequest> copyRequests = List.of(new CopyRequest(true, new BigDecimal("20.00"), null, 2));
+
+		ResponseEntity<Void> response = controller.addCopies(10L, copyRequests, request);
 
 		verify(adminAccess).require(request);
-		verify(bookAdminService).removeCopy(100L);
+		verify(bookAdminService).addCopiesForEdition(10L, admin, copyRequests);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+	}
+
+	@Test
+	void updateCopiesUpdatesCopiesForEdition() {
+		UpdateCopiesRequest req = new UpdateCopiesRequest(List.of(1L, 2L), true, new BigDecimal("30.00"), null, false);
+
+		ResponseEntity<?> response = controller.updateCopies(10L, req, request);
+
+		verify(adminAccess).require(request);
+		verify(bookAdminService).updateCopies(10L, req);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void removeCopiesDeletesCopiesForEdition() {
+		BatchDeleteCopiesRequest req = new BatchDeleteCopiesRequest(List.of(1L, 2L));
+
+		ResponseEntity<Void> response = controller.removeCopies(10L, req, request);
+
+		verify(adminAccess).require(request);
+		verify(bookAdminService).batchDeleteCopies(10L, List.of(1L, 2L));
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 	}
 }

@@ -162,7 +162,7 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
               disabled={busy}
               onClick={() => void prepareReturn(book.unreturnedCopyIds)}
               aria-label={`Return Book: ${book.bookTitle}, ISBN-13 ${book.isbn13}`}
-              className="mt-4 cursor-pointer rounded-lg bg-openbook-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-openbook-700 disabled:cursor-wait disabled:opacity-50"
+              className="btn btn-primary mt-3 px-3.5 py-1.5 text-xs font-semibold"
             >
               Return Book
             </button>
@@ -182,7 +182,7 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
       {notice && (
         <p
           role="status"
-          className="rounded-lg border border-openbook-line bg-white p-4 text-sm text-openbook-700"
+          className="surface-card border-openbook-300 bg-openbook-50 p-4 text-sm text-openbook-800"
         >
           {notice}
         </p>
@@ -190,7 +190,7 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
       {error && !preview && (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           {error}
         </p>
@@ -198,7 +198,7 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
       {records.length > 0 && (
         <section
           aria-label="Return refunds"
-          className="rounded-lg border border-openbook-line bg-white p-5"
+          className="surface-card p-5 sm:p-6 shadow-card"
         >
           <h3 className="font-serif text-xl font-bold text-openbook-900">
             Return refunds
@@ -210,20 +210,20 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
                 className="flex flex-wrap justify-between gap-3 py-3 text-sm text-openbook-700"
               >
                 <div>
-                  <p className="font-semibold">
+                  <p className="font-semibold text-openbook-900">
                     {record.bookTitle} · Copy #{record.bookCopyId}
                   </p>
-                  <p className="mt-1">
+                  <p className="mt-1 text-xs text-openbook-600">
                     {record.borrowedWeeks}{" "}
                     {record.borrowedWeeks === 1 ? "week" : "weeks"} at{" "}
                     {currency.format(record.rentPrice)} / week
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-semibold">
+                  <p className="font-semibold text-openbook-900 tabular-nums">
                     {currency.format(record.refundAmount)}
                   </p>
-                  <p className="mt-1" role="status">
+                  <p className="mt-1 text-xs text-openbook-600" role="status">
                     {refundLabels[record.refundStatus] ?? record.refundStatus}
                   </p>
                 </div>
@@ -257,20 +257,20 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
                 {preview.books.map((book) => (
                   <div
                     key={book.bookCopyId}
-                    className="rounded-lg border border-openbook-line bg-openbook-50 p-3"
+                    className="rounded-xl border border-openbook-line bg-paper-50 p-3"
                   >
                     <p className="font-semibold text-openbook-900">
                       {book.bookTitle} · Copy #{book.bookCopyId}
                     </p>
-                    <p className="mt-1">
+                    <p className="mt-1 text-xs text-openbook-700">
                       Book price paid: {currency.format(book.bookPrice)}
                     </p>
-                    <p>
+                    <p className="text-xs text-openbook-700">
                       Borrowing: {currency.format(book.rentPrice)} ×{" "}
                       {book.borrowedWeeks}{" "}
                       {book.borrowedWeeks === 1 ? "week" : "weeks"} (rounded up)
                     </p>
-                    <p className="mt-1 font-semibold text-openbook-900">
+                    <p className="mt-1 text-xs font-semibold text-openbook-900">
                       Refund: {currency.format(book.refundAmount)}
                     </p>
                   </div>
@@ -279,12 +279,12 @@ function BookReturnOrder({ order }: { order: PurchaseOrder }) {
               <p className="font-semibold text-openbook-900">
                 Total refund: {currency.format(preview.totalRefundAmount)}
               </p>
-              <p>
+              <p className="text-xs text-openbook-500">
                 Refunds go to the original payment method. Shipping and tax are
                 excluded from this calculation.
               </p>
               {error && (
-                <p role="alert" className="text-red-700">
+                <p role="alert" className="text-xs text-red-700">
                   {error}
                 </p>
               )}

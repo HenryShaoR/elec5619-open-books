@@ -5,15 +5,14 @@ export function Logo({ className = "" }: { className?: string }) {
     <Link
       to="/gallery"
       aria-label="OpenBooks home"
-      className={`flex items-center gap-1 ${className}`}
+      className={`flex items-center gap-2 group transition-opacity hover:opacity-90 ${className}`}
     >
       <img
         src="/favicon.svg"
-        className="w-12 h-12 relative top-0.5"
+        className="w-10 h-10 relative top-0.5"
         alt="OpenBooks logo"
       />
 
-      {/* Its own baseline row, so BOOK sits on Open's baseline rather than the mark's. */}
       <span className="flex items-baseline gap-1.5">
         <span className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
           Open

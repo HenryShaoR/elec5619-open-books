@@ -1,3 +1,5 @@
+import type { PurchaseHistory } from "./purchaseHistory";
+
 export type CheckoutItem = {
   editionId: number;
   isNew: boolean;
@@ -17,7 +19,8 @@ export type CheckoutResponse = {
   shippingCents: number;
   taxCents: number;
   totalCents: number;
-  expiresAt: string;
+  expiresAt: string | null;
+  books: PurchaseHistory[];
 };
 export type CheckoutDraft = {
   key: string;
@@ -65,4 +68,14 @@ export function submitCheckout(request: CheckoutRequest, key: string) {
 }
 export function getPayment(orderId: number) {
   return paymentRequest(`/api/orders/${orderId}/payment`);
+}
+export function resumeCheckout(orderId: number) {
+  return paymentRequest(`/api/orders/${orderId}/checkout`, {
+    method: "POST",
+  });
+}
+export function cancelOrder(orderId: number) {
+  return paymentRequest(`/api/orders/${orderId}/cancel`, {
+    method: "POST",
+  });
 }

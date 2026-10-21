@@ -54,11 +54,48 @@ public class PaymentService {
         return response(paymentRepository.get(a.id()));
     }
 
-    public CheckoutResponse status(long buyerId, long orderId) {
+    public CheckoutResponse cancel(long buyerId, long orderId) {
         var a = paymentRepository.forOrder(orderId, buyerId);
+        if (!"PENDING".equals(a.orderStatus())) {
+            throw new IllegalArgumentException("Only pending orders can be cancelled");
+        }
+        if (a.sessionId() != null && stripe.configured()) {
+            try {
+                StripeGateway.Checkout s;
+                try {
+                    s = stripe.expire(a.sessionId());
+                } catch (StripeException race) {
+                    s = stripe.retrieve(a.sessionId());
+                }
+                if (s != null) {
+                    apply(s, null);
+                    return response(paymentRepository.get(a.id()));
+                }
+            } catch (StripeException e) {
+                log.warn(
+                        "Stripe Session expiry needs retry for attempt {} ({})",
+                        a.id(),
+                        e.getClass().getSimpleName());
+                throw unavailable();
+            }
+        }
+        tx.executeWithoutResult(t -> {
+            var current = paymentRepository.lock(a.id());
+            if ("PENDING".equals(current.orderStatus())) {
+                paymentRepository.cancelAndRelease(current);
+            }
+        });
+        return response(paymentRepository.get(a.id()));
+    }
 
-        // A return-page visit can beat (or miss) webhook delivery. Confirm against
-        // the saved provider Session, through the same validation used by workers.
+    public CheckoutResponse status(long buyerId, long orderId) {
+        var found = paymentRepository.findForOrder(orderId, buyerId);
+        if (found.isEmpty()) {
+            return paymentRepository.legacyOrder(orderId, buyerId);
+        }
+        var a = found.get();
+
+        // Confirm against the saved provider Session through the same validation used by workers.
         if ("PENDING".equals(a.orderStatus())
                 && a.sessionId() != null
                 && ("OPEN".equals(a.status()) || "PROCESSING".equals(a.status()))
@@ -77,8 +114,6 @@ public class PaymentService {
                     apply(session, null);
                 }
             } catch (StripeException | ResponseStatusException e) {
-                // Keep the page polling the durable status during provider outages.
-                // Its next check and the background worker can retry safely.
                 log.warn(
                         "Stripe status refresh needs retry for attempt {} ({})",
                         a.id(),
@@ -279,7 +314,8 @@ public class PaymentService {
                 a.shipping(),
                 a.tax(),
                 a.amount(),
-                a.expiresAt());
+                a.expiresAt(),
+                paymentRepository.booksForOrder(a.orderId()));
     }
 
     private ResponseStatusException unavailable() {

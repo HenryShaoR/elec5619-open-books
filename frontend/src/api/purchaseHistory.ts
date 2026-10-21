@@ -9,6 +9,8 @@ export interface PurchaseHistory {
   rentPrice: number | null;
   bookCopyId: number;
   returnTime: string | null;
+  editionId?: number | null;
+  coverImage?: string | null;
 }
 
 export interface PurchaseOrder {

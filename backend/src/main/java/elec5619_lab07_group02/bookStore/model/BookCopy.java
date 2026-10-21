@@ -17,7 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * A physical copy of a book available for sale.
+ * BookCopy: a concrete book object that refers to a physical paperback book.
  */
 @Entity
 @Table(name = "book_copies")

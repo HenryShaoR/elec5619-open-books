@@ -16,6 +16,10 @@ public class BookAdminException extends RuntimeException {
 		return status;
 	}
 
+	public static BookAdminException badRequest(String message) {
+		return new BookAdminException(HttpStatus.BAD_REQUEST, message);
+	}
+
 	public static BookAdminException notFound() {
 		return new BookAdminException(HttpStatus.NOT_FOUND, "No such book.");
 	}

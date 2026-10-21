@@ -25,7 +25,7 @@ export function FilterBar({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-openbook-line bg-paper-100/70 p-1 shadow-inset-line">
         {options.map((option) => {
           const active = option.value === bookType;
           return (
@@ -34,10 +34,10 @@ export function FilterBar({
               type="button"
               aria-pressed={active}
               onClick={() => onBookTypeChange(option.value)}
-              className={`cursor-pointer rounded-full border px-5 py-2 text-[15px] font-medium transition-colors ${
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 active
-                  ? "border-openbook-600 bg-openbook-600 text-white"
-                  : "border-openbook-line bg-white text-openbook-900 hover:border-openbook-400"
+                  ? "bg-openbook-600 text-white shadow-xs"
+                  : "text-openbook-700 hover:bg-white/80 hover:text-openbook-900"
               }`}
             >
               {option.label}
@@ -51,7 +51,7 @@ export function FilterBar({
         <select
           value={sort}
           onChange={(event) => onSortChange(event.target.value as SortKey)}
-          className="cursor-pointer rounded-full border border-openbook-line bg-white py-2.5 pr-11 pl-5 text-[15px] text-openbook-900 focus:border-openbook-500 focus:outline-none"
+          className="cursor-pointer rounded-full border border-openbook-line bg-white py-2 pr-10 pl-4 text-xs font-semibold text-openbook-800 shadow-card transition-colors hover:border-openbook-300 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -59,7 +59,7 @@ export function FilterBar({
             </option>
           ))}
         </select>
-        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 stroke-openbook-900" />
+        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 h-4 w-4 stroke-openbook-600" />
       </label>
     </div>
   );

@@ -17,27 +17,27 @@ export function QuantitySelector({
 }: QuantitySelectorProps) {
   return (
     <div
-      className={`h-10 w-32 flex items-center rounded-lg border border-openbook-line ${className}`}
+      className={`h-10 w-32 flex items-center rounded-xl border border-openbook-line bg-white shadow-2xs ${className}`}
     >
       {quantity > 0 ? (
         <>
           <button
             type="button"
             onClick={() => setQuantity(quantity - 1)}
-            className="flex h-full min-w-10 rounded-l-lg cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100 items-center justify-center"
-            aria-label={`Decrease quantity`}
+            className="flex h-full min-w-10 rounded-l-xl cursor-pointer text-base font-semibold text-openbook-700 transition-colors hover:bg-paper-100 items-center justify-center"
+            aria-label="Decrease quantity"
           >
-            {quantity === 1 ? <Trash2 className="h-4 w-4" /> : "-"}
+            {quantity === 1 ? <Trash2 className="h-4 w-4" /> : "−"}
           </button>
-          <span className="flex h-full min-w-10 w-full items-center justify-center border-x border-openbook-line px-3 text-sm font-semibold text-openbook-900">
+          <span className="flex h-full min-w-10 w-full items-center justify-center border-x border-openbook-line px-2 text-sm font-semibold tabular-nums text-openbook-900">
             {quantity}
           </span>
           <button
             type="button"
             onClick={() => setQuantity(quantity + 1)}
             disabled={quantity >= maxQuantity}
-            className="h-full min-w-10 rounded-r-lg cursor-pointer text-xl font-medium text-openbook-600 transition-colors hover:bg-openbook-100 disabled:cursor-not-allowed disabled:text-openbook-400"
-            aria-label={`Increase quantity`}
+            className="flex h-full min-w-10 rounded-r-xl cursor-pointer text-base font-semibold text-openbook-700 transition-colors hover:bg-paper-100 items-center justify-center disabled:cursor-not-allowed disabled:text-paper-300"
+            aria-label="Increase quantity"
           >
             +
           </button>
@@ -47,7 +47,7 @@ export function QuantitySelector({
           type="button"
           disabled={maxQuantity === 0}
           onClick={() => setQuantity(1)}
-          className="h-full w-full cursor-pointer rounded-lg bg-openbook-600 px-4 text-sm font-semibold text-white hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
+          className="btn btn-primary h-full w-full rounded-xl px-4 text-xs font-semibold"
         >
           {addText}
         </button>

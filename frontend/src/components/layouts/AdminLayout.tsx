@@ -10,12 +10,12 @@ export default function AdminLayout() {
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   return (
-    <div className="min-h-screen bg-openbook-50/50 pb-16">
-      <header className="sticky top-0 z-30 border-b border-openbook-line bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-10 lg:px-16">
+    <div className="min-h-screen bg-paper-50 text-openbook-900">
+      <header className="sticky top-0 z-30 border-b border-openbook-line/80 bg-paper-50/85 backdrop-blur-md shadow-2xs">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4 px-6 py-3.5 sm:px-10 lg:px-16">
           <div className="flex items-center gap-3">
             <Logo />
-            <span className="rounded-md bg-openbook-900 px-2.5 py-1 text-[10px] font-bold tracking-[0.15em] text-white">
+            <span className="chip bg-openbook-900 tracking-wider text-white">
               ADMIN CONSOLE
             </span>
           </div>
@@ -23,7 +23,7 @@ export default function AdminLayout() {
           <div className="flex items-center gap-4 text-sm">
             <Link
               to="/"
-              className="text-openbook-600 hover:text-openbook-900 font-medium transition-colors"
+              className="text-openbook-700 hover:text-openbook-900 font-medium transition-colors"
             >
               Back to Store
             </Link>
@@ -38,7 +38,7 @@ export default function AdminLayout() {
                   navigate("/signin", { replace: true }),
                 );
               }}
-              className="cursor-pointer rounded-lg border border-openbook-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100"
+              className="btn btn-secondary px-3 py-1.5 text-xs"
             >
               Sign out
             </button>

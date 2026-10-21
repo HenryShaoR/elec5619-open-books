@@ -1,14 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AdminPage from "./pages/admin/AdminPage";
 import AddBookPage from "./pages/admin/AddBookPage";
+import BookCopiesPage from "./pages/admin/BookCopiesPage";
 import BrowsePage from "./pages/BrowsePage";
 import BookViewPage from "./pages/BookViewPage";
 import PriceViewPage from "./pages/PriceViewPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import RegisterPage from "./pages/RegisterPage";
 import ShoppingCartPage from "./pages/ShoppingCartPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import PaymentReturnPage from "./pages/PaymentReturnPage";
+import OrderDetailPage from "./pages/OrderDetailPage";
 import PurchaseHistoryPage from "./pages/PurchaseHistoryPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
@@ -23,10 +23,8 @@ export default function App() {
         <Route path="/gallery" element={<BrowsePage />} />
         <Route path="/gallery/view/:id" element={<BookViewPage />} />
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
-        <Route path="/ebooks" element={<Navigate to="/gallery?format=ebook" replace />} />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/checkout/return" element={<PaymentReturnPage />} />
+        <Route path="/order-detail" element={<OrderDetailPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
         <Route path="/sell" element={<SellPage />} />
         <Route path="*" element={<Navigate to="/gallery" replace />} />
@@ -41,7 +39,11 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="books/add" element={<AddBookPage />} />
-        <Route path="books/add/ebook" element={<Navigate to="/admin/books/add?type=ebook" replace />} />
+        <Route
+          path="books/add/ebook"
+          element={<Navigate to="/admin/books/add" replace />}
+        />
+        <Route path="books/:id/copies" element={<BookCopiesPage />} />
       </Route>
     </Routes>
   );

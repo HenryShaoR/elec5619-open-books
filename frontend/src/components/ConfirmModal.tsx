@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Info, Trash, X } from "lucide-react";
-import { Loading } from "./Loading.tsx";
+import { Loading } from "./Loading";
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -56,14 +56,14 @@ export function ConfirmModal({
       />
 
       {/* Modal Dialog */}
-      <div className="relative z-10 w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-openbook-line transition-all">
+      <div className="surface-card relative z-10 w-full max-w-md overflow-hidden p-6 sm:p-7 shadow-pop">
         {/* Close cross (x) in top right corner */}
         <button
           type="button"
           onClick={onClose}
           disabled={isLoading}
           aria-label="Close modal"
-          className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg text-openbook-400 hover:bg-openbook-100 hover:text-openbook-700 transition-colors cursor-pointer disabled:opacity-50"
+          className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg text-openbook-400 hover:bg-paper-100 hover:text-openbook-700 transition-colors cursor-pointer disabled:opacity-50"
         >
           <X className="h-4 w-4" />
         </button>
@@ -72,7 +72,7 @@ export function ConfirmModal({
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
               isDestructive
-                ? "bg-red-100 text-red-600"
+                ? "bg-red-50 text-red-600 border border-red-200"
                 : "bg-openbook-100 text-openbook-700"
             }`}
           >
@@ -86,7 +86,7 @@ export function ConfirmModal({
           <div className="flex-1 pr-6">
             <h3
               id="modal-title"
-              className="text-lg font-bold text-openbook-900"
+              className="font-serif text-lg font-bold text-openbook-900"
             >
               {title}
             </h3>
@@ -101,7 +101,7 @@ export function ConfirmModal({
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="cursor-pointer rounded-lg border border-openbook-line bg-white px-4 py-2 text-sm font-semibold text-openbook-700 transition hover:bg-openbook-50 disabled:opacity-50"
+            className="btn btn-secondary px-4 py-2 text-xs"
           >
             {cancelText}
           </button>
@@ -109,16 +109,16 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={`inline-flex cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-xs transition disabled:opacity-50 ${
+            className={`btn px-4 py-2 text-xs font-semibold ${
               isDestructive
-                ? "bg-red-600 hover:bg-red-700 focus:ring-2 focus:ring-red-400 focus:outline-none"
-                : "bg-openbook-600 hover:bg-openbook-700 focus:ring-2 focus:ring-openbook-400 focus:outline-none"
+                ? "bg-red-600 text-white hover:bg-red-700 shadow-xs"
+                : "btn-primary"
             }`}
           >
             {isLoading ? (
               <Loading
                 className="flex items-center gap-2"
-                spinnerClassName="h-4 w-4"
+                spinnerClassName="h-4 w-4 text-current"
                 message={loadingText}
               />
             ) : (

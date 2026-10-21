@@ -522,5 +522,67 @@ class BookAdminServiceTest {
 		assertThat(saved.getTitle()).isEqualTo("Book Without Author");
 		assertThat(saved.getAuthors()).isEmpty();
 	}
+
+	@Test
+	void listCopiesForEditionThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		assertThatThrownBy(() -> service.listCopiesForEdition(42L, null, org.springframework.data.domain.Pageable.unpaged()))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void addCopiesForEditionThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		List<CopyRequest> copyRequests = List.of(new CopyRequest(true, new BigDecimal("10.00"), null, 1));
+		assertThatThrownBy(() -> service.addCopiesForEdition(42L, null, copyRequests))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void addWithCopiesThrowsWhenBookIsEbook() {
+		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
+		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+				new BigDecimal("19.99"), "EBOOK", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		assertThatThrownBy(() -> service.add(req))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void updateCopiesThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest updateReq =
+				new elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest(List.of(1L), true, null, null, null);
+		assertThatThrownBy(() -> service.updateCopies(42L, updateReq))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void batchDeleteCopiesThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		assertThatThrownBy(() -> service.batchDeleteCopies(42L, List.of(1L)))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
 }
 

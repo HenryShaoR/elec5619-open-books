@@ -1,10 +1,14 @@
 package elec5619_lab07_group02.bookStore.repository;
 
+import elec5619_lab07_group02.bookStore.dto.response.CheckoutResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PurchaseHistoryResponse;
 import elec5619_lab07_group02.bookStore.payments.StripeGateway;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -45,9 +49,97 @@ public class PaymentRepository {
     }
 
     public Attempt forOrder(long orderId, long buyerId) {
+        return findForOrder(orderId, buyerId).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Payment not found"));
+    }
+
+    public Optional<Attempt> findForOrder(long orderId, long buyerId) {
         var rows = jdbc.query(ATTEMPT_SQL + " WHERE p.order_id = ? AND o.user_id = ?", this::mapAttempt, orderId, buyerId);
-        if (rows.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
-                org.springframework.http.HttpStatus.NOT_FOUND, "Payment not found");
+        return rows.stream().findFirst();
+    }
+
+    public List<PurchaseHistoryResponse> booksForOrder(long orderId) {
+        return jdbc.query("""
+            SELECT e.title, e.isbn10, COALESCE(e.isbn13, '') AS isbn13, o.created_time, ob.actual_price,
+                   o.order_status, ob.transaction_mode,
+                   CASE WHEN ob.transaction_mode = 'borrow'
+                        THEN COALESCE(ob.borrow_rent_price, c.rent_price)
+                        ELSE NULL END AS rent_price,
+                   c.copy_id, ob.return_time, e.edition_id, e.cover_image
+            FROM order_books ob
+            JOIN orders o ON o.order_id = ob.order_id
+            JOIN book_copies c ON c.copy_id = ob.book_id
+            JOIN book_edition e ON e.edition_id = c.edition_id
+            WHERE ob.order_id = ?
+            ORDER BY ob.book_id
+            """, (rs, row) -> new PurchaseHistoryResponse(
+                    rs.getString("title"),
+                    rs.getString("isbn10"),
+                    rs.getString("isbn13"),
+                    rs.getTimestamp("created_time").toInstant(),
+                    rs.getBigDecimal("actual_price"),
+                    rs.getString("order_status"),
+                    rs.getString("transaction_mode"),
+                    rs.getBigDecimal("rent_price"),
+                    rs.getLong("copy_id"),
+                    rs.getTimestamp("return_time") != null ? rs.getTimestamp("return_time").toInstant() : null,
+                    rs.getObject("edition_id", Long.class),
+                    rs.getString("cover_image")
+            ), orderId);
+    }
+
+    public CheckoutResponse legacyOrder(long orderId, long buyerId) {
+        var books = booksForOrder(orderId);
+        var rows = jdbc.query("""
+            SELECT order_id, total_amount, order_status, status, currency,
+                   subtotal_cents, shipping_cents, tax_cents, amount
+            FROM orders WHERE order_id = ? AND user_id = ?
+            """, (rs, row) -> {
+                var totalAmount = rs.getBigDecimal("total_amount");
+                var orderStatus = rs.getString("order_status");
+                var paymentStatus = rs.getString("status");
+                if (paymentStatus == null) {
+                    paymentStatus = "PAID".equals(orderStatus) || "COMPLETED".equals(orderStatus)
+                            ? "SUCCEEDED"
+                            : orderStatus;
+                }
+                long totalCents = rs.getObject("amount", Long.class) != null
+                        ? rs.getLong("amount")
+                        : totalAmount.movePointRight(2).longValue();
+                long booksSubtotalCents = books.stream()
+                        .map(PurchaseHistoryResponse::paymentAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .movePointRight(2)
+                        .longValue();
+                long subtotalCents = rs.getObject("subtotal_cents", Long.class) != null
+                        ? rs.getLong("subtotal_cents")
+                        : (booksSubtotalCents > 0 ? booksSubtotalCents : totalCents);
+                long shippingCents = rs.getObject("shipping_cents", Long.class) != null
+                        ? rs.getLong("shipping_cents")
+                        : 0L;
+                long taxCents = rs.getObject("tax_cents", Long.class) != null
+                        ? rs.getLong("tax_cents")
+                        : 0L;
+                String currency = rs.getString("currency") != null ? rs.getString("currency") : "aud";
+                return new CheckoutResponse(
+                        rs.getLong("order_id"),
+                        totalAmount,
+                        orderStatus,
+                        paymentStatus,
+                        null,
+                        currency,
+                        subtotalCents,
+                        shippingCents,
+                        taxCents,
+                        totalCents,
+                        null,
+                        books);
+            }, orderId, buyerId);
+        if (rows.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Payment not found");
+        }
         return rows.getFirst();
     }
 
@@ -92,7 +184,7 @@ public class PaymentRepository {
             shipping_cents = ?, tax_cents = ?, reservation_until = ?, payment_id = ?,
             amount = ?, status = 'CREATING', created_at = now() WHERE order_id = ?
             """, key, hash, subtotal, shipping, tax, java.sql.Timestamp.from(expiry), id.toString(), amount, orderId);
-        String returnUrl = frontendBase.replaceAll("/+$", "") + "/checkout/return?order_id=" + orderId;
+        String returnUrl = frontendBase.replaceAll("/+$", "") + "/order-detail?order_id=" + orderId;
         jdbc.update("""
             INSERT INTO payment_attempts(id, order_id, amount_cents, currency, livemode, idempotency_key,
             success_url, cancel_url, expires_at) VALUES (?, ?, ?, 'aud', ?, ?, ?, ?, ?)

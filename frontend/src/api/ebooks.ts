@@ -5,11 +5,16 @@ export interface EbookLookupResponse extends BookCandidate {
   format: "PAPER" | "EBOOK" | "UNKNOWN";
 }
 
-export async function lookupEbookIsbn(isbn: string): Promise<EbookLookupResponse> {
+export async function lookupEbookIsbn(
+  isbn: string,
+): Promise<EbookLookupResponse> {
   const encoded = encodeURIComponent(isbn);
   const [candidate, classification] = await Promise.all([
     send<BookCandidate>("GET", `/api/admin/books/external/isbn/${encoded}`),
-    send<{ format: EbookLookupResponse["format"] }>("GET", `/api/admin/books/external/format/${encoded}`),
+    send<{ format: EbookLookupResponse["format"] }>(
+      "GET",
+      `/api/admin/books/external/format/${encoded}`,
+    ),
   ]);
   return { ...candidate, format: classification.format };
 }

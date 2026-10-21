@@ -23,12 +23,10 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 /**
- * The work as published — one row per edition, not per second-hand copy.
+ * Book: an abstraction of books that stores the metadata of a book,
+ * built from OpenLibrary API, as well as optional url to the asset (for ebooks).
  *
- * <p>Title, cover and blurb belong to everybody's copy of the book, so they
- * live here; condition, asking price and owner belong to one listing and live
- * on {@code book_copies}.
- *
+ * <p>Physical instances are represented by {@link BookCopy}, referring to physical paperback/hardcover books.
  *
  * <p>The {@code publisher} column is mapped as JSON to match the database schema.
  */

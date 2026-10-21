@@ -27,7 +27,7 @@ export interface Book {
   releasedAt: string;
 }
 
-/** A catalogue entry as returned by the book API endpoints. */
+/** A book entry as returned by the book API endpoints. */
 export interface BookResponse {
   id: number;
   title: string;
@@ -52,7 +52,28 @@ export interface BookResponse {
     amount: number;
   }[];
   recommendations?: BookResponse[];
-  comments?: CommentResponse[];
+  comments?: PageResponse<CommentResponse> | CommentResponse[];
+}
+
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasMore?: boolean;
+}
+
+export interface UpdateCopiesPayload {
+  copyIds: number[];
+  isNew?: boolean;
+  buyPrice?: number | null;
+  rentPrice?: number | null;
+  canBorrow?: boolean;
+}
+
+export interface BatchDeleteCopiesPayload {
+  copyIds: number[];
 }
 
 export interface AdminCopyResponse {

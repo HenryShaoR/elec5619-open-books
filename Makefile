@@ -9,14 +9,14 @@ backend: .backend-built
 	docker compose -f backend/docker-compose.yml up --no-deps backend
 
 redis:
-	docker compose -f backend/docker-compose.yml up -d --no-recreate redis > redis.log
+	docker compose -f backend/docker-compose.yml up -d --no-recreate redis
 
 .backend-built: $(BACKEND_FILES) backend/docker-compose.yml | redis
 	docker compose -f backend/docker-compose.yml up --build --no-deps -d backend
 	touch $@
 
 frontend: .npm-installed
-	npm --prefix ./frontend run dev > frontend.log
+	npm --prefix ./frontend run dev
 
 .npm-installed: frontend/package.json
 	npm --prefix ./frontend install

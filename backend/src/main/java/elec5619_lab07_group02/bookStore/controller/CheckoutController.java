@@ -32,6 +32,11 @@ public class CheckoutController {
         return payments.resume(buyer(http), id);
     }
 
+    @PostMapping("/api/orders/{id}/cancel")
+    public CheckoutResponse cancel(@PathVariable long id, HttpServletRequest http) {
+        return payments.cancel(buyer(http), id);
+    }
+
     @GetMapping("/api/orders/{id}/payment")
     public CheckoutResponse status(@PathVariable long id, HttpServletRequest http) {
         return payments.status(buyer(http), id);

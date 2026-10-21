@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen } from "lucide-react";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { Loading } from "../components/Loading";
@@ -8,6 +8,7 @@ import { useCart } from "../hooks/useCart";
 import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 import { QuantitySelector } from "../components/QuantitySelector";
+import { BackButton } from "../components/BackButton";
 
 type PriceSort = {
   column: "buyPrice" | "rentPrice";
@@ -17,17 +18,10 @@ type PriceSort = {
 export default function PriceViewPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <div className="min-h-screen bg-white">
-      <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
-        <Link
-          to={`/gallery/view/${id}`}
-          className="text-sm font-semibold text-openbook-600 underline underline-offset-4"
-        >
-          &larr; Back to book
-        </Link>
-        <EditionPrices key={id} id={id} />
-      </main>
-    </div>
+    <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 lg:px-16">
+      <BackButton />
+      <EditionPrices key={id} id={id} />
+    </main>
   );
 }
 
@@ -62,21 +56,19 @@ function EditionPrices({ id }: { id: string | undefined }) {
 
   if (loading) {
     return (
-      <Loading
-        className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-        spinnerClassName="h-8 w-8 text-openbook-600"
-        message="Loading bookstore catalogue…"
-      />
+      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10 lg:px-16 min-h-[70vh] flex items-center justify-center">
+        <Loading fullPage message="Loading book prices…" />
+      </main>
     );
   }
   if (!book) {
     return (
-      <section className="py-20 text-center">
-        <h1 className="text-3xl font-bold text-openbook-900">
+      <section className="surface-card my-16 p-12 text-center">
+        <h1 className="font-serif text-3xl font-bold text-openbook-900">
           Unable to load book prices
         </h1>
-        <p className="mt-4 text-openbook-600">
-          This edition could not be loaded. Please try again later.
+        <p className="mt-3 text-sm text-openbook-600">
+          This book could not be loaded. Please try again later.
         </p>
       </section>
     );
@@ -109,67 +101,60 @@ function EditionPrices({ id }: { id: string | undefined }) {
     }));
   };
   return (
-    <>
-      <h1 className="mt-8 text-3xl font-bold text-openbook-900">
+    <div className="mt-6">
+      <p className="eyebrow">Book Pricing</p>
+      <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-openbook-900">
         {book.title}
       </h1>
-      <p className="mt-3 text-openbook-600">
-        {book.authors.join(", ") || "Unknown Author"}
+      <p className="mt-2 text-sm text-openbook-600">
+        by {book.authors.join(", ") || "Unknown Author"}
       </p>
       {book.isbn13 && (
-        <p className="mt-2 font-mono text-xs text-openbook-500">
+        <p className="mt-1.5 font-mono text-xs text-openbook-500">
           ISBN-13: {book.isbn13}
         </p>
       )}
       <AdminTableShell
         title="Available copies"
-        subtitle="Compare purchase and borrowing prices for available copies of this edition."
-        action={
-          <Link
-            to="/shopping-cart"
-            className="text-sm font-semibold text-openbook-600 underline underline-offset-4"
-          >
-            View cart
-          </Link>
-        }
+        subtitle="Compare purchase and borrowing prices for available copies of this book."
         isEmpty={groups.length === 0}
         emptyState={
-          <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
-            <BookOpen className="mx-auto h-12 w-12 text-openbook-300" />
+          <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-paper-100/60 p-12 text-center">
+            <BookOpen className="mx-auto h-12 w-12 text-paper-300" />
             <p className="mt-3 font-semibold text-openbook-800">
               No copies currently available
             </p>
           </div>
         }
       >
-        <div className="grid grid-cols-1 items-end gap-4 border-b border-openbook-line bg-openbook-50/40 p-4 sm:grid-cols-2">
-          <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-openbook-600">
-            Condition
+        <div className="grid grid-cols-1 items-end gap-4 border-b border-openbook-line bg-paper-50 p-4 sm:grid-cols-2">
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="field-label text-xs">Condition</span>
             <select
               value={condition}
               onChange={(event) => setCondition(event.target.value)}
-              className="rounded-lg border border-openbook-line bg-white px-3 py-2 text-sm text-openbook-800 focus-visible:outline-2 focus-visible:outline-openbook-600"
+              className="field-input py-2 text-xs font-medium"
             >
               <option value="all">All conditions</option>
-              <option value="new">New</option>
-              <option value="used">Used</option>
+              <option value="new">Brand New</option>
+              <option value="used">Used / Pre-Owned</option>
             </select>
           </label>
-          <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-openbook-600">
-            Borrowing
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="field-label text-xs">Borrowing</span>
             <select
               value={borrowing}
               onChange={(event) => setBorrowing(event.target.value)}
-              className="rounded-lg border border-openbook-line bg-white px-3 py-2 text-sm text-openbook-800 focus-visible:outline-2 focus-visible:outline-openbook-600"
+              className="field-input py-2 text-xs font-medium"
             >
               <option value="all">All copies</option>
               <option value="allowed">Can be borrowed</option>
-              <option value="unavailable">Cannot be borrowed</option>
+              <option value="unavailable">Purchase only</option>
             </select>
           </label>
         </div>
         <table className="w-full border-collapse text-left text-[14px]">
-          <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
+          <thead className="border-b border-openbook-line bg-paper-100/80 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
             <tr>
               <th
                 scope="col"
@@ -224,12 +209,12 @@ function EditionPrices({ id }: { id: string | undefined }) {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-openbook-line/50">
+          <tbody className="divide-y divide-openbook-line/60">
             {visibleGroups.length === 0 && (
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-10 text-center text-openbook-600"
+                  className="px-4 py-10 text-center text-openbook-600 text-sm"
                 >
                   No copies match these filters. Try changing your selections.
                 </td>
@@ -256,27 +241,27 @@ function EditionPrices({ id }: { id: string | undefined }) {
               return (
                 <tr
                   key={`${group.isNew}|${group.buyPrice}|${group.rentPrice}`}
-                  className="transition-colors hover:bg-openbook-50/40"
+                  className="transition-colors hover:bg-paper-50"
                 >
                   <td className="px-4 py-3.5 text-center">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${group.isNew ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}
+                      className={`chip ${group.isNew ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-gold-100 text-gold-600"}`}
                     >
                       {group.isNew ? "New" : "Used"}
                     </span>
                   </td>
-                  <td className="px-4 py-3.5 text-center font-medium text-openbook-800">
+                  <td className="px-4 py-3.5 text-center font-semibold tabular-nums text-openbook-900">
                     {group.buyPrice == null
                       ? "—"
                       : `$${group.buyPrice.toFixed(2)}`}
                   </td>
-                  <td className="px-4 py-3.5 text-center font-medium text-openbook-800">
+                  <td className="px-4 py-3.5 text-center font-medium tabular-nums text-openbook-800">
                     {group.rentPrice == null
                       ? "NA"
                       : `$${group.rentPrice.toFixed(2)}`}
                   </td>
                   <td className="px-4 py-3.5 text-center">
-                    <span className="inline-flex min-w-7 justify-center rounded-lg bg-openbook-100 px-2 py-0.5 font-mono text-xs font-bold text-openbook-800">
+                    <span className="inline-flex min-w-7 justify-center rounded-lg bg-paper-100 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-openbook-800 border border-openbook-line">
                       {selection.amount}
                     </span>
                   </td>
@@ -307,7 +292,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                                   ? "Only one book can be borrowed at a time"
                                   : "Borrow this copy"
                             }
-                            className={`cursor-pointer whitespace-nowrap text-sm font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:text-gray-400 ${hasBorrowedBook ? "text-gray-400 hover:text-gray-600" : "text-openbook-600 hover:text-openbook-800"}`}
+                            className={`cursor-pointer whitespace-nowrap text-xs font-semibold underline underline-offset-4 disabled:cursor-not-allowed disabled:text-paper-300 ${hasBorrowedBook ? "text-paper-300 hover:text-openbook-500" : "text-openbook-600 hover:text-openbook-800"}`}
                           >
                             {borrowItem ? "Cancel Borrow" : "Borrow"}
                           </button>
@@ -341,6 +326,6 @@ function EditionPrices({ id }: { id: string | undefined }) {
           </tbody>
         </table>
       </AdminTableShell>
-    </>
+    </div>
   );
 }

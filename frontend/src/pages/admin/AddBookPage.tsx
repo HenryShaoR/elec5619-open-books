@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import {
   addBook,
@@ -11,6 +11,7 @@ import { ApiError } from "../../api/auth";
 import { BookOpen, Check, Lock, Search, Trash, X } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
 import { lookupEbookIsbn, uploadEbook } from "../../api/ebooks";
+import { BackButton } from "../../components/BackButton.tsx";
 
 interface FormCopyRow {
   isNew: boolean;
@@ -44,29 +45,17 @@ const EMPTY_FORM: FormState = {
 export default function AddBookPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const isEbook = searchParams.get("type") === "ebook";
   const [epub, setEpub] = useState<File | null>(null);
   const [digitalPrice, setDigitalPrice] = useState("");
-
-  function selectFormat(format: "paper" | "ebook") {
-    setSearchParams(format === "ebook" ? { type: "ebook" } : {});
-    setSearchQuery("");
-    setCandidates([]);
-    setSelectedCandidate(null);
-    setForm(EMPTY_FORM);
-    setEpub(null);
-    setDigitalPrice("");
-    setSearchError("");
-    setFormatUnknown(false);
-    setFormError("");
-  }
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [candidates, setCandidates] = useState<BookCandidate[]>([]);
   const [searchError, setSearchError] = useState("");
+  const [detectedFormat, setDetectedFormat] = useState<
+    "PAPER" | "EBOOK" | "UNKNOWN"
+  >("UNKNOWN");
   const [formatUnknown, setFormatUnknown] = useState(false);
   const [selectedCandidate, setSelectedCandidate] =
     useState<BookCandidate | null>(null);
@@ -77,6 +66,8 @@ export default function AddBookPage() {
   const [formError, setFormError] = useState("");
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  const isEbook = form.bookType === "EBOOK";
 
   async function handleSearch(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -98,22 +89,19 @@ export default function AddBookPage() {
     setSelectedCandidate(null);
 
     try {
-      // Backend prioritizes local database for ISBNs before querying OpenLibrary
       const results = await searchExternalBooks(query, 12);
-      const isbn13 = results[0]?.isbn13;
-      if (isbn13) {
-        const format = await lookupEbookIsbn(isbn13);
-        if ((isEbook && format.format === "PAPER") || (!isEbook && format.format === "EBOOK")) {
-          setCandidates([]);
-          setSearchError(isEbook
-            ? "This ISBN is a paper book. Select Paper Book above."
-            : "This ISBN is an eBook. Select eBook above.");
-          return;
+      const isbn = results[0]?.isbn13 || results[0]?.isbn10 || cleanQuery;
+      let fmt: "PAPER" | "EBOOK" | "UNKNOWN" = "UNKNOWN";
+      if (isbn) {
+        try {
+          const res = await lookupEbookIsbn(isbn);
+          fmt = res.format;
+        } catch {
+          fmt = "UNKNOWN";
         }
-        setFormatUnknown(format.format === "UNKNOWN");
-      } else if (results.length > 0) {
-        setFormatUnknown(true);
       }
+      setDetectedFormat(fmt);
+      setFormatUnknown(fmt === "UNKNOWN");
       setCandidates(results);
       if (results.length === 0) {
         setSearchError(`No books found for "${query}".`);
@@ -130,14 +118,21 @@ export default function AddBookPage() {
   }
 
   function handleSelect(candidate: BookCandidate) {
+    if (candidate.provider === "Local Database" && detectedFormat === "EBOOK") {
+      setFormError(
+        "eBooks do not have physical copies and are already in the store.",
+      );
+      return;
+    }
     setSelectedCandidate(candidate);
+    const initialBookType = detectedFormat === "EBOOK" ? "EBOOK" : "PAPERBACK";
     setForm({
       title: candidate.title || "",
       authors: candidate.authors || [],
       authorNames: (candidate.authors || []).join(", "),
       isbn13: candidate.isbn13 || "",
       isbn10: candidate.isbn10 || "",
-      bookType: isEbook ? "EBOOK" : "PAPERBACK",
+      bookType: initialBookType,
       pageNumber: candidate.pageNumber || null,
       description: candidate.description || "",
       coverImage: candidate.coverImage || "",
@@ -165,6 +160,8 @@ export default function AddBookPage() {
     setEpub(null);
     setDigitalPrice("");
     setFormError("");
+    setDetectedFormat("UNKNOWN");
+    setFormatUnknown(false);
   }
 
   function handleBackToConsole() {
@@ -254,7 +251,9 @@ export default function AddBookPage() {
         isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : form.isbn13.trim(),
         isbn10: cleanIsbn10.length === 10 ? cleanIsbn10 : form.isbn10.trim(),
         price: form.price != null ? Number(form.price) : null,
-        bookType: isEbook ? "EBOOK" : (form.bookType.trim() || "PAPERBACK").slice(0, 20),
+        bookType: isEbook
+          ? "EBOOK"
+          : (form.bookType.trim() || "PAPERBACK").slice(0, 20),
         pageNumber:
           form.pageNumber != null && Number(form.pageNumber) > 0
             ? Number(form.pageNumber)
@@ -276,27 +275,38 @@ export default function AddBookPage() {
       };
 
       if (isEbook) {
-        if (!epub || !epub.name.toLowerCase().endsWith(".epub") || epub.size > 25 * 1024 * 1024) {
+        if (
+          !epub ||
+          !epub.name.toLowerCase().endsWith(".epub") ||
+          epub.size > 25 * 1024 * 1024
+        ) {
           throw new ApiError(400, "Choose an EPUB file no larger than 25 MB.");
         }
-        if (!digitalPrice.trim() || !Number.isFinite(Number(digitalPrice)) || Number(digitalPrice) < 0) {
+        if (
+          !digitalPrice.trim() ||
+          !Number.isFinite(Number(digitalPrice)) ||
+          Number(digitalPrice) < 0
+        ) {
           throw new ApiError(400, "Enter a valid eBook buy price.");
         }
         if (cleanIsbn13.length !== 13) {
           throw new ApiError(400, "An eBook needs an ISBN-13.");
         }
-        await uploadEbook({
-          title: payload.title,
-          authors: payload.authors,
-          isbn13: payload.isbn13,
-          isbn10: payload.isbn10,
-          pageNumber: payload.pageNumber,
-          description: payload.description,
-          coverImage: payload.coverImage,
-          publishYear: payload.publishYear,
-          publisher: payload.publisher,
-          buyPrice: Number(digitalPrice),
-        }, epub);
+        await uploadEbook(
+          {
+            title: payload.title,
+            authors: payload.authors,
+            isbn13: payload.isbn13,
+            isbn10: payload.isbn10,
+            pageNumber: payload.pageNumber,
+            description: payload.description,
+            coverImage: payload.coverImage,
+            publishYear: payload.publishYear,
+            publisher: payload.publisher,
+            buyPrice: Number(digitalPrice),
+          },
+          epub,
+        );
       } else {
         await addBook(payload);
       }
@@ -304,9 +314,7 @@ export default function AddBookPage() {
       setShowSuccessModal(true);
     } catch (err) {
       setFormError(
-        err instanceof ApiError
-          ? err.message
-          : "Failed to add book to catalogue.",
+        err instanceof ApiError ? err.message : "Failed to add book.",
       );
     } finally {
       setSubmitting(false);
@@ -320,41 +328,24 @@ export default function AddBookPage() {
 
   return (
     <>
-      <div>
-        <Link
-          to="/admin"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 hover:text-openbook-800 hover:underline"
-        >
-          <span>←</span>
-          <span>View Catalogue</span>
-        </Link>
-      </div>
+      <BackButton />
 
       {/* Title */}
       <div className="mt-3">
         <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-openbook-900">
-          Add Book to Catalogue
+          Add Book
         </h1>
-      </div>
-
-      <div className="mt-5 flex gap-2 border-b border-openbook-line pb-4" role="group" aria-label="Book format">
-        <button type="button" onClick={() => selectFormat("paper")}
-          aria-pressed={!isEbook}
-          className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${!isEbook ? "bg-openbook-600 text-white" : "border border-openbook-line bg-white text-openbook-700"}`}>
-          Paper Book
-        </button>
-        <button type="button" onClick={() => selectFormat("ebook")}
-          aria-pressed={isEbook}
-          className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${isEbook ? "bg-openbook-600 text-white" : "border border-openbook-line bg-white text-openbook-700"}`}>
-          eBook
-        </button>
+        <p className="mt-1 text-sm text-openbook-500">
+          Search for a book by ISBN to import details and list physical copies
+          or upload an eBook.
+        </p>
       </div>
 
       {/* Step 1: Search Books */}
-      <section className="mt-8 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
+      <section className="surface-card mt-8 p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
           <div>
-            <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+            <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
               Step 1: Search and Retrieve
             </span>
           </div>
@@ -374,13 +365,13 @@ export default function AddBookPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Enter ISBN-10 or ISBN-13..."
-              className="w-full rounded-xl border border-openbook-line bg-openbook-50 px-4 py-3 text-[15px] text-openbook-900 placeholder-openbook-400 focus:border-openbook-500 focus:bg-white focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
+              className="field-input py-3 text-[14px]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-openbook-400 hover:text-openbook-700"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-openbook-400 hover:text-openbook-700 cursor-pointer"
               >
                 Clear
               </button>
@@ -389,7 +380,7 @@ export default function AddBookPage() {
           <button
             type="submit"
             disabled={searching || !searchQuery.trim()}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-openbook-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:bg-openbook-300"
+            className="btn btn-primary px-6 py-3 shrink-0"
           >
             {searching ? (
               <Loading
@@ -411,7 +402,8 @@ export default function AddBookPage() {
         )}
         {formatUnknown && candidates.length > 0 && (
           <p className="mt-3 text-sm text-amber-800">
-            Open Library did not identify this edition's format. Confirm the ISBN is for the selected book format before uploading.
+            Open Library did not identify this edition's format. You can select
+            Paperback, Hardcover, or eBook from the dropdown in Step 2.
           </p>
         )}
 
@@ -435,12 +427,12 @@ export default function AddBookPage() {
                     key={idx}
                     className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                       isSelected
-                        ? "border-openbook-600 bg-openbook-50 shadow-sm ring-2 ring-openbook-600"
-                        : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-xs"
+                        ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
+                        : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
                     }`}
                   >
                     <div className="flex gap-3.5 items-center">
-                      <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-xs">
+                      <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-2xs">
                         {book.coverImage ? (
                           <img
                             src={book.coverImage}
@@ -481,6 +473,15 @@ export default function AddBookPage() {
                         </p>
 
                         <div className="mt-2 text-[11px] text-openbook-500 text-center">
+                          {detectedFormat === "EBOOK" ? (
+                            <div className="font-semibold text-sky-700">
+                              Format: eBook
+                            </div>
+                          ) : detectedFormat === "PAPER" ? (
+                            <div className="font-semibold text-emerald-700">
+                              Format: Paper Book
+                            </div>
+                          ) : null}
                           {book.publishYear && (
                             <div>Year: {book.publishYear}</div>
                           )}
@@ -496,23 +497,29 @@ export default function AddBookPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(book)}
-                      className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                        isSelected
-                          ? "bg-openbook-700 text-white"
+                    {isFromLocal && detectedFormat === "EBOOK" ? (
+                      <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
+                        Existing eBook (No physical copies)
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(book)}
+                        className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                          isSelected
+                            ? "bg-openbook-700 text-white"
+                            : isFromLocal
+                              ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                              : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
+                        }`}
+                      >
+                        {isSelected
+                          ? "✓ Selected Book"
                           : isFromLocal
-                            ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-                            : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
-                      }`}
-                    >
-                      {isSelected
-                        ? "✓ Selected Book"
-                        : isFromLocal
-                          ? "Inspect Local Book"
-                          : "Select This Book"}
-                    </button>
+                            ? "Add Copies to Existing Book"
+                            : "Select This Book"}
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -525,10 +532,10 @@ export default function AddBookPage() {
       <section id="book-details-form" className="mt-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           {/* Form Column */}
-          <div className="rounded-2xl border border-openbook-line bg-white p-6 shadow-xs lg:col-span-2">
+          <div className="surface-card p-6 shadow-card lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
               <div>
-                <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+                <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
                   Step 2: Detail Confirmation
                 </span>
               </div>
@@ -626,14 +633,45 @@ export default function AddBookPage() {
                     />
                   </Field>
 
-                  {/* Locked Format */}
-                  <Field label="Format / Book Type" locked>
-                    <input
-                      readOnly
-                      type="text"
-                      value={isEbook ? "EBOOK" : form.bookType || "—"}
-                      className={lockedInputClass}
-                    />
+                  {/* Format / Book Type: Locked if OpenLibrary returned it, else Dropdown */}
+                  <Field
+                    label="Format / Book Type"
+                    locked={detectedFormat !== "UNKNOWN"}
+                    hint={
+                      detectedFormat === "UNKNOWN"
+                        ? "Not returned by Open Library"
+                        : undefined
+                    }
+                  >
+                    {detectedFormat !== "UNKNOWN" ? (
+                      <input
+                        readOnly
+                        type="text"
+                        value={
+                          isEbook
+                            ? "eBook (Digital)"
+                            : form.bookType === "HARDCOVER"
+                              ? "Hardcover (Physical)"
+                              : "Paperback (Physical)"
+                        }
+                        className={lockedInputClass}
+                      />
+                    ) : (
+                      <select
+                        value={form.bookType}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            bookType: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-[14px] text-openbook-900 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600 cursor-pointer"
+                      >
+                        <option value="PAPERBACK">Paperback (Physical)</option>
+                        <option value="HARDCOVER">Hardcover (Physical)</option>
+                        <option value="EBOOK">eBook (Digital)</option>
+                      </select>
+                    )}
                   </Field>
 
                   {/* Locked Page Count */}
@@ -688,167 +726,186 @@ export default function AddBookPage() {
                       <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
                         Step 3: Digital Asset
                       </span>
-                      <p className="mt-2 text-xs text-openbook-500">eBooks are sold as digital editions and cannot be borrowed. No physical copies or condition are needed.</p>
+                      <p className="mt-2 text-xs text-openbook-500">
+                        eBooks are sold as digital editions and cannot be
+                        borrowed. No physical copies or condition are needed.
+                      </p>
                       <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <Field label="Buy Price ($ AUD)" required>
-                          <input type="number" min="0" step="0.01" required value={digitalPrice}
-                            onChange={(event) => setDigitalPrice(event.target.value)}
-                            className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm" />
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            required
+                            value={digitalPrice}
+                            onChange={(event) =>
+                              setDigitalPrice(event.target.value)
+                            }
+                            className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm"
+                          />
                         </Field>
                         <Field label="EPUB File" required>
-                          <input type="file" accept=".epub,application/epub+zip" required
-                            onChange={(event) => setEpub(event.target.files?.[0] ?? null)}
-                            className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm" />
+                          <input
+                            type="file"
+                            accept=".epub,application/epub+zip"
+                            required
+                            onChange={(event) =>
+                              setEpub(event.target.files?.[0] ?? null)
+                            }
+                            className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm"
+                          />
                         </Field>
                       </div>
                     </div>
-                  ) : <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
-                        Step 3: Physical Copies
-                      </span>
-                      <button
-                        type="button"
-                        onClick={addCopyRow}
-                        className="text-xs font-semibold text-openbook-600 hover:text-openbook-800"
-                      >
-                        + Add Row
-                      </button>
-                    </div>
-                    <p className="mt-1 mb-4 text-xs text-openbook-500">
-                      Add the actual physical copies of this book that are
-                      available for sale.
-                    </p>
-
-                    <div className="space-y-3">
-                      {form.copies.length === 0 && (
-                        <div className="text-center text-sm text-openbook-400 py-4 border border-dashed border-openbook-300 rounded-lg">
-                          No copies added yet. Click "+ Add Row" to add
-                          inventory.
-                        </div>
-                      )}
-                      {form.copies.map((copy, idx) => (
-                        <div
-                          key={idx}
-                          className="flex flex-wrap gap-3 items-end justify-center p-3.5 bg-openbook-50 border border-openbook-line rounded-xl"
+                  ) : (
+                    <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+                          Step 3: Physical Copies
+                        </span>
+                        <button
+                          type="button"
+                          onClick={addCopyRow}
+                          className="text-xs font-semibold text-openbook-600 hover:text-openbook-800 cursor-pointer"
                         >
-                          <div className="flex-1 min-w-[120px] text-center">
-                            <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
-                              Book Type
-                            </label>
-                            <select
-                              value={copy.isNew ? "true" : "false"}
-                              onChange={(e) =>
-                                updateCopyRow(
-                                  idx,
-                                  "isNew",
-                                  e.target.value === "true",
-                                )
-                              }
-                              className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
-                            >
-                              <option value="true">Brand New</option>
-                              <option value="false">Used</option>
-                            </select>
+                          + Add Row
+                        </button>
+                      </div>
+                      <p className="mt-1 mb-4 text-xs text-openbook-500">
+                        Add the actual physical copies of this book that are
+                        available for sale.
+                      </p>
+
+                      <div className="space-y-3">
+                        {form.copies.length === 0 && (
+                          <div className="text-center text-sm text-openbook-400 py-4 border border-dashed border-openbook-300 rounded-lg">
+                            No copies added yet. Click "+ Add Row" to add
+                            inventory.
                           </div>
-                          <div className="w-24 text-center">
-                            <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
-                              Amount
-                            </label>
-                            <input
-                              type="number"
-                              min="1"
-                              value={copy.amount ?? ""}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === "") {
-                                  updateCopyRow(idx, "amount", "");
-                                } else {
-                                  const num = parseInt(val, 10);
-                                  updateCopyRow(
-                                    idx,
-                                    "amount",
-                                    isNaN(num) ? "" : num,
-                                  );
-                                }
-                              }}
-                              onBlur={() => {
-                                if (!copy.amount || Number(copy.amount) < 1) {
-                                  updateCopyRow(idx, "amount", 1);
-                                }
-                              }}
-                              className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
-                            />
-                          </div>
-                          <div className="w-28 text-center">
-                            <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
-                              Buy Price ($)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={copy.buyPrice ?? ""}
-                              onChange={(e) =>
-                                updateCopyRow(idx, "buyPrice", e.target.value)
-                              }
-                              className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
-                            />
-                          </div>
-                          <div className="flex flex-col items-center justify-end w-20 text-center">
-                            <label className="block text-[10px] font-semibold text-openbook-600 mb-2 text-center">
-                              Can Borrow?
-                            </label>
-                            <div className="flex justify-center">
-                              <input
-                                type="checkbox"
-                                checked={!!copy.canBorrow}
+                        )}
+                        {form.copies.map((copy, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-wrap gap-3 items-end justify-center p-3.5 bg-openbook-50 border border-openbook-line rounded-xl"
+                          >
+                            <div className="flex-1 min-w-[120px] text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
+                                Condition
+                              </label>
+                              <select
+                                value={copy.isNew ? "true" : "false"}
                                 onChange={(e) =>
                                   updateCopyRow(
                                     idx,
-                                    "canBorrow",
-                                    e.target.checked,
+                                    "isNew",
+                                    e.target.value === "true",
                                   )
                                 }
-                                className="h-4 w-4 rounded border-openbook-line text-openbook-600 focus:ring-openbook-500 cursor-pointer"
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-hidden"
+                              >
+                                <option value="true">Brand New</option>
+                                <option value="false">Used</option>
+                              </select>
+                            </div>
+                            <div className="w-24 text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
+                                Amount
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={copy.amount ?? ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "") {
+                                    updateCopyRow(idx, "amount", "");
+                                  } else {
+                                    const num = parseInt(val, 10);
+                                    updateCopyRow(
+                                      idx,
+                                      "amount",
+                                      isNaN(num) ? "" : num,
+                                    );
+                                  }
+                                }}
+                                onBlur={() => {
+                                  if (!copy.amount || Number(copy.amount) < 1) {
+                                    updateCopyRow(idx, "amount", 1);
+                                  }
+                                }}
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-hidden"
                               />
                             </div>
-                          </div>
-                          {copy.canBorrow && (
                             <div className="w-28 text-center">
                               <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
-                                Rent Price ($)/Week
+                                Buy Price ($)
                               </label>
                               <input
                                 type="number"
                                 min="0"
                                 step="0.01"
-                                value={copy.rentPrice ?? ""}
+                                value={copy.buyPrice ?? ""}
                                 onChange={(e) =>
-                                  updateCopyRow(
-                                    idx,
-                                    "rentPrice",
-                                    e.target.value,
-                                  )
+                                  updateCopyRow(idx, "buyPrice", e.target.value)
                                 }
-                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-none"
+                                className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-hidden"
                               />
                             </div>
-                          )}
-                          <div className="flex items-center justify-center p-1.5 mb-0.5">
-                            <button
-                              type="button"
-                              onClick={() => removeCopyRow(idx)}
-                              className="text-red-500 hover:text-red-700 cursor-pointer"
-                              title="Remove Row"
-                            >
-                              <Trash className="h-5 w-5" />
-                            </button>
+                            <div className="flex flex-col items-center justify-end w-20 text-center">
+                              <label className="block text-[10px] font-semibold text-openbook-600 mb-2 text-center">
+                                Can Borrow?
+                              </label>
+                              <div className="flex justify-center">
+                                <input
+                                  type="checkbox"
+                                  checked={!!copy.canBorrow}
+                                  onChange={(e) =>
+                                    updateCopyRow(
+                                      idx,
+                                      "canBorrow",
+                                      e.target.checked,
+                                    )
+                                  }
+                                  className="h-4 w-4 rounded border-openbook-line text-openbook-600 focus:ring-openbook-500 cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                            {copy.canBorrow && (
+                              <div className="w-28 text-center">
+                                <label className="block text-[10px] font-semibold text-openbook-600 mb-1 text-center">
+                                  Rent Price ($)/Week
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={copy.rentPrice ?? ""}
+                                  onChange={(e) =>
+                                    updateCopyRow(
+                                      idx,
+                                      "rentPrice",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-hidden"
+                                />
+                              </div>
+                            )}
+                            <div className="flex items-center justify-center p-1.5 mb-0.5">
+                              <button
+                                type="button"
+                                onClick={() => removeCopyRow(idx)}
+                                className="text-red-500 hover:text-red-700 cursor-pointer"
+                                title="Remove Row"
+                              >
+                                <Trash className="h-5 w-5" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>}
+                  )}
 
                   <div className="mt-4 flex items-center justify-end gap-3 sm:col-span-2">
                     <Link
@@ -860,20 +917,20 @@ export default function AddBookPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:bg-openbook-300"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700 disabled:bg-openbook-300"
                     >
                       {submitting ? (
                         <Loading
                           className="flex gap-2 items-center"
                           spinnerClassName="h-4 w-4 text-current"
-                          message="Adding to Catalogue..."
+                          message="Adding Book..."
                         />
                       ) : isEbook ? (
                         <span>Add eBook</span>
                       ) : isLocalDb ? (
                         <span>Add Copies</span>
                       ) : (
-                        <span>Add to Catalogue</span>
+                        <span>Add Book</span>
                       )}
                     </button>
                   </div>
@@ -884,12 +941,12 @@ export default function AddBookPage() {
 
           {/* Live Preview Card */}
           <div className="flex flex-col gap-4">
-            <div className="sticky top-6 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
-              <h3 className="border-b border-openbook-line pb-3 font-sans text-lg font-bold text-openbook-900">
+            <div className="surface-card sticky top-6 p-6 shadow-card">
+              <h3 className="border-b border-openbook-line pb-3 font-serif text-lg font-bold text-openbook-900">
                 Storefront Preview
               </h3>
               <p className="mt-1 text-xs text-openbook-500">
-                How this edition will appear to bookstore customers.
+                How this book will appear to bookstore customers.
               </p>
 
               <div className="mt-5 overflow-hidden rounded-xl border border-openbook-line bg-openbook-50 p-4">
@@ -940,6 +997,7 @@ export default function AddBookPage() {
           </div>
         </div>
       </section>
+
       {/* Confirmation Pop-up Window */}
       {showSuccessModal && (
         <div
@@ -955,7 +1013,7 @@ export default function AddBookPage() {
           />
 
           {/* Dialog Card */}
-          <div className="relative z-10 w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-openbook-line transition-all">
+          <div className="surface-card relative z-10 w-full max-w-md overflow-hidden p-6 shadow-pop">
             {/* Top right close button */}
             <button
               type="button"
@@ -1022,7 +1080,7 @@ export default function AddBookPage() {
 }
 
 const lockedInputClass =
-  "w-full rounded-xl border border-openbook-line bg-openbook-100/60 px-4 py-2.5 text-[14px] text-openbook-800 cursor-not-allowed select-none focus:outline-none";
+  "w-full rounded-xl border border-openbook-line bg-paper-100/70 px-4 py-2.5 text-sm text-openbook-800 cursor-not-allowed select-text focus:outline-hidden";
 
 function Field({
   label,
