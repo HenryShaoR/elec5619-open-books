@@ -16,7 +16,7 @@ function CartButton({ count }: { count: number }) {
       <span className="relative flex">
         <ShoppingBag className="h-6 w-6" />
         {count > 0 && (
-          <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-openbook-badge px-1 text-[11px] font-bold text-white">
+          <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-openbook-badge px-1 text-[11px] font-bold text-white shadow-xs">
             {count}
           </span>
         )}
@@ -63,9 +63,9 @@ export default function MainLayout() {
   }, [menuOpen]);
 
   return (
-    <div className="relative min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-openbook-300/60 bg-openbook-200/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-8xl flex-wrap items-center gap-4 px-6 py-4 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
+    <div className="relative min-h-screen bg-paper-50 text-openbook-900">
+      <header className="sticky top-0 z-20 border-b border-openbook-line/80 bg-paper-50/85 backdrop-blur-md shadow-2xs">
+        <div className="mx-auto flex max-w-8xl flex-wrap items-center gap-4 px-6 py-3.5 sm:px-10 lg:flex-nowrap lg:gap-8 lg:px-16">
           <Logo />
 
           {showSearch && (
@@ -73,7 +73,7 @@ export default function MainLayout() {
               <label className="relative block">
                 <span className="sr-only">Search books</span>
                 <Search
-                  className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-openbook-500"
+                  className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-openbook-500"
                   aria-hidden="true"
                 />
                 <input
@@ -86,14 +86,14 @@ export default function MainLayout() {
                     next.delete("page");
                     setSearchParams(next);
                   }}
-                  placeholder="Search books..."
-                  className="w-full rounded-full border border-openbook-300/70 bg-white py-3 pr-5 pl-12 text-[15px] text-openbook-900 placeholder:text-openbook-500/70 focus:border-openbook-500 focus:ring-2 focus:ring-openbook-400/40 focus:outline-none"
+                  placeholder="Search by title, author, or ISBN..."
+                  className="w-full rounded-full border border-openbook-line bg-white py-2.5 pr-5 pl-10 text-[14px] text-openbook-900 shadow-card placeholder:text-openbook-500/70 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
                 />
               </label>
             </div>
           )}
 
-          <nav className="ml-auto flex items-center gap-5">
+          <nav className="ml-auto flex items-center gap-4">
             {user ? (
               <div className="flex items-center gap-4">
                 <CartButton count={count} />
@@ -105,7 +105,7 @@ export default function MainLayout() {
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
                     aria-label={`Account menu for ${user.username}`}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-openbook-600 font-serif text-[17px] font-bold text-white uppercase transition-colors hover:bg-openbook-700"
+                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-openbook-600 font-serif text-[17px] font-bold text-white uppercase shadow-xs transition-colors hover:bg-openbook-700"
                   >
                     {initial(user.username)}
                   </button>
@@ -113,7 +113,7 @@ export default function MainLayout() {
                   {menuOpen && (
                     <div
                       role="menu"
-                      className="absolute top-12 right-0 z-30 w-56 rounded-xl border border-openbook-line bg-white p-1.5 shadow-[0_8px_28px_rgba(24,54,16,0.12)]"
+                      className="surface-card absolute top-12 right-0 z-30 w-56 p-1.5 shadow-pop"
                     >
                       <div className="px-3 py-2">
                         <p className="truncate text-[15px] font-semibold text-openbook-900">
@@ -130,7 +130,7 @@ export default function MainLayout() {
                         to="/sell"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="mt-1 block rounded-lg px-3 py-2 text-[15px] font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                        className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
                       >
                         Sell a book
                       </Link>
@@ -139,7 +139,7 @@ export default function MainLayout() {
                         to="/purchase-history"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="mt-1 block rounded-lg px-3 py-2 text-[15px] font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                        className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
                       >
                         Purchase History
                       </Link>
@@ -149,7 +149,7 @@ export default function MainLayout() {
                           to="/admin"
                           role="menuitem"
                           onClick={() => setMenuOpen(false)}
-                          className="mt-1 block rounded-lg px-3 py-2 text-[15px] font-medium text-openbook-600 transition-colors hover:bg-openbook-100"
+                          className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
                         >
                           Admin console
                         </Link>
@@ -162,7 +162,7 @@ export default function MainLayout() {
                           setMenuOpen(false);
                           void signOut();
                         }}
-                        className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[15px] font-medium text-openbook-900 transition-colors hover:bg-openbook-100"
+                        className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[14px] font-medium text-openbook-900 transition-colors hover:bg-paper-100"
                       >
                         Sign out
                       </button>
@@ -174,14 +174,14 @@ export default function MainLayout() {
               <>
                 <Link
                   to="/signin"
-                  className="rounded-lg border border-openbook-600 px-5 py-2.5 text-[15px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100"
+                  className="btn btn-secondary px-4 py-2 text-xs"
                 >
                   Sign In
                 </Link>
 
                 <Link
                   to="/register"
-                  className="rounded-lg bg-openbook-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700"
+                  className="btn btn-primary px-4 py-2 text-xs"
                 >
                   Sign Up
                 </Link>

@@ -10,17 +10,17 @@ interface BackButtonProps {
 export function BackButton({
   label = "Back",
   to,
-  className = "cursor-pointer text-sm font-semibold text-openbook-600 underline-offset-4 hover:underline",
+  className = "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 -ml-2.5 text-sm font-semibold text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900",
 }: BackButtonProps) {
   const navigate = useNavigate();
   return (
-    <button 
-      type="button" 
-      onClick={() => to ? navigate(to) : navigate(-1)} 
-      className={`flex items-center ${className}`}
+    <button
+      type="button"
+      onClick={() => (to ? navigate(to) : navigate(-1))}
+      className={className}
     >
-      <ChevronLeft className="mr-1 h-4 w-4" />
-      {label}
+      <ChevronLeft className="h-4 w-4" />
+      <span>{label}</span>
     </button>
   );
 }

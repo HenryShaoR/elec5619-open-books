@@ -338,10 +338,10 @@ export default function AddBookPage() {
       </div>
 
       {/* Step 1: Search Books */}
-      <section className="mt-8 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
+      <section className="surface-card mt-8 p-6 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
           <div>
-            <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+            <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
               Step 1: Search and Retrieve
             </span>
           </div>
@@ -361,7 +361,7 @@ export default function AddBookPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Enter ISBN-10 or ISBN-13..."
-              className="w-full rounded-xl border border-openbook-line bg-openbook-50 px-4 py-3 text-[15px] text-openbook-900 placeholder-openbook-400 focus:border-openbook-500 focus:bg-white focus:ring-2 focus:ring-openbook-400/40 focus:outline-hidden"
+              className="field-input py-3 text-[14px]"
             />
             {searchQuery && (
               <button
@@ -376,7 +376,7 @@ export default function AddBookPage() {
           <button
             type="submit"
             disabled={searching || !searchQuery.trim()}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-openbook-600 px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700 disabled:bg-openbook-300"
+            className="btn btn-primary px-6 py-3 shrink-0"
           >
             {searching ? (
               <Loading
@@ -522,10 +522,10 @@ export default function AddBookPage() {
       <section id="book-details-form" className="mt-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           {/* Form Column */}
-          <div className="rounded-2xl border border-openbook-line bg-white p-6 shadow-xs lg:col-span-2">
+          <div className="surface-card p-6 shadow-card lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
               <div>
-                <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
+                <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
                   Step 2: Detail Confirmation
                 </span>
               </div>
@@ -931,8 +931,8 @@ export default function AddBookPage() {
 
           {/* Live Preview Card */}
           <div className="flex flex-col gap-4">
-            <div className="sticky top-6 rounded-2xl border border-openbook-line bg-white p-6 shadow-xs">
-              <h3 className="border-b border-openbook-line pb-3 font-sans text-lg font-bold text-openbook-900">
+            <div className="surface-card sticky top-6 p-6 shadow-card">
+              <h3 className="border-b border-openbook-line pb-3 font-serif text-lg font-bold text-openbook-900">
                 Storefront Preview
               </h3>
               <p className="mt-1 text-xs text-openbook-500">
@@ -1003,7 +1003,7 @@ export default function AddBookPage() {
           />
 
           {/* Dialog Card */}
-          <div className="relative z-10 w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 shadow-2xl border border-openbook-line transition-all">
+          <div className="surface-card relative z-10 w-full max-w-md overflow-hidden p-6 shadow-pop">
             {/* Top right close button */}
             <button
               type="button"
@@ -1070,7 +1070,7 @@ export default function AddBookPage() {
 }
 
 const lockedInputClass =
-  "w-full rounded-xl border border-openbook-line bg-openbook-100/60 px-4 py-2.5 text-[14px] text-openbook-800 cursor-not-allowed select-none focus:outline-hidden";
+  "w-full rounded-xl border border-openbook-line bg-paper-100/70 px-4 py-2.5 text-sm text-openbook-800 cursor-not-allowed select-text focus:outline-hidden";
 
 function Field({
   label,

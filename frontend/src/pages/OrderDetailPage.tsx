@@ -33,7 +33,7 @@ function getStatusBadgeClass(status: string) {
     case "REVIEW":
       return "border-blue-200 bg-blue-50 text-blue-800";
     default:
-      return "border-openbook-line bg-white text-openbook-900";
+      return "border-openbook-line bg-paper-100 text-openbook-900";
   }
 }
 
@@ -176,207 +176,206 @@ export default function OrderDetailPage() {
   const groupedBooks = payment ? groupPurchasedBooks(payment.books ?? []) : [];
 
   return (
-    <div className="bg-white">
-      <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
-        <div className="mb-6">
-          <BackButton label="Orders" to="/purchase-history" />
-        </div>
+    <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
+      <div className="mb-6">
+        <BackButton label="Orders" to="/purchase-history" />
+      </div>
 
-        <p className="text-sm font-semibold tracking-[0.18em] text-openbook-500 uppercase">
-          Order Detail
-        </p>
-        <div className="flex justify-between">
-          <h1 className="mt-2 font-serif text-3xl font-bold text-openbook-900">
-            {payment
-              ? `Order #${payment.orderId}`
-              : loading
-                ? "Loading order"
-                : "Order detail"}
-          </h1>
-          {payment && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusBadgeClass(
-                  payment.orderStatus,
-                )}`}
-              >
-                {payment.orderStatus}
-              </span>
-            </div>
-          )}
-        </div>
-
+      <p className="eyebrow">Order Detail</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+        <h1 className="font-serif text-3xl sm:text-4xl font-bold text-openbook-900">
+          {payment
+            ? `Order #${payment.orderId}`
+            : loading
+              ? "Loading order"
+              : "Order detail"}
+        </h1>
         {payment && (
-          <p className="mt-3 text-openbook-600" role="status">
-            {paid
-              ? "Thank you. Your order has been paid."
-              : expired
-                ? "This order has been cancelled and reserved copies have been released."
-                : reviewing
-                  ? "Your payment is being investigated. Please contact the store with your order number before trying again."
-                  : refunding
-                    ? payment.paymentStatus === "REFUNDED"
-                      ? "Your refund has been confirmed by Stripe."
-                      : "A refund is being processed for this payment."
-                    : params.has("cancelled")
-                      ? "You returned from Stripe without completing checkout. You can pay or cancel this pending order below."
-                      : "This order is awaiting payment."}
-          </p>
+          <span
+            className={`chip border ${getStatusBadgeClass(
+              payment.orderStatus,
+            )}`}
+          >
+            {payment.orderStatus}
+          </span>
         )}
+      </div>
 
-        {loading ? (
-          <div className="mt-8 flex h-64 items-center justify-center rounded-lg border border-openbook-line bg-openbook-50 p-6">
-            <Loading
-              className="flex flex-col items-center justify-center gap-2"
-              spinnerClassName="h-12 w-12"
-              message="Loading your order"
-            />
-          </div>
-        ) : (
-          payment && (
-            <>
-              <div className="mt-8 space-y-2 rounded-lg border border-openbook-line bg-openbook-50 p-6 pt-4">
-                <table className="w-full table-fixed border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-openbook-line text-xs font-semibold tracking-wider text-openbook-600 uppercase">
-                      <th className="w-1/2 py-3 pr-4">Book</th>
-                      <th className="w-1/6 px-4 py-3 text-right">Quantity</th>
-                      <th className="w-1/6 px-4 py-3 text-right">Unit Price</th>
-                      <th className="w-1/6 py-3 pl-4 text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-openbook-line">
-                    {groupedBooks.map((book) => (
-                      <tr key={book.key} className="text-openbook-900">
-                        <td className="py-4 pr-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {book.editionId ? (
-                              <Link
-                                to={`/gallery/view/${book.editionId}`}
-                                className="font-serif text-base font-bold text-openbook-900 hover:underline truncate"
-                              >
-                                {book.bookTitle}
-                              </Link>
-                            ) : (
-                              <span className="font-serif text-base font-bold text-openbook-900 truncate">
-                                {book.bookTitle}
-                              </span>
-                            )}
-                            {book.transactionMode === "borrow" && (
-                              <span className="rounded-lg border border-openbook-line bg-white px-2.5 py-0.5 text-xs font-semibold text-openbook-900">
-                                Borrow
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-right tabular-nums">
-                          {book.quantity}
-                        </td>
-                        <td className="px-4 py-4 text-right tabular-nums">
-                          {currencyFormatter.format(book.paymentAmount)}
-                        </td>
-                        <td className="py-4 pl-4 text-right font-semibold tabular-nums">
-                          {currencyFormatter.format(
-                            book.paymentAmount * book.quantity,
+      {payment && (
+        <p className="mt-3 text-sm text-openbook-600" role="status">
+          {paid
+            ? "Thank you. Your order has been paid."
+            : expired
+              ? "This order has been cancelled and reserved copies have been released."
+              : reviewing
+                ? "Your payment is being investigated. Please contact the store with your order number before trying again."
+                : refunding
+                  ? payment.paymentStatus === "REFUNDED"
+                    ? "Your refund has been confirmed by Stripe."
+                    : "A refund is being processed for this payment."
+                  : params.has("cancelled")
+                    ? "You returned from Stripe without completing checkout. You can pay or cancel this pending order below."
+                    : "This order is awaiting payment."}
+        </p>
+      )}
+
+      {loading ? (
+        <div className="surface-card mt-8 flex h-64 items-center justify-center p-6">
+          <Loading
+            className="flex flex-col items-center justify-center gap-2 text-openbook-600"
+            spinnerClassName="h-10 w-10 text-openbook-600"
+            message="Loading your order"
+          />
+        </div>
+      ) : (
+        payment && (
+          <>
+            <div className="surface-card mt-8 overflow-hidden shadow-card">
+              <table className="w-full table-fixed border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-openbook-line bg-paper-100/80 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
+                    <th className="w-1/2 py-3.5 pl-6 pr-4">Book</th>
+                    <th className="w-1/6 px-4 py-3.5 text-right">Quantity</th>
+                    <th className="w-1/6 px-4 py-3.5 text-right">Unit Price</th>
+                    <th className="w-1/6 py-3.5 pr-6 pl-4 text-right">
+                      Subtotal
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-openbook-line/60">
+                  {groupedBooks.map((book) => (
+                    <tr
+                      key={book.key}
+                      className="text-openbook-900 hover:bg-paper-50 transition-colors"
+                    >
+                      <td className="py-4 pl-6 pr-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {book.editionId ? (
+                            <Link
+                              to={`/gallery/view/${book.editionId}`}
+                              className="font-serif text-sm font-bold text-openbook-900 hover:underline truncate"
+                            >
+                              {book.bookTitle}
+                            </Link>
+                          ) : (
+                            <span className="font-serif text-sm font-bold text-openbook-900 truncate">
+                              {book.bookTitle}
+                            </span>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                    {groupedBooks.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={4}
-                          className="py-6 text-center text-openbook-600"
-                        >
-                          No books are recorded for this order.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                          {book.transactionMode === "borrow" && (
+                            <span className="chip bg-paper-100 text-openbook-800 border border-openbook-line text-[10px]">
+                              Borrow
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-right tabular-nums text-xs font-semibold text-openbook-800">
+                        {book.quantity}
+                      </td>
+                      <td className="px-4 py-4 text-right tabular-nums text-xs text-openbook-700">
+                        {currencyFormatter.format(book.paymentAmount)}
+                      </td>
+                      <td className="py-4 pr-6 pl-4 text-right font-semibold tabular-nums text-sm text-openbook-900">
+                        {currencyFormatter.format(
+                          book.paymentAmount * book.quantity,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {groupedBooks.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-6 text-center text-openbook-600 text-sm"
+                      >
+                        No books are recorded for this order.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
 
-                <div className="space-y-2 border-t border-openbook-line pt-4 text-sm text-openbook-700">
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">
-                      {money(payment.subtotalCents)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Shipping</span>
-                    <span className="tabular-nums">
-                      {money(payment.shippingCents)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Tax</span>
-                    <span className="tabular-nums">
-                      {money(payment.taxCents)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t border-openbook-line pt-2 text-base font-semibold text-openbook-900">
-                    <span>Total</span>
-                    <span className="tabular-nums">
-                      {money(payment.totalCents)}
-                    </span>
-                  </div>
+              <div className="space-y-2 border-t border-openbook-line bg-paper-50/70 p-6 text-sm text-openbook-700">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums font-medium text-openbook-900">
+                    {money(payment.subtotalCents)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Shipping</span>
+                  <span className="tabular-nums font-medium text-openbook-900">
+                    {money(payment.shippingCents)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Tax</span>
+                  <span className="tabular-nums font-medium text-openbook-900">
+                    {money(payment.taxCents)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-openbook-line pt-3 font-serif text-lg font-bold text-openbook-900">
+                  <span>Total</span>
+                  <span className="tabular-nums">
+                    {money(payment.totalCents)}
+                  </span>
                 </div>
               </div>
+            </div>
 
-              {pending && (
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmCancelOpen(true)}
-                    disabled={paying || cancelling}
-                    className="cursor-pointer rounded-lg border border-red-300 bg-white px-6 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Cancel order
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePayOrder()}
-                    disabled={paying || cancelling}
-                    className="cursor-pointer rounded-lg bg-openbook-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-openbook-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {paying ? "Redirecting..." : "Pay with Stripe"}
-                  </button>
-                </div>
-              )}
-            </>
-          )
-        )}
+            {pending && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCancelOpen(true)}
+                  disabled={paying || cancelling}
+                  className="btn btn-danger px-6 py-2.5 text-xs font-semibold"
+                >
+                  Cancel order
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handlePayOrder()}
+                  disabled={paying || cancelling}
+                  className="btn btn-primary px-6 py-2.5 text-xs font-semibold"
+                >
+                  {paying ? "Redirecting..." : "Pay with Stripe"}
+                </button>
+              </div>
+            )}
+          </>
+        )
+      )}
 
-        {error && (
-          <p role="alert" className="mt-5 text-red-600">
-            {error}
-          </p>
-        )}
-        {error && !payment && (
-          <Link
-            to="/signin"
-            className="mt-6 inline-block text-openbook-600 underline"
-          >
-            Sign in
-          </Link>
-        )}
+      {error && (
+        <p
+          role="alert"
+          className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+        >
+          {error}
+        </p>
+      )}
+      {error && !payment && (
+        <Link to="/signin" className="btn btn-primary mt-6 inline-flex">
+          Sign in
+        </Link>
+      )}
 
-        <ConfirmModal
-          isOpen={confirmCancelOpen}
-          title="Cancel Order"
-          isDestructive={true}
-          isLoading={cancelling}
-          loadingText="Cancelling order…"
-          confirmText="Cancel Order"
-          onConfirm={() => void handleCancelOrder()}
-          onClose={() => {
-            if (!cancelling) {
-              setConfirmCancelOpen(false);
-            }
-          }}
-          message="Are you sure you want to cancel this pending order? Reserved copies will be released back to stock."
-        />
-      </main>
-    </div>
+      <ConfirmModal
+        isOpen={confirmCancelOpen}
+        title="Cancel Order"
+        isDestructive={true}
+        isLoading={cancelling}
+        loadingText="Cancelling order…"
+        confirmText="Cancel Order"
+        onConfirm={() => void handleCancelOrder()}
+        onClose={() => {
+          if (!cancelling) {
+            setConfirmCancelOpen(false);
+          }
+        }}
+        message="Are you sure you want to cancel this pending order? Reserved copies will be released back to stock."
+      />
+    </main>
   );
 }

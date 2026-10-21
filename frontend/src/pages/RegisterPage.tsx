@@ -122,8 +122,6 @@ export default function RegisterPage() {
       });
     } catch (error) {
       if (error instanceof ApiError) {
-        // Field errors come back from bean validation; the rest is a message
-        // such as an expired code or an address taken while filling the form.
         setErrors((current) => ({ ...current, ...(error.fields as Errors) }));
         setFormError(Object.keys(error.fields).length > 0 ? "" : error.message);
       } else {
@@ -142,15 +140,15 @@ export default function RegisterPage() {
         : "Send code";
 
   return (
-    <main className="mt-8 w-full max-w-[440px] rounded-2xl border border-openbook-line bg-white p-8 shadow-[0_4px_28px_rgba(24,54,16,0.06)] sm:p-10">
+    <main className="surface-card mt-8 w-full max-w-md rounded-2xl p-8 shadow-pop sm:p-10">
       <h1 className="font-serif text-3xl font-bold tracking-tight text-openbook-900">
         Create your account
       </h1>
-      <p className="mt-2 text-[15px] text-openbook-500">
+      <p className="mt-2 text-sm text-openbook-600">
         Join OpenBooks and start collecting books
       </p>
 
-      <form className="mt-7" onSubmit={handleSubmit} noValidate>
+      <form className="mt-7 space-y-5" onSubmit={handleSubmit} noValidate>
         <Field label="EMAIL" htmlFor="email" error={errors.email}>
           <input
             id="email"
@@ -158,16 +156,11 @@ export default function RegisterPage() {
             autoComplete="email"
             value={form.email}
             onChange={(event) => update("email", event.target.value)}
-            className={inputClass(errors.email)}
+            className="field-input py-2.5 text-sm"
           />
         </Field>
 
-        <Field
-          label="VERIFICATION CODE"
-          htmlFor="code"
-          error={errors.code}
-          className="mt-5"
-        >
+        <Field label="VERIFICATION CODE" htmlFor="code" error={errors.code}>
           <div className="flex gap-2">
             <input
               id="code"
@@ -179,41 +172,31 @@ export default function RegisterPage() {
               onChange={(event) =>
                 update("code", event.target.value.replace(/\D/g, ""))
               }
-              className={`${inputClass(errors.code)} tracking-[0.4em]`}
+              className="field-input py-2.5 text-sm tracking-[0.4em]"
             />
             <button
               type="button"
               onClick={handleSendCode}
               disabled={sendingCode || cooldown > 0}
-              className="shrink-0 cursor-pointer rounded-lg border border-openbook-600 px-4 text-[13px] font-semibold text-openbook-600 transition-colors hover:bg-openbook-100 disabled:cursor-not-allowed disabled:border-openbook-line disabled:text-openbook-400"
+              className="btn btn-secondary shrink-0 px-3 py-2 text-xs font-semibold"
             >
               {codeButtonLabel}
             </button>
           </div>
         </Field>
 
-        <Field
-          label="USERNAME"
-          htmlFor="username"
-          error={errors.username}
-          className="mt-5"
-        >
+        <Field label="USERNAME" htmlFor="username" error={errors.username}>
           <input
             id="username"
             type="text"
             autoComplete="username"
             value={form.username}
             onChange={(event) => update("username", event.target.value)}
-            className={inputClass(errors.username)}
+            className="field-input py-2.5 text-sm"
           />
         </Field>
 
-        <Field
-          label="PASSWORD"
-          htmlFor="password"
-          error={errors.password}
-          className="mt-5"
-        >
+        <Field label="PASSWORD" htmlFor="password" error={errors.password}>
           <div className="relative">
             <input
               id="password"
@@ -221,13 +204,13 @@ export default function RegisterPage() {
               autoComplete="new-password"
               value={form.password}
               onChange={(event) => update("password", event.target.value)}
-              className={`${inputClass(errors.password)} pr-11`}
+              className="field-input py-2.5 pr-11 text-sm"
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-openbook-500 hover:text-openbook-600"
+              className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-openbook-500 transition-colors hover:bg-paper-100 hover:text-openbook-700"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" />
@@ -244,7 +227,7 @@ export default function RegisterPage() {
         </Field>
 
         {formError && (
-          <p className="mt-5 text-sm font-medium text-openbook-badge">
+          <p className="mt-4 rounded-lg bg-red-50 p-2.5 text-xs font-medium text-red-600">
             {formError}
           </p>
         )}
@@ -252,31 +235,23 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-7 w-full cursor-pointer rounded-lg bg-openbook-600 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:bg-openbook-400"
+          className="btn btn-primary mt-2 w-full py-3 text-sm font-semibold"
         >
           {submitting ? "Creating account…" : "Create account"}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-openbook-500">
+      <p className="mt-6 text-center text-sm text-openbook-600">
         Already have an account?{" "}
         <Link
           to="/signin"
-          className="font-bold text-openbook-900 hover:underline"
+          className="font-bold text-openbook-800 underline-offset-4 transition-colors hover:text-openbook-600 hover:underline"
         >
           Sign in
         </Link>
       </p>
     </main>
   );
-}
-
-function inputClass(error?: string) {
-  return `w-full rounded-lg border bg-openbook-50 px-4 py-2.5 text-[15px] text-openbook-900 focus:ring-2 focus:outline-none ${
-    error
-      ? "border-openbook-badge focus:border-openbook-badge focus:ring-openbook-badge/30"
-      : "border-openbook-line focus:border-openbook-500 focus:ring-openbook-400/40"
-  }`;
 }
 
 function Field({
@@ -294,17 +269,12 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label
-        htmlFor={htmlFor}
-        className="block text-xs font-semibold tracking-wider text-openbook-600"
-      >
+      <label htmlFor={htmlFor} className="field-label text-xs tracking-wider">
         {label}
       </label>
-      <div className="mt-2">{children}</div>
+      <div className="mt-1.5">{children}</div>
       {error && (
-        <p className="mt-1.5 text-xs font-medium text-openbook-badge">
-          {error}
-        </p>
+        <p className="mt-1.5 text-xs font-medium text-red-600">{error}</p>
       )}
     </div>
   );

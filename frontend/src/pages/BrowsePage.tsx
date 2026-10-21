@@ -121,65 +121,80 @@ export default function BrowsePage() {
   };
 
   return (
-    <div className="bg-white">
-      <main className="mx-auto max-w-[1800px] px-6 py-10 sm:px-10 lg:px-16">
-        <FilterBar
-          bookType={format}
-          onBookTypeChange={handleBookTypeChange}
-          sort={sort}
-          onSortChange={setSort}
+    <main className="mx-auto max-w-[1800px] px-6 py-8 sm:px-10 lg:px-16">
+      {/* Compact Editorial Header */}
+      <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between border-b border-openbook-line/80 pb-6">
+        <div>
+          <p className="eyebrow">Catalogue</p>
+          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
+            {query ? `Search results for "${query}"` : "Explore the Collection"}
+          </h1>
+          <p className="mt-1.5 text-sm text-openbook-600">
+            Browse second-hand classics, contemporary bestsellers, and digital
+            eBooks.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
+            {totalItems} {totalItems === 1 ? "edition" : "editions"}
+          </span>
+        </div>
+      </div>
+
+      <FilterBar
+        bookType={format}
+        onBookTypeChange={handleBookTypeChange}
+        sort={sort}
+        onSortChange={setSort}
+      />
+
+      {loading ? (
+        <Loading
+          className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
+          spinnerClassName="h-8 w-8 text-openbook-600"
+          message="Loading bookstore catalogue…"
         />
+      ) : error ? (
+        <div className="surface-card my-20 mx-auto max-w-md border-red-200 bg-red-50/50 p-6 text-center">
+          <p className="text-sm font-semibold text-openbook-badge">{error}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="btn btn-primary mt-4 px-4 py-2 text-xs"
+          >
+            Retry
+          </button>
+        </div>
+      ) : books.length === 0 ? (
+        <div className="surface-card my-20 mx-auto max-w-lg p-10 text-center">
+          <p className="font-serif text-xl font-bold text-openbook-900">
+            {allBooks.length === 0
+              ? "No books in the catalogue yet"
+              : "No books match this filter"}
+          </p>
+          <p className="mt-2 text-sm text-openbook-600">
+            {allBooks.length === 0
+              ? "Check back soon for new arrivals."
+              : "Try another book type, search term, or ISBN."}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+            {displayedBooks.map((book) => (
+              <BookCard key={book.id} book={book} />
+            ))}
+          </div>
 
-        {loading ? (
-          <Loading
-            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-            spinnerClassName="h-8 w-8 text-openbook-600"
-            message="Loading bookstore catalogue…"
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={PAGE_SIZE}
+            onPageChange={handlePageChange}
           />
-        ) : error ? (
-          <div className="my-20 mx-auto max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-            <p className="text-sm font-semibold text-openbook-badge">{error}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-openbook-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-openbook-700"
-            >
-              Retry
-            </button>
-          </div>
-        ) : books.length === 0 ? (
-          <div className="my-24 text-center">
-            <p className="text-lg font-semibold text-openbook-900">
-              {allBooks.length === 0
-                ? "No books in the catalogue yet"
-                : "No books match this book type or search"}
-            </p>
-            <p className="mt-2 text-sm text-openbook-600">
-              {allBooks.length === 0 ? (
-                <>No books available right now.</>
-              ) : (
-                "Try another book type, title, author, or ISBN."
-              )}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-              {displayedBooks.map((book) => (
-                <BookCard key={book.id} book={book} />
-              ))}
-            </div>
-
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalItems={totalItems}
-              pageSize={PAGE_SIZE}
-              onPageChange={handlePageChange}
-            />
-          </>
-        )}
-      </main>
-    </div>
+        </>
+      )}
+    </main>
   );
 }

@@ -327,27 +327,27 @@ export default function BookCopiesPage() {
 
       {/* Book Summary Card */}
       {book ? (
-        <div className="overflow-hidden rounded-2xl border border-openbook-line bg-white shadow-2xs">
-          <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="surface-card p-6 shadow-card">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-5">
               {book.coverImage ? (
                 <img
                   src={book.coverImage}
                   alt={book.title}
-                  className="h-24 w-18 shrink-0 rounded-lg object-cover shadow-xs border border-openbook-line/80"
+                  className="h-24 w-18 shrink-0 rounded-lg object-cover shadow-xs border border-openbook-line"
                 />
               ) : (
-                <div className="flex h-24 w-18 shrink-0 items-center justify-center rounded-lg bg-openbook-100 border border-openbook-line text-openbook-400">
+                <div className="flex h-24 w-18 shrink-0 items-center justify-center rounded-lg bg-paper-100 border border-openbook-line text-paper-300">
                   <BookOpen className="h-8 w-8" />
                 </div>
               )}
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-bold text-openbook-900 leading-tight">
+                  <h1 className="font-serif text-xl font-bold text-openbook-900 leading-tight">
                     {book.title}
                   </h1>
                   {book.bookType && (
-                    <span className="rounded-full bg-openbook-100 px-2.5 py-0.5 text-xs font-semibold text-openbook-700">
+                    <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
                       {book.bookType}
                     </span>
                   )}
@@ -361,7 +361,7 @@ export default function BookCopiesPage() {
                   {book.isbn13 && <span>ISBN-13: {book.isbn13}</span>}
                   {book.isbn10 && <span>ISBN-10: {book.isbn10}</span>}
                   {book.price != null && (
-                    <span className="font-sans font-semibold text-openbook-800">
+                    <span className="font-sans font-semibold text-openbook-800 tabular-nums">
                       List: ${Number(book.price).toFixed(2)}
                     </span>
                   )}
@@ -377,7 +377,7 @@ export default function BookCopiesPage() {
                   setModalError("");
                   setShowAddModal(true);
                 }}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700"
+                className="btn btn-primary px-4 py-2 text-xs font-semibold"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add Copies</span>
@@ -411,11 +411,11 @@ export default function BookCopiesPage() {
       )}
 
       {/* Copies Table Container */}
-      <div className="overflow-hidden rounded-2xl border border-openbook-line bg-white shadow-xs">
+      <div className="surface-card overflow-hidden shadow-card">
         {/* Table Header Controls */}
-        <div className="flex flex-col gap-3 border-b border-openbook-line bg-openbook-50/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-openbook-line bg-paper-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-openbook-900">
+            <h2 className="font-serif text-base font-bold text-openbook-900">
               Copies Inventory ({totalElements} total)
             </h2>
             <p className="text-xs text-openbook-500">
@@ -436,7 +436,7 @@ export default function BookCopiesPage() {
                 value={copyIdInput}
                 onChange={(e) => setCopyIdInput(e.target.value)}
                 placeholder="Search Copy ID (e.g. 104)..."
-                className="w-96 rounded-xl border border-openbook-line bg-white py-1.5 pl-8 pr-7 text-xs text-openbook-900 placeholder:text-openbook-400 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600"
+                className="w-80 rounded-xl border border-openbook-line bg-white py-1.5 pl-8 pr-7 text-xs text-openbook-900 placeholder:text-openbook-400 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600"
               />
               {copyIdInput && (
                 <button
@@ -450,7 +450,7 @@ export default function BookCopiesPage() {
             </div>
             <button
               type="submit"
-              className="cursor-pointer rounded-xl bg-openbook-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-openbook-700 shadow-2xs"
+              className="btn btn-primary px-3 py-1.5 text-xs font-semibold"
             >
               Filter
             </button>
@@ -530,7 +530,7 @@ export default function BookCopiesPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px]">
-              <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
+              <thead className="border-b border-openbook-line bg-paper-100/80 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
                 <tr>
                   <th className="w-12 px-4 py-3.5 text-center">
                     <button
@@ -616,27 +616,27 @@ export default function BookCopiesPage() {
                       {/* Condition */}
                       <td className="px-3 py-3.5 text-center">
                         {copy.isNew ? (
-                          <span className="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <span className="chip bg-emerald-50 border border-emerald-200 text-emerald-800">
                             Brand New
                           </span>
                         ) : (
-                          <span className="inline-flex rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                          <span className="chip bg-gold-100 text-gold-600">
                             Pre-Owned
                           </span>
                         )}
                       </td>
 
                       {/* Buy Price */}
-                      <td className="px-3 py-3.5 text-center font-medium text-openbook-800">
+                      <td className="px-3 py-3.5 text-center font-medium tabular-nums text-openbook-800">
                         {copy.buyPrice == null
                           ? "—"
                           : `$${Number(copy.buyPrice).toFixed(2)}`}
                       </td>
 
                       {/* Rent Price */}
-                      <td className="px-3 py-3.5 text-center font-medium text-openbook-800">
+                      <td className="px-3 py-3.5 text-center font-medium tabular-nums text-openbook-800">
                         {copy.rentPrice == null ? (
-                          <span className="text-openbook-400 text-xs">
+                          <span className="text-paper-300 text-xs">
                             Not rentable
                           </span>
                         ) : (
@@ -647,12 +647,12 @@ export default function BookCopiesPage() {
                       {/* Status */}
                       <td className="px-3 py-3.5 text-center">
                         {copy.available ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                          <span className="chip bg-emerald-50 border border-emerald-200 text-emerald-800 gap-1">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                             Available
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600">
+                          <span className="chip bg-paper-100 border border-openbook-line text-openbook-600 gap-1">
                             Sold / Rented
                           </span>
                         )}
@@ -686,8 +686,8 @@ export default function BookCopiesPage() {
 
       {/* Modal: Add Copies */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-openbook-line space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="surface-card w-full max-w-md p-6 shadow-pop space-y-4">
             <div className="flex items-center justify-between border-b border-openbook-line pb-3">
               <h3 className="text-base font-bold text-openbook-900">
                 Add Copies
@@ -830,8 +830,8 @@ export default function BookCopiesPage() {
 
       {/* Modal: Batch Update Selected Copies */}
       {showUpdateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-2xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-openbook-line space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="surface-card w-full max-w-md p-6 shadow-pop space-y-4">
             <div className="flex items-center justify-between border-b border-openbook-line pb-3">
               <div>
                 <h3 className="text-base font-bold text-openbook-900">

@@ -31,7 +31,7 @@ function getStatusBadgeClass(status: string) {
     case "REVIEW":
       return "border-blue-200 bg-blue-50 text-blue-800";
     default:
-      return "border-openbook-line bg-white text-openbook-900";
+      return "border-openbook-line bg-paper-100 text-openbook-900";
   }
 }
 
@@ -41,7 +41,7 @@ interface OrderCardProps {
   returnStatusDisplay?: "badge" | "quantity";
 }
 
-/** Redesigned concise order card displaying books as gallery-style cards. */
+/** Concise order card displaying books as gallery-style cards. */
 export function OrderCard({
   order,
   renderBookAction,
@@ -55,18 +55,18 @@ export function OrderCard({
   const detailsUrl = `/order-detail?order_id=${order.orderId}`;
 
   return (
-    <article className="rounded-2xl border border-openbook-line bg-openbook-50/70 p-6 shadow-xs transition hover:border-openbook-300">
+    <article className="surface-card p-6 transition-colors hover:border-openbook-300">
       <Link
         to={detailsUrl}
         className="flex flex-col gap-4 border-b border-openbook-line pb-5 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-serif text-2xl font-bold text-openbook-900 hover:underline">
+            <h2 className="font-serif text-2xl font-bold text-openbook-900 hover:text-openbook-700">
               Order #{order.orderId}
             </h2>
             <span
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${getStatusBadgeClass(
+              className={`chip border ${getStatusBadgeClass(
                 order.orderStatus,
               )}`}
             >
@@ -80,14 +80,14 @@ export function OrderCard({
               {totalItems} {totalItems === 1 ? "book" : "books"}
             </p>
             <span>&bull;</span>
-            <p className="font-semibold text-openbook-900">
+            <p className="font-semibold text-openbook-900 tabular-nums">
               Total: {currency.format(order.totalAmount)}
             </p>
           </div>
         </div>
 
         <div className="shrink-0">
-          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 transition hover:text-openbook-700 hover:underline">
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-openbook-600 transition hover:text-openbook-800 hover:underline">
             View order details <ChevronRight className="h-4 w-4" />
           </div>
         </div>
@@ -106,13 +106,13 @@ export function OrderCard({
                 : undefined;
 
               const cardContent = (
-                <div className="group flex h-full aspect-3/4 flex-col justify-between overflow-hidden rounded-xl border border-openbook-line bg-white shadow-2xs transition hover:-translate-y-0.5 hover:shadow-md">
-                  <div className="relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden bg-openbook-100">
+                <div className="group flex h-full aspect-[3/4] flex-col justify-between overflow-hidden rounded-xl border border-openbook-line bg-white shadow-2xs transition hover:border-openbook-300">
+                  <div className="relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden bg-paper-100">
                     {book.coverImage && (
                       <img
                         src={book.coverImage}
                         alt={book.bookTitle}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover"
                         onError={(e) => {
                           (e.currentTarget as HTMLElement).style.display =
                             "none";
@@ -121,7 +121,7 @@ export function OrderCard({
                     )}
 
                     {book.transactionMode === "borrow" && (
-                      <span className="absolute top-2 left-2 rounded bg-black/50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur-xs">
+                      <span className="chip absolute top-2 left-2 bg-black/60 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
                         {returnStatusDisplay === "badge" &&
                         book.returnedQuantity === book.quantity
                           ? "Returned"
@@ -132,7 +132,7 @@ export function OrderCard({
 
                   <div className="flex flex-1 flex-col justify-between p-2.5">
                     <p
-                      className="line-clamp-2 font-sans text-xs font-bold text-openbook-900 transition-colors group-hover:text-openbook-600 line-clamp-2"
+                      className="line-clamp-2 font-serif text-xs font-bold text-openbook-900 transition-colors group-hover:text-openbook-700"
                       title={book.bookTitle}
                     >
                       {book.bookTitle}
@@ -141,7 +141,7 @@ export function OrderCard({
 
                   {renderBookAction && (
                     <div
-                      className="border-t border-openbook-line/60 bg-openbook-50/50 p-2"
+                      className="border-t border-openbook-line/60 bg-paper-50 p-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {renderBookAction(book)}
@@ -166,7 +166,7 @@ export function OrderCard({
             {hasMore && (
               <Link
                 to={detailsUrl}
-                className="group flex min-h-[170px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-openbook-300 bg-openbook-100/40 p-4 text-center transition hover:-translate-y-0.5 hover:border-openbook-600 hover:bg-openbook-100/70 hover:shadow-sm"
+                className="group flex min-h-[170px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-openbook-line bg-paper-100/60 p-4 text-center transition hover:border-openbook-600 hover:bg-paper-100"
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-2xs transition group-hover:bg-openbook-600 group-hover:text-white">
                   <ArrowRight className="h-5 w-5 text-openbook-600 group-hover:text-white" />
@@ -177,9 +177,8 @@ export function OrderCard({
                 <span className="text-xs font-semibold text-openbook-600 group-hover:underline">
                   More
                 </span>
-                <span className="mt-1 text-sm text-openbook-500">
+                <span className="mt-1 text-xs text-openbook-500">
                   View order details
-                  <ArrowRight />
                 </span>
               </Link>
             )}

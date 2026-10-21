@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { StarRating } from "../components/StarRating";
-import { Loading } from "../components/Loading";
 import { getBookPriceInfo } from "../utils/pricing";
 import {
   fetchBookById,
@@ -18,7 +17,16 @@ import { useAuth } from "../hooks/useAuth";
 import { BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
-import { Star, SquarePen, ChevronDown, Trash2 } from "lucide-react";
+import {
+  Star,
+  SquarePen,
+  ChevronDown,
+  Trash2,
+  BookX,
+  MessageSquare,
+  ArrowRight,
+  Info,
+} from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton.tsx";
 
@@ -68,29 +76,59 @@ export default function BookViewPage() {
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen">
       <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
 
         {loading ? (
-          <Loading
-            className="my-24 flex flex-col items-center justify-center gap-3 text-openbook-600"
-            spinnerClassName="h-8 w-8 text-openbook-600"
-            message="Loading book details…"
-          />
+          <BookDetailsSkeleton />
         ) : book ? (
           <BookDetails key={book.id} book={book} />
         ) : (
-          <section className="py-20 text-center">
-            <h1 className="font-sans text-3xl font-bold text-openbook-900">
+          <section className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-openbook-100 shadow-inset-line">
+              <BookX aria-hidden="true" className="h-9 w-9 text-openbook-600" />
+            </div>
+            <h1 className="mt-6 font-serif text-3xl font-bold text-openbook-900">
               Book not found
             </h1>
-            <p className="mt-4 text-openbook-600">
+            <p className="mt-3 text-openbook-600">
               Return to browse to find your next read.
             </p>
           </section>
         )}
       </main>
+    </div>
+  );
+}
+
+function BookDetailsSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading book details…</span>
+      <div
+        aria-hidden="true"
+        className="mt-4 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14"
+      >
+        <div className="skeleton aspect-[2/3] w-full max-w-80 justify-self-center rounded-2xl" />
+        <div className="flex flex-col">
+          <div className="skeleton h-3 w-20" />
+          <div className="skeleton mt-4 h-9 w-4/5" />
+          <div className="skeleton mt-3 h-9 w-3/5" />
+          <div className="skeleton mt-5 h-4 w-48" />
+          <div className="skeleton mt-5 h-4 w-36" />
+          <div className="mt-auto pt-10">
+            <div className="skeleton h-9 w-32" />
+            <div className="skeleton mt-5 h-11 w-52 rounded-xl" />
+          </div>
+        </div>
+      </div>
+      <div aria-hidden="true" className="mt-14 space-y-3">
+        <div className="skeleton h-5 w-56" />
+        <div className="skeleton mt-6 h-4 w-full" />
+        <div className="skeleton h-4 w-11/12" />
+        <div className="skeleton h-4 w-4/5" />
+      </div>
     </div>
   );
 }
@@ -313,12 +351,12 @@ function BookDetails({ book }: { book: BookResponse }) {
   };
 
   return (
-    <>
+    <div>
       <section className="mt-4 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14">
         {/* Book Jacket / Cover */}
         <div className="self-start justify-self-center w-full max-w-80">
           {book.coverImage ? (
-            <div className="overflow-hidden rounded-2xl border border-openbook-line shadow-lg bg-openbook-50">
+            <div className="group overflow-hidden rounded-2xl border border-openbook-line bg-paper-100 shadow-pop">
               <img
                 src={book.coverImage}
                 alt={`${book.title} book cover`}
@@ -329,16 +367,20 @@ function BookDetails({ book }: { book: BookResponse }) {
               />
             </div>
           ) : (
-            <div className="flex aspect-[2/3] w-full flex-col justify-end rounded-2xl bg-gradient-to-br from-openbook-800 to-openbook-950 p-8 text-white shadow-lg">
+            <div className="relative flex aspect-[2/3] w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-openbook-700 via-openbook-800 to-openbook-950 p-8 text-white shadow-pop">
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 to-transparent"
+              />
               {book.bookType && (
-                <span className="mb-2 self-start rounded bg-black/30 px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase text-openbook-200">
+                <span className="mb-3 self-start rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase text-openbook-100 backdrop-blur-sm">
                   {book.bookType}
                 </span>
               )}
-              <p className="font-sans text-2xl font-bold leading-tight text-white">
+              <p className="font-serif text-2xl font-bold leading-tight text-white">
                 {book.title}
               </p>
-              <p className="mt-3 text-sm text-white/85">{authorsText}</p>
+              <p className="mt-3 text-sm text-white/80">{authorsText}</p>
             </div>
           )}
         </div>
@@ -346,12 +388,8 @@ function BookDetails({ book }: { book: BookResponse }) {
         {/* Book Info */}
         <div className="flex flex-col h-full">
           <div>
-            {book.bookType && (
-              <p className="text-xs font-bold tracking-widest text-openbook-500 uppercase">
-                {book.bookType}
-              </p>
-            )}
-            <h1 className="mt-2 font-sans text-3xl sm:text-4xl font-bold text-openbook-900 leading-tight">
+            {book.bookType && <p className="eyebrow">{book.bookType}</p>}
+            <h1 className="mt-2 font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-openbook-900 leading-tight text-balance">
               {book.title}
             </h1>
             <p className="mt-3 text-base text-openbook-600">
@@ -370,61 +408,75 @@ function BookDetails({ book }: { book: BookResponse }) {
           </div>
 
           <div className="mt-auto pt-8">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <p className="font-sans text-3xl font-bold text-openbook-900">
-                {displayPrice}
-              </p>
-              {isUsed && (
-                <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
-                  Used
-                </span>
-              )}
-              {book.bookType?.toUpperCase() !== "EBOOK" && (
-                <Link
-                  to={`/gallery/view/${book.id}/prices`}
-                  className="text-sm font-semibold text-openbook-600 underline underline-offset-4 hover:text-openbook-800"
-                >
-                  View more prices
-                </Link>
+            <div className="surface-card p-5 sm:p-6">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <p className="font-serif text-3xl sm:text-4xl font-bold text-openbook-900">
+                  {displayPrice}
+                </p>
+                {isUsed && (
+                  <span className="chip bg-gold-100 uppercase text-gold-600">
+                    Used
+                  </span>
+                )}
+                {book.bookType?.toUpperCase() !== "EBOOK" && (
+                  <Link
+                    to={`/gallery/view/${book.id}/prices`}
+                    className="group ml-auto inline-flex items-center gap-1 text-sm font-semibold text-openbook-600 transition-colors hover:text-openbook-800"
+                  >
+                    <span className="underline decoration-openbook-300 underline-offset-4 transition-colors group-hover:decoration-openbook-600">
+                      View more prices
+                    </span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </Link>
+                )}
+              </div>
+              {book.bookType?.toUpperCase() === "EBOOK" ? (
+                <div className="mt-5 flex gap-3 rounded-xl border border-openbook-line bg-openbook-50 p-4 text-sm text-openbook-800">
+                  <Info
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-openbook-500"
+                  />
+                  <div>
+                    {book.price != null && (
+                      <p>Buy: ${Number(book.price).toFixed(2)}</p>
+                    )}
+                    <p className="mt-2">
+                      eBook checkout and access will be available after the
+                      order module is connected.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 flex flex-wrap items-center gap-4">
+                  <QuantitySelector
+                    quantity={currentCartQuantity}
+                    setQuantity={handleQuantityChange}
+                    maxQuantity={maxCartQuantity}
+                    addText={
+                      maxCartQuantity === 0
+                        ? "Out of stock"
+                        : "Add to shopping cart"
+                    }
+                    className="w-50"
+                  />
+                </div>
               )}
             </div>
-            {book.bookType?.toUpperCase() === "EBOOK" ? (
-              <div className="mt-5 rounded-xl border border-openbook-line bg-openbook-50 p-4 text-sm text-openbook-800">
-                {book.price != null && (
-                  <p>Buy: ${Number(book.price).toFixed(2)}</p>
-                )}
-                <p className="mt-2">
-                  eBook checkout and access will be available after the order
-                  module is connected.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-5 flex flex-wrap items-center gap-4">
-                <QuantitySelector
-                  quantity={currentCartQuantity}
-                  setQuantity={handleQuantityChange}
-                  maxQuantity={maxCartQuantity}
-                  addText={
-                    maxCartQuantity === 0
-                      ? "Out of stock"
-                      : "Add to shopping cart"
-                  }
-                  className="w-50"
-                />
-              </div>
-            )}
           </div>
         </div>
       </section>
 
-      <section className="mt-14">
+      <section className="mt-16">
         <div className="border-b border-openbook-line">
           <nav className="-mb-px flex space-x-8" aria-label="Tabs">
             <button
               onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
                 activeTab === "description"
-                  ? "border-openbook-900 text-openbook-900"
+                  ? "border-openbook-600 text-openbook-900"
                   : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
               }`}
             >
@@ -432,9 +484,9 @@ function BookDetails({ book }: { book: BookResponse }) {
             </button>
             <button
               onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors cursor-pointer ${
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
                 activeTab === "details"
-                  ? "border-openbook-900 text-openbook-900"
+                  ? "border-openbook-600 text-openbook-900"
                   : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
               }`}
             >
@@ -445,13 +497,19 @@ function BookDetails({ book }: { book: BookResponse }) {
 
         <div className="mt-6">
           {activeTab === "description" && (
-            <p className="leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base">
+            <p
+              key="description"
+              className="max-w-3xl leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base"
+            >
               {book.description ||
                 "No synopsis available for this catalogue edition."}
             </p>
           )}
           {activeTab === "details" && (
-            <ul className="flex flex-col gap-1.5 text-base text-openbook-900">
+            <ul
+              key="details"
+              className="surface-card grid gap-x-8 divide-y divide-openbook-line/70 px-5 py-1 text-sm text-openbook-900 sm:text-base"
+            >
               <BookDetailsRow attr="ISBN" value={book.isbn13} />
               <BookDetailsRow attr="ISBN-10" value={book.isbn10} />
               <BookDetailsRow attr="Format" value={book.bookType} />
@@ -478,12 +536,13 @@ function BookDetails({ book }: { book: BookResponse }) {
       </section>
 
       <section
-        className="mt-14 border-t border-openbook-line pt-8"
+        className="mt-16 border-t border-openbook-line pt-10"
         aria-labelledby="recommended-heading"
       >
+        <p className="eyebrow">Recommended</p>
         <h2
           id="recommended-heading"
-          className="font-sans text-2xl font-bold text-openbook-900"
+          className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-openbook-900"
         >
           Also for you
         </h2>
@@ -498,21 +557,21 @@ function BookDetails({ book }: { book: BookResponse }) {
 
       {/* Customer Reviews Section */}
       <section
-        className="mt-14 border-t border-neutral-100 pt-8"
+        className="mt-16 border-t border-openbook-line pt-10"
         aria-label="Customer Reviews"
       >
         {/* Rating Breakdown & Write Review Button Bar */}
-        <div className="rounded-xl border border-neutral-100 bg-[#fafafa]/80 p-6 sm:p-8">
+        <div className="surface-card bg-gradient-to-br from-white to-paper-100 p-6 sm:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             {/* Left: Overall score & stars */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-3">
-                <span className="text-4xl sm:text-5xl font-bold tracking-tight text-neutral-900">
+                <span className="font-serif text-4xl sm:text-5xl font-bold tracking-tight text-openbook-900">
                   {averageRating}
                 </span>
                 <StarRating rating={Number(averageRating)} size={20} />
               </div>
-              <span className="text-xs sm:text-sm text-neutral-500 font-normal">
+              <span className="text-xs sm:text-sm text-openbook-500 font-normal">
                 Based on {totalReviews}{" "}
                 {totalReviews === 1 ? "Review" : "Reviews"}
               </span>
@@ -529,15 +588,15 @@ function BookDetails({ book }: { book: BookResponse }) {
                     <DistributionStars count={stars} />
 
                     {/* Bar track and fill */}
-                    <div className="h-2.5 w-32 sm:w-44 bg-neutral-200/70 rounded-xs overflow-hidden">
+                    <div className="h-2 w-32 sm:w-44 overflow-hidden rounded-full bg-paper-200 shadow-inset-line">
                       <div
-                        className="h-full bg-amber-400 transition-all duration-300"
+                        className="h-full rounded-full bg-gradient-to-r from-gold-400 to-gold-600 transition-all duration-500 ease-out"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
 
                     {/* Count */}
-                    <span className="text-neutral-500 text-[11px] min-w-[24px]">
+                    <span className="text-openbook-500 text-[11px] tabular-nums min-w-[24px]">
                       ({count})
                     </span>
                   </div>
@@ -550,7 +609,8 @@ function BookDetails({ book }: { book: BookResponse }) {
               <button
                 type="button"
                 onClick={() => setShowReviewForm((prev) => !prev)}
-                className="flex items-center gap-2 rounded-lg bg-[#008a3c] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#007332] transition-colors cursor-pointer"
+                aria-expanded={showReviewForm}
+                className="btn btn-primary"
               >
                 <SquarePen className="h-4 w-4" />
                 <span>
@@ -562,9 +622,9 @@ function BookDetails({ book }: { book: BookResponse }) {
 
           {/* Smooth Slide-out Review Form */}
           <div
-            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
+            className={`grid transition-[grid-template-rows,opacity,margin,padding] duration-300 ease-in-out ${
               showReviewForm
-                ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-neutral-200/80"
+                ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-openbook-line"
                 : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
             }`}
           >
@@ -574,15 +634,13 @@ function BookDetails({ book }: { book: BookResponse }) {
                   onSubmit={handleReviewSubmit}
                   className="flex flex-col gap-4"
                 >
-                  <h3 className="font-bold text-neutral-900 text-base">
+                  <h3 className="font-serif text-lg font-bold text-openbook-900">
                     Write a Review
                   </h3>
 
                   {/* Interactive Star Rating */}
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-600 uppercase tracking-wider mb-1.5">
-                      Rating
-                    </label>
+                    <label className="field-label">Rating</label>
                     <div className="flex items-center gap-2">
                       <div className="flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -590,20 +648,20 @@ function BookDetails({ book }: { book: BookResponse }) {
                             type="button"
                             key={star}
                             onClick={() => setCommentRating(star)}
-                            className="cursor-pointer p-0.5 transition-transform hover:scale-110 active:scale-95"
+                            className="cursor-pointer rounded-md p-0.5"
                             aria-label={`Rate ${star} stars`}
                           >
                             <Star
-                              className={`h-6 w-6 ${
+                              className={`h-6 w-6 transition-colors ${
                                 star <= commentRating
-                                  ? "fill-amber-400 text-amber-400"
-                                  : "fill-transparent text-neutral-300 stroke-[1.5]"
+                                  ? "fill-gold-400 text-gold-400"
+                                  : "fill-transparent text-paper-300 stroke-[1.5]"
                               }`}
                             />
                           </button>
                         ))}
                       </div>
-                      <span className="text-xs font-medium text-neutral-500 ml-2">
+                      <span className="text-xs font-medium text-openbook-600 ml-2">
                         {RATING_LABELS[commentRating]}
                       </span>
                     </div>
@@ -611,16 +669,14 @@ function BookDetails({ book }: { book: BookResponse }) {
 
                   {/* Review Textarea */}
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-600 uppercase tracking-wider mb-1.5">
-                      Review Content
-                    </label>
+                    <label className="field-label">Review Content</label>
                     <textarea
                       rows={4}
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       placeholder="Share your thoughts about this book..."
                       required
-                      className="w-full rounded-lg border border-neutral-200 bg-white p-3 text-sm focus:border-[#008a3c] focus:outline-none focus:ring-1 focus:ring-[#008a3c]"
+                      className="field-input resize-y"
                     />
                   </div>
 
@@ -628,28 +684,25 @@ function BookDetails({ book }: { book: BookResponse }) {
                     <button
                       type="button"
                       onClick={() => setShowReviewForm(false)}
-                      className="cursor-pointer rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition-colors"
+                      className="btn btn-secondary"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={submitting || !commentText.trim()}
-                      className="cursor-pointer rounded-lg bg-[#008a3c] px-5 py-2 text-sm font-semibold text-white hover:bg-[#007332] disabled:opacity-50 transition-colors shadow-xs"
+                      className="btn btn-primary"
                     >
                       {submitting ? "Submitting..." : "Submit Review"}
                     </button>
                   </div>
                 </form>
               ) : (
-                <div className="rounded-lg border border-neutral-200 bg-white p-5 text-center">
-                  <p className="text-sm font-medium text-neutral-700">
+                <div className="rounded-xl border border-openbook-line bg-white p-6 text-center shadow-card">
+                  <p className="text-sm font-medium text-openbook-700">
                     Please sign in to share your review.
                   </p>
-                  <Link
-                    to="/signin"
-                    className="mt-3 inline-block rounded-lg bg-[#008a3c] px-5 py-2 text-sm font-semibold text-white hover:bg-[#007332] transition-colors"
-                  >
+                  <Link to="/signin" className="btn btn-primary mt-4">
                     Sign In
                   </Link>
                 </div>
@@ -659,29 +712,30 @@ function BookDetails({ book }: { book: BookResponse }) {
         </div>
 
         {/* Tab & Filter Bar */}
-        <div className="mt-10 flex items-center justify-between border-b border-neutral-200">
-          <div className="flex items-center gap-2 border-b-2 border-neutral-900 pb-2.5 -mb-[1px]">
-            <span className="text-base font-bold text-neutral-900">
+        <div className="mt-10 flex items-center justify-between border-b border-openbook-line">
+          <div className="flex items-center gap-2 border-b-2 border-openbook-600 pb-2.5 -mb-[1px]">
+            <span className="text-base font-bold text-openbook-900">
               Reviews
             </span>
-            <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
+            <span className="chip bg-openbook-100 text-openbook-800">
               {comments.length}
             </span>
           </div>
           <div className="relative pb-2">
-            <div className="flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-3 py-1.5 shadow-2xs hover:border-neutral-300">
+            <div className="flex items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 py-1.5 shadow-card transition-colors hover:border-openbook-300 focus-within:border-openbook-500">
               <select
                 value={sortBy}
                 onChange={(e) =>
                   setSortBy(e.target.value as "recent" | "highest" | "lowest")
                 }
-                className="cursor-pointer bg-transparent text-xs font-medium text-neutral-700 focus:outline-none pr-4"
+                aria-label="Sort reviews"
+                className="cursor-pointer bg-transparent text-xs font-medium text-openbook-800 focus:outline-none pr-4"
               >
                 <option value="recent">Most Recent</option>
                 <option value="highest">Highest Rating</option>
                 <option value="lowest">Lowest Rating</option>
               </select>
-              <ChevronDown className="pointer-events-none -ml-3 h-3.5 w-3.5 text-neutral-500" />
+              <ChevronDown className="pointer-events-none -ml-3 h-3.5 w-3.5 text-openbook-500" />
             </div>
           </div>
         </div>
@@ -689,8 +743,16 @@ function BookDetails({ book }: { book: BookResponse }) {
         {/* Reviews List */}
         <div className="mt-4 flex flex-col">
           {sortedComments.length === 0 ? (
-            <div className="py-12 text-center text-sm text-neutral-500">
-              No reviews yet. Be the first to review this book!
+            <div className="flex flex-col items-center py-14 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-openbook-100 shadow-inset-line">
+                <MessageSquare
+                  aria-hidden="true"
+                  className="h-6 w-6 text-openbook-600"
+                />
+              </div>
+              <p className="mt-4 text-sm text-openbook-600">
+                No reviews yet. Be the first to review this book!
+              </p>
             </div>
           ) : (
             sortedComments.map((comment) => {
@@ -710,18 +772,18 @@ function BookDetails({ book }: { book: BookResponse }) {
               return (
                 <article
                   key={comment.id}
-                  className="border-b border-neutral-100 py-6 last:border-b-0"
+                  className="border-b border-openbook-line/70 py-6 last:border-b-0"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium text-neutral-600">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-openbook-100 to-openbook-200 text-sm font-semibold text-openbook-800 shadow-inset-line">
                         {initial}
                       </div>
-                      <span className="font-semibold text-sm text-neutral-900">
+                      <span className="font-semibold text-sm text-openbook-900">
                         {comment.userName || "Anonymous"}
                       </span>
                     </div>
-                    <span className="text-xs text-neutral-400 font-normal">
+                    <span className="text-xs text-openbook-500 font-normal tabular-nums">
                       {formattedDate}
                     </span>
                   </div>
@@ -730,7 +792,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                     <StarRating rating={comment.rating} size={16} />
                   </div>
 
-                  <div className="mt-3 text-sm text-neutral-800 leading-relaxed whitespace-pre-line">
+                  <div className="mt-3 text-sm text-openbook-800 leading-relaxed whitespace-pre-line">
                     {comment.text}
                   </div>
 
@@ -739,7 +801,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                       <button
                         type="button"
                         onClick={() => setCommentToDelete(comment.id)}
-                        className="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium text-neutral-400 hover:text-red-600 hover:bg-red-50/60 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-openbook-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                         title="Delete your review"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -765,7 +827,7 @@ function BookDetails({ book }: { book: BookResponse }) {
         onConfirm={handleDeleteComment}
         onClose={() => setCommentToDelete(null)}
       />
-    </>
+    </div>
   );
 }
 
@@ -777,8 +839,8 @@ function DistributionStars({ count }: { count: number }) {
           key={i}
           className={`h-3 w-3 ${
             i <= count
-              ? "fill-neutral-500 text-neutral-500"
-              : "fill-transparent text-neutral-300 stroke-[1.5]"
+              ? "fill-openbook-500 text-openbook-500"
+              : "fill-transparent text-paper-300 stroke-[1.5]"
           }`}
         />
       ))}
@@ -796,8 +858,9 @@ function BookDetailsRow({
   return (
     value !== null &&
     value !== undefined && (
-      <li>
-        <span className="font-bold">{attr}:</span> {value}
+      <li className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3">
+        <span className="font-semibold text-openbook-600">{attr}:</span>{" "}
+        <span className="text-openbook-900">{value}</span>
       </li>
     )
   );

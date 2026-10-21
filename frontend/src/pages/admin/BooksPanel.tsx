@@ -5,8 +5,7 @@ import { listBooks, removeBook } from "../../api/admin";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { AdminTableShell } from "../../components/admin/AdminTableShell";
 import { Pagination } from "../../components/Pagination";
-import { Loading } from "../../components/Loading";
-import { BookOpen, Plus, Search, Trash2, X } from "lucide-react";
+import { BookOpen, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
 
 const PAGE_SIZE = 50;
 
@@ -83,24 +82,23 @@ export function BooksPanel() {
   };
 
   const actionButton = (
-    <Link
-      to="/admin/books/add"
-      className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-openbook-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-openbook-700"
-    >
+    <Link to="/admin/books/add" className="btn btn-primary">
       <Plus className="h-4 w-4" />
       <span>Add Book</span>
     </Link>
   );
 
   const emptyState = (
-    <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-white/70 p-12 text-center">
-      <BookOpen className="mx-auto h-12 w-12 text-openbook-300" />
-      <p className="mt-3 text-base font-semibold text-openbook-800">
+    <div className="mt-6 rounded-2xl border border-dashed border-openbook-line bg-paper-50/80 p-12 text-center">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-openbook-50 ring-1 ring-openbook-100">
+        <BookOpen className="h-8 w-8 text-openbook-400" />
+      </div>
+      <p className="mt-4 font-serif text-lg font-semibold text-openbook-900">
         {searchQuery
           ? "No matching books found"
           : "No book categories in catalogue"}
       </p>
-      <p className="mt-1 text-sm text-openbook-500">
+      <p className="mx-auto mt-1 max-w-sm text-sm text-openbook-600">
         {searchQuery
           ? "Try adjusting your search by title or ISBN-13."
           : 'Use the "Add Book" button to import or create book editions.'}
@@ -109,8 +107,9 @@ export function BooksPanel() {
         <button
           type="button"
           onClick={handleClearSearch}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-openbook-line bg-white px-3.5 py-1.5 text-xs font-semibold text-openbook-700 hover:bg-openbook-50"
+          className="btn btn-secondary mt-5 px-3.5 py-1.5 text-xs"
         >
+          <X className="h-3.5 w-3.5" />
           Clear Search
         </button>
       )}
@@ -128,115 +127,130 @@ export function BooksPanel() {
         emptyState={emptyState}
       >
         {/* Search Bar */}
-        <div className="border-b border-openbook-line/60 bg-openbook-50/30 px-5 py-3">
+        <div className="border-b border-openbook-line/70 bg-paper-50 px-5 py-3.5">
           <form
             onSubmit={handleSearchSubmit}
             className="flex items-center gap-2"
           >
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-openbook-400" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-openbook-400" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by Title or ISBN-13…"
-                className="w-full rounded-xl border border-openbook-line bg-white py-2 pl-9 pr-8 text-xs text-openbook-900 placeholder:text-openbook-400 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600"
+                className="field-input py-2 pl-10 pr-9"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={handleClearSearch}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-openbook-400 hover:text-openbook-700"
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-openbook-400 transition hover:bg-openbook-50 hover:text-openbook-700"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
-            <button
-              type="submit"
-              className="cursor-pointer rounded-xl bg-openbook-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-openbook-700 shadow-xs"
-            >
+            <button type="submit" className="btn btn-primary py-2">
               Search
             </button>
           </form>
         </div>
 
         {error && (
-          <div className="m-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <div
+            role="alert"
+            className="m-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700"
+          >
             {error}
           </div>
         )}
 
-        {loading ? (
-          <Loading
-            className="flex flex-col items-center justify-center gap-3 py-16 text-openbook-500"
-            spinnerClassName="h-7 w-7 text-openbook-600"
-            message="Loading catalogue…"
-          />
-        ) : (
-          <table className="w-full text-left border-collapse text-[14px]">
-            <thead className="border-b border-openbook-line bg-openbook-50/60 text-[11px] font-bold uppercase tracking-wider text-openbook-600">
-              <tr>
-                <th className="px-5 py-3.5 text-left font-semibold">Title</th>
-                <th className="px-5 py-3.5 text-left font-semibold">Authors</th>
-                <th className="w-40 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
-                  ISBN-13
-                </th>
-                <th className="w-16 px-3 py-3.5 text-center font-semibold whitespace-nowrap">
-                  Delete
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-openbook-line/50">
-              {books.map((book) => (
-                <tr
-                  key={book.id}
-                  onClick={() => navigate(`/admin/books/${book.id}/copies`)}
-                  className="group cursor-pointer transition-colors hover:bg-openbook-50/70"
-                  title="Click to view and manage copies"
-                >
-                  <td className="px-5 py-3.5 text-left font-semibold text-openbook-900 leading-snug">
-                    <div className="flex items-center gap-2">
-                      <span className="group-hover:text-openbook-700 transition-colors">
-                        {book.title}
-                      </span>
-                      {book.bookType === "EBOOK" && (
-                        <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
-                          eBook
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-left text-openbook-700">
-                    {book.authors && book.authors.length > 0
-                      ? book.authors.join(", ")
-                      : "—"}
-                  </td>
-                  <td className="px-3 py-3.5 text-center font-mono text-xs text-openbook-700 whitespace-nowrap">
-                    {book.isbn13 ?? "—"}
-                  </td>
-                  <td
-                    className="px-3 py-3.5 text-center whitespace-nowrap"
-                    onClick={(e) => e.stopPropagation()}
+        <table className="w-full border-collapse text-left text-[14px]">
+          <thead className="border-b border-openbook-line bg-paper-100/70 text-[11px] font-semibold uppercase tracking-wide text-openbook-600">
+            <tr>
+              <th className="px-5 py-3 text-left font-semibold">Title</th>
+              <th className="px-5 py-3 text-left font-semibold">Authors</th>
+              <th className="w-40 whitespace-nowrap px-3 py-3 text-center font-semibold">
+                ISBN-13
+              </th>
+              <th className="w-16 whitespace-nowrap px-3 py-3 text-center font-semibold">
+                Delete
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-openbook-line/60">
+            {loading
+              ? Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={`skeleton-${i}`} aria-hidden>
+                    <td className="px-5 py-4">
+                      <div className="skeleton h-4 w-3/4" />
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="skeleton h-4 w-1/2" />
+                    </td>
+                    <td className="px-3 py-4">
+                      <div className="skeleton mx-auto h-4 w-28" />
+                    </td>
+                    <td className="px-3 py-4">
+                      <div className="skeleton mx-auto h-7 w-7 rounded-lg" />
+                    </td>
+                  </tr>
+                ))
+              : books.map((book) => (
+                  <tr
+                    key={book.id}
+                    onClick={() => navigate(`/admin/books/${book.id}/copies`)}
+                    className="group cursor-pointer transition-colors duration-150 hover:bg-openbook-50/60"
+                    title="Click to view and manage copies"
                   >
-                    <button
-                      type="button"
-                      onClick={() => setBookToDelete(book)}
-                      title="Delete book"
-                      aria-label="Delete book"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 hover:text-red-700 focus:outline-hidden cursor-pointer"
+                    <td className="px-5 py-3.5 text-left font-semibold leading-snug text-openbook-900">
+                      <div className="flex items-center gap-2">
+                        <span className="transition-colors group-hover:text-openbook-700">
+                          {book.title}
+                        </span>
+                        {book.bookType === "EBOOK" && (
+                          <span className="chip bg-sky-50 text-sky-800 ring-1 ring-sky-200/70">
+                            eBook
+                          </span>
+                        )}
+                        <ChevronRight
+                          className="h-4 w-4 shrink-0 text-openbook-400 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                          aria-hidden
+                        />
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-left text-openbook-700">
+                      {book.authors && book.authors.length > 0
+                        ? book.authors.join(", ")
+                        : "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-center font-mono text-xs tabular-nums text-openbook-700">
+                      {book.isbn13 ?? "—"}
+                    </td>
+                    <td
+                      className="whitespace-nowrap px-3 py-3.5 text-center"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                      <button
+                        type="button"
+                        onClick={() => setBookToDelete(book)}
+                        title="Delete book"
+                        aria-label="Delete book"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+        {loading && <span className="sr-only">Loading catalogue…</span>}
 
         {/* Pagination Navigator - Always Visible */}
-        <div className="border-t border-openbook-line/60 bg-white px-4 py-3">
+        <div className="border-t border-openbook-line/70 bg-paper-50/60 px-4 py-3">
           <Pagination
             currentPage={page + 1}
             totalPages={totalPages}
@@ -270,10 +284,10 @@ export function BooksPanel() {
                 </span>{" "}
                 from the catalogue?
               </p>
-              <div className="rounded-xl bg-openbook-50/70 p-3.5 text-xs text-openbook-700 border border-openbook-line space-y-1.5">
+              <div className="space-y-1.5 rounded-xl border border-openbook-line bg-paper-100/70 p-3.5 text-xs text-openbook-700">
                 <div className="flex justify-between">
                   <span className="text-openbook-500">Authors:</span>
-                  <span className="font-medium text-openbook-900 truncate max-w-[220px]">
+                  <span className="max-w-[220px] truncate font-medium text-openbook-900">
                     {bookToDelete.authors && bookToDelete.authors.length > 0
                       ? bookToDelete.authors.join(", ")
                       : "—"}
@@ -281,7 +295,7 @@ export function BooksPanel() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-openbook-500">ISBN-13:</span>
-                  <span className="font-mono text-openbook-900">
+                  <span className="font-mono tabular-nums text-openbook-900">
                     {bookToDelete.isbn13 ?? "—"}
                   </span>
                 </div>

@@ -34,7 +34,7 @@ export function AdminTableShell({
       {isEmpty && emptyState ? (
         emptyState
       ) : (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-openbook-line bg-white shadow-xs">
+        <div className="surface-card mt-6 overflow-hidden">
           <div className="overflow-x-auto">{children}</div>
         </div>
       )}

@@ -17,7 +17,7 @@ export function Pagination({
   totalItems,
   pageSize,
   onPageChange,
-  className = "mt-12 flex flex-col items-center justify-between gap-4 border-t border-openbook-line/70 pt-6 sm:flex-row",
+  className = "mt-12 flex flex-col items-center justify-between gap-4 border-t border-openbook-line/80 pt-6 sm:flex-row",
   itemLabel = "items",
 }: PaginationProps) {
   const [jumpInput, setJumpInput] = useState("");
@@ -80,11 +80,13 @@ export function Pagination({
       <div className="flex items-center gap-3 text-xs sm:text-sm text-openbook-600">
         <span>
           Showing{" "}
-          <span className="font-semibold text-openbook-900">
+          <span className="font-semibold text-openbook-900 tabular-nums">
             {startItem}–{endItem}
           </span>{" "}
           of{" "}
-          <span className="font-semibold text-openbook-900">{totalItems}</span>{" "}
+          <span className="font-semibold text-openbook-900 tabular-nums">
+            {totalItems}
+          </span>{" "}
           {itemLabel}
         </span>
       </div>
@@ -97,7 +99,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Previous page"
-          className="inline-flex h-9 items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100 hover:text-openbook-900 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+          className="inline-flex h-9 items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 text-xs font-semibold text-openbook-700 shadow-2xs transition hover:bg-paper-100 hover:text-openbook-900 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" />
           <span className="hidden sm:inline">Prev</span>
@@ -110,7 +112,7 @@ export function Pagination({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="flex h-9 w-8 items-center justify-center text-xs font-medium text-openbook-400 select-none"
+                  className="flex h-9 w-8 items-center justify-center text-xs font-medium text-paper-300 select-none"
                 >
                   •••
                 </span>
@@ -124,10 +126,10 @@ export function Pagination({
                 type="button"
                 onClick={() => onPageChange(p)}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${
+                className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-xs font-semibold tabular-nums transition ${
                   isActive
                     ? "bg-openbook-600 text-white shadow-xs"
-                    : "border border-openbook-line bg-white text-openbook-800 hover:border-openbook-300 hover:bg-openbook-50 cursor-pointer"
+                    : "border border-openbook-line bg-white text-openbook-800 shadow-2xs hover:border-openbook-300 hover:bg-paper-50 cursor-pointer"
                 }`}
               >
                 {p}
@@ -142,7 +144,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= effectiveTotalPages}
           aria-label="Next page"
-          className="inline-flex h-9 items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-100 hover:text-openbook-900 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+          className="inline-flex h-9 items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 text-xs font-semibold text-openbook-700 shadow-2xs transition hover:bg-paper-100 hover:text-openbook-900 disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight className="h-4 w-4" />
@@ -164,7 +166,7 @@ export function Pagination({
           value={jumpInput}
           onChange={(e) => setJumpInput(e.target.value)}
           aria-label="Target page number"
-          className="h-9 w-14 rounded-lg border border-openbook-line bg-white px-2 text-center text-xs font-medium text-openbook-900 shadow-xs focus:border-openbook-500 focus:outline-none disabled:opacity-40"
+          className="h-9 w-14 rounded-lg border border-openbook-line bg-white px-2 text-center text-xs font-medium text-openbook-900 tabular-nums shadow-card focus:border-openbook-600 focus:outline-none disabled:opacity-40"
         />
         <span>page</span>
         <button
@@ -175,7 +177,7 @@ export function Pagination({
             parseInt(jumpInput, 10) < 1 ||
             parseInt(jumpInput, 10) > effectiveTotalPages
           }
-          className="h-9 cursor-pointer rounded-lg bg-openbook-100 px-3 text-xs font-semibold text-openbook-700 transition hover:bg-openbook-600 hover:text-white disabled:pointer-events-none disabled:opacity-40 cursor-pointer"
+          className="h-9 cursor-pointer rounded-lg border border-openbook-line bg-white px-3 text-xs font-semibold text-openbook-700 shadow-2xs transition hover:bg-paper-100 hover:text-openbook-900 disabled:pointer-events-none disabled:opacity-40"
         >
           Go
         </button>
