@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Loading } from "../components/Loading";
 import { fetchBooksByIds, type BookResponse } from "../api/books";
+import {
+  submitCheckout,
+  readCheckoutDraft,
+  saveCheckoutDraft,
+} from "../api/checkout";
 import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo } from "../utils/pricing";
 import { getCartItemPrice } from "../utils/cart";
@@ -15,7 +20,10 @@ const currency = new Intl.NumberFormat("en-AU", {
 
 export default function ShoppingCartPage() {
   const { items, count, updateQuantity, remove, clear } = useCart();
+  const navigate = useNavigate();
   const [catalogue, setCatalogue] = useState<BookResponse[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const bookIdsKey = useMemo(
     () =>
@@ -47,7 +55,7 @@ export default function ShoppingCartPage() {
           setCatalogue(data);
         }
       })
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => {
         if (active) {
           setLoading(false);
@@ -76,8 +84,63 @@ export default function ShoppingCartPage() {
     0,
   );
   const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
-  const tax = subtotal * 0.08;
+  const tax = Math.round(subtotal * 0.08 * 100) / 100;
   const total = subtotal + shipping + tax;
+
+  async function handleCheckout() {
+    if (submitting || loading) return;
+
+    if (
+      items.length === 0 ||
+      cartBooks.length !== items.length ||
+      cartBooks.some((item) => !item.selection)
+    ) {
+      setError("Please review your shopping cart.");
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const request = {
+        items: cartBooks.map((item) => ({
+          editionId: Number(item.bookId),
+          isNew: item.selection!.isNew,
+          quantity: item.quantity,
+          mode: item.selection!.mode,
+          unitPrice: getCartItemPrice(item, item.book),
+        })),
+      };
+      const previous = readCheckoutDraft();
+      const draft =
+        previous?.request === JSON.stringify(request)
+          ? previous
+          : {
+              key: crypto.randomUUID(),
+              request: JSON.stringify(request),
+              items: items.map(({ id, quantity }) => ({ id, quantity })),
+            };
+      // Persist the retry key before sending a request, including when the response is lost.
+      saveCheckoutDraft(draft);
+      const response = await submitCheckout(request, draft.key);
+      saveCheckoutDraft({ ...draft, orderId: response.orderId });
+      if (response.checkoutUrl) {
+        clear();
+        window.location.assign(response.checkoutUrl);
+      } else {
+        navigate(`/checkout/return?order_id=${response.orderId}`);
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Checkout failed. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -136,10 +199,11 @@ export default function ShoppingCartPage() {
                 return (
                   <article
                     key={id}
-                    className={`grid gap-4 border-b border-openbook-line pb-5 ${isBorrow
+                    className={`grid gap-4 border-b border-openbook-line pb-5 ${
+                      isBorrow
                         ? "sm:grid-cols-[96px_minmax(0,1fr)]"
                         : "sm:grid-cols-[96px_minmax(0,1fr)_auto]"
-                      }`}
+                    }`}
                   >
                     {/* Book Cover Thumbnail */}
                     <div className="h-36 w-24 overflow-hidden rounded-lg border border-openbook-line bg-openbook-50 flex items-center justify-center shadow-xs">
@@ -284,12 +348,28 @@ export default function ShoppingCartPage() {
                 </span>
               </div>
 
-              <Link
-                to="/checkout"
-                className="mt-6 block w-full cursor-pointer rounded-lg bg-openbook-600 px-5 py-3 text-center text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700"
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-5 text-sm font-medium text-red-600"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={
+                  submitting ||
+                  items.length === 0 ||
+                  cartBooks.length !== items.length ||
+                  cartBooks.some((item) => !item.selection)
+                }
+                className="mt-6 block w-full cursor-pointer rounded-lg bg-openbook-600 px-5 py-3 text-center text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-openbook-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Checkout
-              </Link>
+                {submitting ? "Redirecting..." : "Pay with Stripe"}
+              </button>
               <button
                 type="button"
                 onClick={clear}

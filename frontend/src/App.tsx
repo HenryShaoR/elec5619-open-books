@@ -7,7 +7,6 @@ import PriceViewPage from "./pages/PriceViewPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import RegisterPage from "./pages/RegisterPage";
 import ShoppingCartPage from "./pages/ShoppingCartPage";
-import CheckoutPage from "./pages/CheckoutPage";
 import PaymentReturnPage from "./pages/PaymentReturnPage";
 import PurchaseHistoryPage from "./pages/PurchaseHistoryPage";
 import SignInPage from "./pages/SignInPage";
@@ -25,7 +24,6 @@ export default function App() {
         <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
         <Route path="/ebooks" element={<Navigate to="/gallery?format=ebook" replace />} />
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/checkout/return" element={<PaymentReturnPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
         <Route path="/sell" element={<SellPage />} />
