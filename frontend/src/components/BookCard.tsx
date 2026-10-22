@@ -1,9 +1,56 @@
-import { Link } from "react-router-dom";
-import { StarRating } from "./StarRating";
-import { getDefaultCartSelection, remainingStock } from "../utils/cart";
-import { useCart } from "../hooks/useCart";
-import { getBookPriceInfo, type PriceableBook } from "../utils/pricing";
-import type { BookResponse } from "../types/book";
+import { Link, useNavigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import { StarRating } from "./StarRating.tsx";
+import { getDefaultCartSelection, remainingStock } from "../utils/cart.ts";
+import { useCart } from "../hooks/useCart.ts";
+import { getBookPriceInfo, type PriceableBook } from "../utils/pricing.ts";
+import type { BookResponse } from "../types/book.ts";
+
+export function AddToCartBtn({ book }: { book: BookCardItem }) {
+  const { add, items } = useCart();
+  const selection = getDefaultCartSelection(book);
+  const canAdd =
+    selection != null && remainingStock(items, String(book.id), selection) > 0;
+
+  return (
+    <button
+      type="button"
+      disabled={!canAdd}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!canAdd) return;
+        add(String(book.id), selection);
+      }}
+      aria-label={`Add ${book.title} to cart`}
+      className="btn btn-secondary px-2.5 py-1 text-xs font-semibold text-openbook-700 hover:border-openbook-600 hover:bg-openbook-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      + Cart
+    </button>
+  );
+}
+
+export function ReadEbookBtn({ editionId, title }: {
+  editionId: string | number;
+  title?: string;
+}) {
+  const navigate = useNavigate();
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        navigate(`/read/${editionId}`);
+      }}
+      aria-label={title ? `Read ${title}` : "Read eBook"}
+      className="btn btn-primary px-2.5 py-1 text-xs font-semibold"
+    >
+      Read eBook
+    </button>
+  );
+}
 
 export interface BookCardItem extends PriceableBook {
   price: BookResponse["price"];
@@ -19,22 +66,22 @@ export interface BookCardItem extends PriceableBook {
   ratingNumber?: number;
 }
 
+export interface BookCardProps {
+  book: BookCardItem;
+  minimal?: boolean;
+  actionBtn?: ReactNode;
+}
+
 export function BookCard({
   book,
   minimal = false,
-}: {
-  book: BookCardItem;
-  minimal?: boolean;
-}) {
-  const { add, items } = useCart();
+  actionBtn,
+}: BookCardProps) {
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
     : book.author || "Unknown Author";
 
   const priceInfo = getBookPriceInfo(book);
-  const selection = getDefaultCartSelection(book);
-  const canAdd =
-    selection != null && remainingStock(items, String(book.id), selection) > 0;
 
   return (
     <Link
@@ -94,20 +141,7 @@ export function BookCard({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={!canAdd}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!canAdd) return;
-                add(String(book.id), selection);
-              }}
-              aria-label={`Add ${book.title} to cart`}
-              className="btn btn-secondary px-2.5 py-1 text-xs font-semibold text-openbook-700 hover:border-openbook-600 hover:bg-openbook-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              + Cart
-            </button>
+            {actionBtn}
           </div>
         )}
       </div>

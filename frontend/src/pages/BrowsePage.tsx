@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookCard } from "../components/BookCard";
+import { BookCard, AddToCartBtn } from "../components/BookCard.tsx";
 import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
@@ -148,7 +148,11 @@ export default function BrowsePage() {
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard
+                key={book.id}
+                book={book}
+                actionBtn={<AddToCartBtn book={book} />}
+              />
             ))}
           </div>
 
