@@ -97,6 +97,20 @@ class CommentControllerTest {
 	}
 
 	@Test
+	void addCommentReturnsForbiddenWhenUserHasNotOrdered() {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 1L);
+
+		CommentRequest body = new CommentRequest(4, "Good read");
+		doThrow(new SecurityException("You can only review books you have purchased or borrowed"))
+				.when(commentService).addOrUpdateComment(eq(10L), eq(1L), any(CommentRequest.class));
+
+		ResponseEntity<CommentResponse> response = controller.addComment(10L, body, request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
 	void deleteCommentReturnsUnauthorizedWhenNoSession() {
 		MockHttpServletRequest request = new MockHttpServletRequest();
 

@@ -50,8 +50,14 @@ public class CommentController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        CommentResponse response = CommentResponse.from(commentService.addOrUpdateComment(id, userId, request));
-        return ResponseEntity.ok(response);
+        try {
+            CommentResponse response = CommentResponse.from(commentService.addOrUpdateComment(id, userId, request));
+            return ResponseEntity.ok(response);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
     }
 
     @DeleteMapping("/{bookId:[0-9]+}/comments/{commentId:[0-9]+}")
