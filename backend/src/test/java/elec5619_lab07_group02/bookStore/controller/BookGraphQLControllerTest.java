@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,20 +23,24 @@ import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.Comment;
 import elec5619_lab07_group02.bookStore.model.User;
+import elec5619_lab07_group02.bookStore.repository.UserBookshelfRepository;
 import elec5619_lab07_group02.bookStore.service.BookService;
 import elec5619_lab07_group02.bookStore.service.CommentService;
+import graphql.GraphQLContext;
 
 class BookGraphQLControllerTest {
 
 	private BookService bookService;
 	private CommentService commentService;
+	private UserBookshelfRepository userBookshelfRepository;
 	private BookGraphQLController controller;
 
 	@BeforeEach
 	void setUp() {
 		bookService = mock(BookService.class);
 		commentService = mock(CommentService.class);
-		controller = new BookGraphQLController(bookService, commentService);
+		userBookshelfRepository = mock(UserBookshelfRepository.class);
+		controller = new BookGraphQLController(bookService, commentService, userBookshelfRepository);
 	}
 
 	@Test
@@ -167,5 +172,43 @@ class BookGraphQLControllerTest {
 		assertThat(comments.content()).hasSize(1);
 		assertThat(comments.content().get(0).id()).isEqualTo(101L);
 		assertThat(comments.totalElements()).isEqualTo(1);
+	}
+
+	@Test
+	void booksPageWithOrderedOnlyDelegatesWithUserId() {
+		BookEdition edition = new BookEdition("Clean Code");
+		edition.setPrice(new BigDecimal("35.50"));
+		when(bookService.listPaginated("Clean", "all", "newest", true, 99L, 0, 25))
+				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+
+		GraphQLContext context = GraphQLContext.of(Map.of("userId", 99L));
+		PageResponse<BookResponse> response = controller.booksPage("Clean", "all", "newest", true, 0, 25, context);
+
+		assertThat(response.content()).hasSize(1);
+		assertThat(response.content().get(0).title()).isEqualTo("Clean Code");
+	}
+
+	@Test
+	void hasOrderedReturnsTrueForBooksInBookshelf() {
+		BookResponse b1 = new BookResponse(10L, "Book 1", List.of("Author"), null, null, null, null, null, null, null, 0, null, null, null, List.of(), List.of());
+		BookResponse b2 = new BookResponse(20L, "Book 2", List.of("Author"), null, null, null, null, null, null, null, 0, null, null, null, List.of(), List.of());
+
+		when(userBookshelfRepository.findEditionIdsByUserIdAndEditionIdIn(eq(99L), any()))
+				.thenReturn(List.of(10L));
+
+		GraphQLContext context = GraphQLContext.of(Map.of("userId", 99L));
+		Map<BookResponse, Boolean> result = controller.hasOrdered(List.of(b1, b2), context);
+
+		assertThat(result.get(b1)).isTrue();
+		assertThat(result.get(b2)).isFalse();
+	}
+
+	@Test
+	void hasOrderedReturnsFalseForUnauthenticated() {
+		BookResponse b1 = new BookResponse(10L, "Book 1", List.of("Author"), null, null, null, null, null, null, null, 0, null, null, null, List.of(), List.of());
+
+		Map<BookResponse, Boolean> result = controller.hasOrdered(List.of(b1), null);
+
+		assertThat(result.get(b1)).isFalse();
 	}
 }

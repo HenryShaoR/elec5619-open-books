@@ -66,4 +66,21 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 			@Param("format") String format,
 			Pageable pageable
 	);
+
+	@Query(
+		value = "SELECT e FROM BookEdition e WHERE " +
+				"EXISTS (SELECT 1 FROM UserBookshelf b WHERE b.id.userId = :userId AND b.id.editionId = e.id) " +
+				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))",
+		countQuery = "SELECT count(e) FROM BookEdition e WHERE " +
+				"EXISTS (SELECT 1 FROM UserBookshelf b WHERE b.id.userId = :userId AND b.id.editionId = e.id) " +
+				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))"
+	)
+	Page<BookEdition> findBookshelfPaginated(
+			@Param("userId") Long userId,
+			@Param("search") String search,
+			@Param("format") String format,
+			Pageable pageable
+	);
 }

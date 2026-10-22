@@ -1,6 +1,8 @@
 package elec5619_lab07_group02.bookStore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,5 +64,26 @@ class BookServiceTest {
 
 		assertThat(result).isEmpty();
 		verify(editions).findById(999L);
+	}
+
+	@Test
+	void listPaginatedOrderedOnlyReturnsEmptyWhenUserIdNull() {
+		org.springframework.data.domain.Page<BookEdition> page =
+				bookService.listPaginated(null, null, "newest", true, null, 0, 10);
+
+		assertThat(page).isEmpty();
+	}
+
+	@Test
+	void listPaginatedOrderedOnlyCallsFindBookshelfPaginated() {
+		BookEdition book = new BookEdition("Purchased Book");
+		when(editions.findBookshelfPaginated(eq(42L), any(), eq("all"), any()))
+				.thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(book)));
+
+		org.springframework.data.domain.Page<BookEdition> page =
+				bookService.listPaginated(null, null, "newest", true, 42L, 0, 10);
+
+		assertThat(page.getContent()).containsExactly(book);
+		verify(editions).findBookshelfPaginated(eq(42L), any(), eq("all"), any());
 	}
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { StarRating } from "../components/StarRating";
 import { getBookPriceInfo } from "../utils/pricing";
 import {
@@ -27,6 +27,7 @@ import {
   MessageSquare,
   ArrowRight,
   CheckCircle,
+  User,
 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton.tsx";
@@ -135,6 +136,7 @@ function BookDetailsSkeleton() {
 }
 
 function BookDetails({ book }: { book: BookResponse }) {
+  const navigate = useNavigate();
   const { add, updateQuantity, remove, items } = useCart();
   const { user } = useAuth();
 
@@ -172,6 +174,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [isOwned, setIsOwned] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -182,7 +185,9 @@ function BookDetails({ book }: { book: BookResponse }) {
         if (active) setIsOwned(res.owned);
       });
     } else {
-      setIsOwned(false);
+      Promise.resolve().then(() => {
+        if (active) setIsOwned(false);
+      });
     }
     return () => {
       active = false;
@@ -428,6 +433,7 @@ function BookDetails({ book }: { book: BookResponse }) {
     if (!commentText.trim()) return;
 
     setSubmitting(true);
+    setReviewError(null);
     try {
       await postComment(book.id, {
         rating: commentRating,
@@ -448,6 +454,11 @@ function BookDetails({ book }: { book: BookResponse }) {
       setShowReviewForm(false);
     } catch (err) {
       console.error("Failed to post comment:", err);
+      setReviewError(
+        err instanceof Error
+          ? err.message
+          : "Failed to post review. You can only review books you have purchased or borrowed.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -581,7 +592,9 @@ function BookDetails({ book }: { book: BookResponse }) {
                   </div>
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4">
-                    {items.some((item) => String(item.bookId) === String(book.id)) ? (
+                    {items.some(
+                      (item) => String(item.bookId) === String(book.id),
+                    ) ? (
                       <div className="flex items-center gap-3">
                         <span className="chip bg-paper-100 text-openbook-800 border border-openbook-line">
                           1 in cart (eBook)
@@ -770,19 +783,38 @@ function BookDetails({ book }: { book: BookResponse }) {
             </div>
 
             {/* Right: Write a Review button */}
-            <div className="flex items-center self-start md:self-auto">
-              <button
-                type="button"
-                onClick={() => setShowReviewForm((prev) => !prev)}
-                aria-expanded={showReviewForm}
-                className="btn btn-primary"
-              >
-                <SquarePen className="h-4 w-4" />
-                <span>
-                  {showReviewForm ? "Close Review" : "Write a Review"}
-                </span>
-              </button>
-            </div>
+            {!user ? (
+              <div className="flex items-center self-start md:self-auto">
+                <button
+                  type="button"
+                  onClick={() => navigate("/login")}
+                  className="btn btn-secondary"
+                >
+                  <User className="h-4 w-4" />
+                  <span>Login to Review</span>
+                </button>
+              </div>
+            ) : !book.hasOrdered ? (
+              <div className="flex items-center self-start md:self-auto">
+                <button className="btn btn-secondary cursor-not-allowed">
+                  Review After Order
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center self-start md:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewForm((prev) => !prev)}
+                  aria-expanded={showReviewForm}
+                  className="btn btn-primary"
+                >
+                  <SquarePen className="h-4 w-4" />
+                  <span>
+                    {showReviewForm ? "Close Review" : "Write a Review"}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Smooth Slide-out Review Form */}
@@ -794,84 +826,79 @@ function BookDetails({ book }: { book: BookResponse }) {
             }`}
           >
             <div className="overflow-hidden">
-              {user ? (
-                <form
-                  onSubmit={handleReviewSubmit}
-                  className="flex flex-col gap-4"
-                >
-                  <h3 className="font-serif text-lg font-bold text-openbook-900">
-                    Write a Review
-                  </h3>
+              <form
+                onSubmit={handleReviewSubmit}
+                className="flex flex-col gap-4"
+              >
+                <h3 className="font-serif text-lg font-bold text-openbook-900">
+                  Write a Review
+                </h3>
 
-                  {/* Interactive Star Rating */}
-                  <div>
-                    <label className="field-label">Rating</label>
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            type="button"
-                            key={star}
-                            onClick={() => setCommentRating(star)}
-                            className="cursor-pointer rounded-md p-0.5"
-                            aria-label={`Rate ${star} stars`}
-                          >
-                            <Star
-                              className={`h-6 w-6 transition-colors ${
-                                star <= commentRating
-                                  ? "fill-gold-400 text-gold-400"
-                                  : "fill-transparent text-paper-300 stroke-[1.5]"
-                              }`}
-                            />
-                          </button>
-                        ))}
-                      </div>
-                      <span className="text-xs font-medium text-openbook-600 ml-2">
-                        {RATING_LABELS[commentRating]}
-                      </span>
+                {reviewError && (
+                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-openbook-badge">
+                    {reviewError}
+                  </div>
+                )}
+
+                {/* Interactive Star Rating */}
+                <div>
+                  <label className="field-label">Rating</label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          type="button"
+                          key={star}
+                          onClick={() => setCommentRating(star)}
+                          className="cursor-pointer rounded-md p-0.5"
+                          aria-label={`Rate ${star} stars`}
+                        >
+                          <Star
+                            className={`h-6 w-6 transition-colors ${
+                              star <= commentRating
+                                ? "fill-gold-400 text-gold-400"
+                                : "fill-transparent text-paper-300 stroke-[1.5]"
+                            }`}
+                          />
+                        </button>
+                      ))}
                     </div>
+                    <span className="text-xs font-medium text-openbook-600 ml-2">
+                      {RATING_LABELS[commentRating]}
+                    </span>
                   </div>
-
-                  {/* Review Textarea */}
-                  <div>
-                    <label className="field-label">Review Content</label>
-                    <textarea
-                      rows={4}
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder="Share your thoughts about this book..."
-                      required
-                      className="field-input resize-y"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-end gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowReviewForm(false)}
-                      className="btn btn-secondary"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submitting || !commentText.trim()}
-                      className="btn btn-primary"
-                    >
-                      {submitting ? "Submitting..." : "Submit Review"}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="rounded-xl border border-openbook-line bg-white p-6 text-center shadow-card">
-                  <p className="text-sm font-medium text-openbook-700">
-                    Please sign in to share your review.
-                  </p>
-                  <Link to="/signin" className="btn btn-primary mt-4">
-                    Sign In
-                  </Link>
                 </div>
-              )}
+
+                {/* Review Textarea */}
+                <div>
+                  <label className="field-label">Review Content</label>
+                  <textarea
+                    rows={4}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Share your thoughts about this book..."
+                    required
+                    className="field-input resize-y"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReviewForm(false)}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || !commentText.trim()}
+                    className="btn btn-primary"
+                  >
+                    {submitting ? "Submitting..." : "Submit Review"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

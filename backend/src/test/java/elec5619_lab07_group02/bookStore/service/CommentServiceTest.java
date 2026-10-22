@@ -24,6 +24,7 @@ import elec5619_lab07_group02.bookStore.model.Comment;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.repository.CommentRepository;
+import elec5619_lab07_group02.bookStore.repository.UserBookshelfRepository;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,6 +39,9 @@ class CommentServiceTest {
 	@Mock
 	private UserRepository userRepository;
 
+	@Mock
+	private UserBookshelfRepository userBookshelfRepository;
+
 	private CommentService commentService;
 
 	private BookEdition edition;
@@ -45,13 +49,15 @@ class CommentServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		commentService = new CommentService(commentRepository, bookEditionRepository, userRepository);
+		commentService = new CommentService(commentRepository, bookEditionRepository, userRepository, userBookshelfRepository);
 
 		edition = new BookEdition("Effective Java");
 		ReflectionTestUtils.setField(edition, "id", 100L);
 
 		user = new User("reader@example.com", "hash", "salt", "reader");
 		ReflectionTestUtils.setField(user, "id", 1L);
+
+		org.mockito.Mockito.lenient().when(userBookshelfRepository.existsByUserIdAndEditionId(any(), any())).thenReturn(true);
 	}
 
 	@Test
@@ -127,6 +133,20 @@ class CommentServiceTest {
 		assertThatThrownBy(() -> commentService.addOrUpdateComment(100L, 999L, request))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessage("User not found");
+
+		verify(commentRepository, never()).save(any());
+	}
+
+	@Test
+	void addOrUpdateCommentThrowsWhenNotOrdered() {
+		CommentRequest request = new CommentRequest(5, "Nice");
+		when(bookEditionRepository.findById(100L)).thenReturn(Optional.of(edition));
+		when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+		when(userBookshelfRepository.existsByUserIdAndEditionId(1L, 100L)).thenReturn(false);
+
+		assertThatThrownBy(() -> commentService.addOrUpdateComment(100L, 1L, request))
+				.isInstanceOf(SecurityException.class)
+				.hasMessage("You can only review books you have purchased or borrowed");
 
 		verify(commentRepository, never()).save(any());
 	}

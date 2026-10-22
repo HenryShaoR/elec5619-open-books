@@ -10,6 +10,7 @@ import RegisterPage from "./pages/RegisterPage";
 import ShoppingCartPage from "./pages/ShoppingCartPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
 import PurchaseHistoryPage from "./pages/PurchaseHistoryPage";
+import BookshelfPage from "./pages/BookshelfPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
 import MainLayout from "./components/layouts/MainLayout";
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/shopping-cart" element={<ShoppingCartPage />} />
         <Route path="/order-detail" element={<OrderDetailPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
+        <Route path="/bookshelf" element={<BookshelfPage />} />
         <Route path="/sell" element={<SellPage />} />
         <Route path="*" element={<Navigate to="/gallery" replace />} />
       </Route>

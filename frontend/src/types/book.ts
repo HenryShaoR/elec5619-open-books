@@ -52,6 +52,7 @@ export interface BookResponse {
   }[];
   recommendations?: BookResponse[];
   comments?: PageResponse<CommentResponse> | CommentResponse[];
+  hasOrdered?: boolean;
 }
 
 export interface PageResponse<T> {
