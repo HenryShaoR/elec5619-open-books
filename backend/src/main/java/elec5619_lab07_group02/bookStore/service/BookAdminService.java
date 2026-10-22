@@ -306,6 +306,82 @@ public class BookAdminService {
 	}
 
 	@Transactional
+	public BookEdition update(long editionId, BookRequest request) {
+		BookEdition edition = editions.findById(editionId)
+				.orElseThrow(BookAdminException::notFound);
+
+		String rawIsbn13 = blankToNull(request.isbn13());
+		String cleanIsbn13 = BookProviderClient.cleanIsbn(rawIsbn13);
+		String isbn13 = (cleanIsbn13 != null && BookProviderClient.isValidIsbn13(cleanIsbn13)) ? cleanIsbn13 : rawIsbn13;
+
+		if (isbn13 != null && editions.existsByIsbn13AndIdNot(isbn13, editionId)) {
+			throw BookAdminException.isbnAlreadyListed();
+		}
+
+		String rawIsbn10 = blankToNull(request.isbn10());
+		String cleanIsbn10 = BookProviderClient.cleanIsbn(rawIsbn10);
+		String isbn10 = (cleanIsbn10 != null && BookProviderClient.isValidIsbn10(cleanIsbn10)) ? cleanIsbn10 : rawIsbn10;
+
+		String title = request.title().trim();
+		if (title.length() > 200) {
+			title = title.substring(0, 200).trim();
+		}
+
+		String rawCover = blankToNull(request.coverImage());
+		String storedCover = rawCover;
+		if (rawCover != null && s3StorageService.isConfigured() && !rawCover.equals(edition.getCoverImage())) {
+			String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
+			storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
+		}
+
+		Integer pageNumber = request.pageNumber();
+		if (pageNumber != null && pageNumber <= 0) {
+			pageNumber = null;
+		}
+
+		edition.setTitle(title);
+		edition.setIsbn13(isbn13);
+		edition.setIsbn10(isbn10);
+		edition.setPrice(request.price());
+		edition.setPageNumber(pageNumber);
+		edition.setDescription(blankToNull(request.description()));
+		if (storedCover != null || request.coverImage() != null) {
+			edition.setCoverImage(storedCover);
+		}
+		if (request.authors() != null) {
+			edition.setAuthors(authorService.resolveAuthors(request.authors()));
+		}
+
+		String reqBookType = blankToNull(request.bookType());
+		if (reqBookType != null && (edition.getBookType() == null || "UNKNOWN".equalsIgnoreCase(edition.getBookType()))) {
+			edition.setBookType(reqBookType.length() > 20 ? reqBookType.substring(0, 20) : reqBookType);
+		}
+
+		String publishYear = blankToNull(request.publishYear());
+		if (publishYear != null) {
+			try {
+				int year = Integer.parseInt(publishYear);
+				edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
+			} catch (Exception e) {
+				log.warn("Invalid publish year: {}", publishYear);
+			}
+		}
+
+		String publisher = blankToNull(request.publisher());
+		if (publisher != null) {
+			edition.setPublisher(formatPublisherJson(publisher));
+		}
+
+		try {
+			BookEdition saved = editions.saveAndFlush(edition);
+			log.info("Updated edition {} — {}", saved.getId(), saved.getTitle());
+			return saved;
+		} catch (DataIntegrityViolationException e) {
+			throw BookAdminException.isbnAlreadyListed();
+		}
+	}
+
+	@Transactional
 	public void remove(long editionId) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);

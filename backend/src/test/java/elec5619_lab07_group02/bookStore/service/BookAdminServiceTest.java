@@ -161,6 +161,41 @@ class BookAdminServiceTest {
 	}
 
 	@Test
+	void updatesBookMetadata() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.existsByIsbn13AndIdNot("9780593135204", 1L)).thenReturn(false);
+		when(authors.findByNameIgnoringCase("Percival Everett")).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of("Percival Everett"), "9780593135204", "0593135202",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "https://img.jpg", "2024", "Doubleday", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getPrice()).isEqualTo(new BigDecimal("29.99"));
+		assertThat(updated.getPageNumber()).isEqualTo(400);
+		assertThat(updated.getDescription()).isEqualTo("Updated description");
+		verify(editions).saveAndFlush(edition);
+	}
+
+	@Test
+	void updateThrowsWhenIsbnConflictsWithAnotherEdition() {
+		BookEdition edition = new BookEdition("Original Title");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.existsByIsbn13AndIdNot("9780593135204", 1L)).thenReturn(true);
+
+		BookRequest req = new BookRequest("Updated Title", List.of("Author"), "9780593135204", "",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "", "", "", "", List.of());
+
+		assertThatThrownBy(() -> service.update(1L, req))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("already in the catalogue");
+	}
+
+	@Test
 	void removesABook() {
 		BookEdition edition = new BookEdition("James");
 		when(editions.findById(5L)).thenReturn(Optional.of(edition));

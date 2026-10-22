@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -116,6 +117,15 @@ public class BookAdminController {
 			@RequestPart("epub") MultipartFile epub, HttpServletRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.body(BookResponse.from(bookAdminService.addDigital(book, epub, adminAccess.require(request))));
+	}
+
+	@PutMapping("/{id}")
+	public ResponseEntity<BookResponse> update(
+			@PathVariable long id,
+			@Valid @RequestBody BookRequest book,
+			HttpServletRequest request) {
+		adminAccess.require(request);
+		return ResponseEntity.ok(BookResponse.from(bookAdminService.update(id, book)));
 	}
 
 	@DeleteMapping("/{id}")

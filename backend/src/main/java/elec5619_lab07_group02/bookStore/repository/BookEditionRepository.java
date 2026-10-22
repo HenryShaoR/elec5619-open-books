@@ -17,6 +17,8 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 
 	boolean existsByIsbn13(String isbn13);
 
+	boolean existsByIsbn13AndIdNot(String isbn13, Long id);
+
 	@Query("SELECT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE e.isbn13 = :isbn OR e.isbn10 = :isbn")
 	Optional<BookEdition> findByIsbnAny(@Param("isbn") String isbn);
 

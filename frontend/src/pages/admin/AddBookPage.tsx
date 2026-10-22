@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import {
   addBook,
+  getBook,
+  updateBook,
   searchExternalBooks,
   type BookCandidate,
   type BookPayload,
@@ -68,6 +70,91 @@ export default function AddBookPage() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const isEbook = form.bookType === "EBOOK";
+
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get("edit");
+  const isEditMode = Boolean(editId);
+
+  useEffect(() => {
+    if (!editId) return;
+    const id = Number(editId);
+    if (isNaN(id) || id <= 0) return;
+
+    let active = true;
+    getBook(id)
+      .then((book) => {
+        if (!active) return;
+        const pubYear = book.publishDate
+          ? String(new Date(book.publishDate).getFullYear())
+          : null;
+        let pubName: string | null = book.publisher || null;
+        if (pubName && pubName.startsWith('"') && pubName.endsWith('"')) {
+          try {
+            const parsed = JSON.parse(pubName);
+            pubName =
+              typeof parsed === "string"
+                ? parsed
+                : pubName.replace(/^"|"$/g, "");
+          } catch {
+            pubName = pubName.replace(/^"|"$/g, "");
+          }
+        }
+
+        const candidate: BookCandidate = {
+          title: book.title,
+          authors: book.authors,
+          isbn13: book.isbn13,
+          isbn10: book.isbn10,
+          pageNumber: book.pageNumber,
+          description: book.description,
+          coverImage: book.coverImage,
+          publishYear: pubYear,
+          publisher: pubName,
+          provider: "Local Database",
+        };
+        setSelectedCandidate(candidate);
+        const fmt: "PAPER" | "EBOOK" | "UNKNOWN" =
+          book.bookType === "EBOOK"
+            ? "EBOOK"
+            : book.bookType
+              ? "PAPER"
+              : "UNKNOWN";
+        setDetectedFormat(fmt);
+        setFormatUnknown(fmt === "UNKNOWN");
+        setForm({
+          title: book.title || "",
+          authors: book.authors || [],
+          authorNames: (book.authors || []).join(", "),
+          isbn13: book.isbn13 || "",
+          isbn10: book.isbn10 || "",
+          bookType: book.bookType || "PAPERBACK",
+          pageNumber: book.pageNumber || null,
+          description: book.description || "",
+          coverImage: book.coverImage || "",
+          publishYear: pubYear,
+          publisher: pubName,
+          price: book.price ?? null,
+          copies: [],
+        });
+        if (book.bookType === "EBOOK" && book.price != null) {
+          setDigitalPrice(String(book.price));
+        }
+        setFormError("");
+      })
+      .catch((err) => {
+        if (active) {
+          setFormError(
+            err instanceof ApiError
+              ? err.message
+              : "Failed to load book for editing.",
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [editId]);
 
   async function handleSearch(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -153,6 +240,9 @@ export default function AddBookPage() {
 
   function handleContinueAdding() {
     setShowSuccessModal(false);
+    if (isEditMode) {
+      navigate("/admin/books/add");
+    }
     setForm(EMPTY_FORM);
     setSelectedCandidate(null);
     setCandidates([]);
@@ -226,7 +316,7 @@ export default function AddBookPage() {
       return;
     }
 
-    if (!isEbook && form.copies.length === 0) {
+    if (!isEditMode && !isEbook && form.copies.length === 0) {
       setFormError(
         "Please add at least one physical copy of the book in Step 3.",
       );
@@ -274,7 +364,15 @@ export default function AddBookPage() {
         })),
       };
 
-      if (isEbook) {
+      if (isEditMode) {
+        await updateBook(Number(editId), {
+          ...payload,
+          price:
+            isEbook && digitalPrice.trim() !== ""
+              ? Number(digitalPrice)
+              : payload.price,
+        });
+      } else if (isEbook) {
         if (
           !epub ||
           !epub.name.toLowerCase().endsWith(".epub") ||
@@ -314,7 +412,11 @@ export default function AddBookPage() {
       setShowSuccessModal(true);
     } catch (err) {
       setFormError(
-        err instanceof ApiError ? err.message : "Failed to add book.",
+        err instanceof ApiError
+          ? err.message
+          : isEditMode
+            ? "Failed to update book metadata."
+            : "Failed to add book.",
       );
     } finally {
       setSubmitting(false);
@@ -333,200 +435,235 @@ export default function AddBookPage() {
       {/* Title */}
       <div className="mt-3">
         <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-openbook-900">
-          Add Book
+          {isEditMode ? "Edit Book Metadata" : "Add Book"}
         </h1>
         <p className="mt-1 text-sm text-openbook-500">
-          Search for a book by ISBN to import details and list physical copies
-          or upload an eBook.
+          {isEditMode
+            ? "Update book details in the bookstore catalogue."
+            : "Search for a book by ISBN to import details and list physical copies or upload an eBook."}
         </p>
       </div>
 
-      {/* Step 1: Search Books */}
-      <section className="surface-card mt-8 p-6 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
-          <div>
-            <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
-              Step 1: Search and Retrieve
+      {isEditMode ? (
+        <section className="surface-card mt-8 p-6 shadow-card border-l-4 border-openbook-600">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider text-[11px] font-bold">
+                Editing Book #{editId}
+              </span>
+              <h2 className="mt-1 font-serif text-xl font-bold text-openbook-900">
+                {form.title || "Edit Metadata"}
+              </h2>
+              <p className="text-xs text-openbook-500 mt-0.5">
+                Update the metadata below and click "Save Changes". Format/book
+                type remains locked if specified.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                navigate("/admin/books/add");
+                setForm(EMPTY_FORM);
+                setSelectedCandidate(null);
+                setCandidates([]);
+              }}
+              className="btn btn-secondary text-xs px-3.5 py-2 cursor-pointer"
+            >
+              Exit Edit Mode
+            </button>
+          </div>
+        </section>
+      ) : (
+        /* Step 1: Search Books */
+        <section className="surface-card mt-8 p-6 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
+            <div>
+              <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
+                Step 1: Search and Retrieve
+              </span>
+            </div>
+            <span className="text-xs font-medium text-openbook-500">
+              Powered by{" "}
+              <span className="font-semibold text-openbook-700">
+                OpenLibrary
+              </span>
             </span>
           </div>
-          <span className="text-xs font-medium text-openbook-500">
-            Powered by{" "}
-            <span className="font-semibold text-openbook-700">OpenLibrary</span>
-          </span>
-        </div>
 
-        <form
-          onSubmit={handleSearch}
-          className="mt-5 flex flex-col gap-3 sm:flex-row"
-        >
-          <div className="relative flex-1">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Enter ISBN-10 or ISBN-13..."
-              className="field-input py-3 text-[14px]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-openbook-400 hover:text-openbook-700 cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            disabled={searching || !searchQuery.trim()}
-            className="btn btn-primary px-6 py-3 shrink-0"
+          <form
+            onSubmit={handleSearch}
+            className="mt-5 flex flex-col gap-3 sm:flex-row"
           >
-            {searching ? (
-              <Loading
-                className="flex gap-2 items-center"
-                spinnerClassName="h-4 w-4 text-current"
-                message="Searching..."
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Enter ISBN-10 or ISBN-13..."
+                className="field-input py-3 text-[14px]"
               />
-            ) : (
-              <>
-                <Search className="h-4 w-4" />
-                <span>Search ISBN</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        {searchError && (
-          <p className="mt-3 text-sm text-openbook-badge">{searchError}</p>
-        )}
-        {formatUnknown && candidates.length > 0 && (
-          <p className="mt-3 text-sm text-amber-800">
-            Open Library did not identify this edition's format. You can select
-            Paperback, Hardcover, or eBook from the dropdown in Step 2.
-          </p>
-        )}
-
-        {/* Search Results Grid */}
-        {candidates.length > 0 && (
-          <div className="mt-6">
-            <div className="mb-3 flex items-center justify-between text-xs text-openbook-600">
-              <span className="font-semibold uppercase tracking-wider">
-                Found {candidates.length} candidate(s)
-              </span>
-              <span>Select a book below to proceed</span>
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-openbook-400 hover:text-openbook-700 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
             </div>
+            <button
+              type="submit"
+              disabled={searching || !searchQuery.trim()}
+              className="btn btn-primary px-6 py-3 shrink-0"
+            >
+              {searching ? (
+                <Loading
+                  className="flex gap-2 items-center"
+                  spinnerClassName="h-4 w-4 text-current"
+                  message="Searching..."
+                />
+              ) : (
+                <>
+                  <Search className="h-4 w-4" />
+                  <span>Search ISBN</span>
+                </>
+              )}
+            </button>
+          </form>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {candidates.map((book, idx) => {
-                const isSelected = selectedCandidate === book;
-                const isFromLocal = book.provider === "Local Database";
+          {searchError && (
+            <p className="mt-3 text-sm text-openbook-badge">{searchError}</p>
+          )}
+          {formatUnknown && candidates.length > 0 && (
+            <p className="mt-3 text-sm text-amber-800">
+              Open Library did not identify this edition's format. You can
+              select Paperback, Hardcover, or eBook from the dropdown in Step 2.
+            </p>
+          )}
 
-                return (
-                  <div
-                    key={idx}
-                    className={`flex flex-col justify-between rounded-xl border p-4 transition ${
-                      isSelected
-                        ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
-                        : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
-                    }`}
-                  >
-                    <div className="flex gap-3.5 items-center">
-                      <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-2xs">
-                        {book.coverImage ? (
-                          <img
-                            src={book.coverImage}
-                            alt={book.title}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = "none";
-                            }}
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center p-2 text-center text-[10px] text-openbook-400">
-                            No Cover
-                          </div>
-                        )}
-                      </div>
+          {/* Search Results Grid */}
+          {candidates.length > 0 && (
+            <div className="mt-6">
+              <div className="mb-3 flex items-center justify-between text-xs text-openbook-600">
+                <span className="font-semibold uppercase tracking-wider">
+                  Found {candidates.length} candidate(s)
+                </span>
+                <span>Select a book below to proceed</span>
+              </div>
 
-                      <div className="flex min-w-0 flex-1 flex-col items-center text-center">
-                        <span
-                          className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${
-                            isFromLocal
-                              ? "bg-amber-100 text-amber-900 border border-amber-300"
-                              : "bg-openbook-100 text-openbook-700"
-                          }`}
-                        >
-                          {isFromLocal ? "✓ Local Database" : book.provider}
-                        </span>
-                        <h4
-                          className="mt-1.5 line-clamp-2 font-sans text-sm font-bold text-openbook-900 text-center"
-                          title={book.title}
-                        >
-                          {book.title}
-                        </h4>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-openbook-600 text-center">
-                          {book.authors?.length
-                            ? book.authors.join(", ")
-                            : "Unknown Author"}
-                        </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {candidates.map((book, idx) => {
+                  const isSelected = selectedCandidate === book;
+                  const isFromLocal = book.provider === "Local Database";
 
-                        <div className="mt-2 text-[11px] text-openbook-500 text-center">
-                          {detectedFormat === "EBOOK" ? (
-                            <div className="font-semibold text-sky-700">
-                              Format: eBook
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                        isSelected
+                          ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
+                          : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
+                      }`}
+                    >
+                      <div className="flex gap-3.5 items-center">
+                        <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-2xs">
+                          {book.coverImage ? (
+                            <img
+                              src={book.coverImage}
+                              alt={book.title}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display =
+                                  "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center p-2 text-center text-[10px] text-openbook-400">
+                              No Cover
                             </div>
-                          ) : detectedFormat === "PAPER" ? (
-                            <div className="font-semibold text-emerald-700">
-                              Format: Paper Book
-                            </div>
-                          ) : null}
-                          {book.publishYear && (
-                            <div>Year: {book.publishYear}</div>
-                          )}
-                          {book.isbn13 && (
-                            <div className="font-mono text-[10px]">
-                              ISBN: {book.isbn13}
-                            </div>
-                          )}
-                          {book.pageNumber && (
-                            <div>Pages: {book.pageNumber}</div>
                           )}
                         </div>
-                      </div>
-                    </div>
 
-                    {isFromLocal && detectedFormat === "EBOOK" ? (
-                      <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
-                        Existing eBook (No physical copies)
+                        <div className="flex min-w-0 flex-1 flex-col items-center text-center">
+                          <span
+                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${
+                              isFromLocal
+                                ? "bg-amber-100 text-amber-900 border border-amber-300"
+                                : "bg-openbook-100 text-openbook-700"
+                            }`}
+                          >
+                            {isFromLocal ? "✓ Local Database" : book.provider}
+                          </span>
+                          <h4
+                            className="mt-1.5 line-clamp-2 font-sans text-sm font-bold text-openbook-900 text-center"
+                            title={book.title}
+                          >
+                            {book.title}
+                          </h4>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-openbook-600 text-center">
+                            {book.authors?.length
+                              ? book.authors.join(", ")
+                              : "Unknown Author"}
+                          </p>
+
+                          <div className="mt-2 text-[11px] text-openbook-500 text-center">
+                            {detectedFormat === "EBOOK" ? (
+                              <div className="font-semibold text-sky-700">
+                                Format: eBook
+                              </div>
+                            ) : detectedFormat === "PAPER" ? (
+                              <div className="font-semibold text-emerald-700">
+                                Format: Paper Book
+                              </div>
+                            ) : null}
+                            {book.publishYear && (
+                              <div>Year: {book.publishYear}</div>
+                            )}
+                            {book.isbn13 && (
+                              <div className="font-mono text-[10px]">
+                                ISBN: {book.isbn13}
+                              </div>
+                            )}
+                            {book.pageNumber && (
+                              <div>Pages: {book.pageNumber}</div>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleSelect(book)}
-                        className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                          isSelected
-                            ? "bg-openbook-700 text-white"
+
+                      {isFromLocal && detectedFormat === "EBOOK" ? (
+                        <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
+                          Existing eBook (No physical copies)
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(book)}
+                          className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                            isSelected
+                              ? "bg-openbook-700 text-white"
+                              : isFromLocal
+                                ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                                : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
+                          }`}
+                        >
+                          {isSelected
+                            ? "✓ Selected Book"
                             : isFromLocal
-                              ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-                              : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
-                        }`}
-                      >
-                        {isSelected
-                          ? "✓ Selected Book"
-                          : isFromLocal
-                            ? "Add Copies to Existing Book"
-                            : "Select This Book"}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                              ? "Add Copies to Existing Book"
+                              : "Select This Book"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       {/* Step 2: Book Details & Configuration (Requires selection) */}
       <section id="book-details-form" className="mt-8">
@@ -536,7 +673,9 @@ export default function AddBookPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
               <div>
                 <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
-                  Step 2: Detail Confirmation
+                  {isEditMode
+                    ? "Step 1: Edit Book Metadata"
+                    : "Step 2: Detail Confirmation"}
                 </span>
               </div>
             </div>
@@ -551,13 +690,12 @@ export default function AddBookPage() {
                   Select a Book Candidate Above
                 </h3>
                 <p className="mt-1.5 max-w-md text-sm text-openbook-600">
-                  To maintain metadata accuracy, books must be selected from the
-                  retrieved search results. The book's official title, authors,
-                  and ISBN will be locked from editing.
+                  Select a book from the retrieved search results above to
+                  confirm and edit its metadata before adding it to the store.
                 </p>
               </div>
             ) : (
-              /* Book Details Form with Locked Metadata */
+              /* Book Details Form with Editable Metadata for Admins */
               <div>
                 {formError && (
                   <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-openbook-badge">
@@ -578,58 +716,88 @@ export default function AddBookPage() {
                   }}
                   className="mt-5 grid gap-4 sm:grid-cols-2"
                 >
-                  {/* Locked Title */}
+                  {/* Editable Title */}
+                  <Field label="Book Title" required className="sm:col-span-2">
+                    <input
+                      type="text"
+                      required
+                      value={form.title}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, title: e.target.value }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. Dune"
+                    />
+                  </Field>
+
+                  {/* Editable Authors */}
                   <Field
-                    label="Book Title"
-                    required
-                    locked
+                    label="Authors"
+                    hint="Separate multiple authors with commas"
                     className="sm:col-span-2"
                   >
                     <input
-                      readOnly
                       type="text"
-                      value={form.title}
-                      className={lockedInputClass}
+                      value={form.authorNames}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          authorNames: e.target.value,
+                          authors: e.target.value
+                            .split(",")
+                            .map((a) => a.trim())
+                            .filter(Boolean),
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. Frank Herbert"
                     />
                   </Field>
 
-                  {/* Locked Authors */}
-                  <Field label="Authors" locked className="sm:col-span-2">
+                  {/* Editable ISBN-13 */}
+                  <Field label="ISBN-13">
                     <input
-                      readOnly
                       type="text"
-                      value={form.authorNames || "Unknown Author"}
-                      className={lockedInputClass}
+                      value={form.isbn13}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, isbn13: e.target.value }))
+                      }
+                      className="field-input py-2.5 text-[14px] font-mono"
+                      placeholder="e.g. 9780441172719"
                     />
                   </Field>
 
-                  {/* Locked ISBN-13 */}
-                  <Field label="ISBN-13" locked>
+                  {/* Editable ISBN-10 */}
+                  <Field label="ISBN-10">
                     <input
-                      readOnly
                       type="text"
-                      value={form.isbn13 || "—"}
-                      className={lockedInputClass}
+                      value={form.isbn10}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, isbn10: e.target.value }))
+                      }
+                      className="field-input py-2.5 text-[14px] font-mono"
+                      placeholder="e.g. 0441172717"
                     />
                   </Field>
 
-                  {/* Locked ISBN-10 */}
-                  <Field label="ISBN-10" locked>
+                  {/* Editable Reference Price */}
+                  <Field label="Reference Price ($ AUD)">
                     <input
-                      readOnly
-                      type="text"
-                      value={form.isbn10 || "—"}
-                      className={lockedInputClass}
-                    />
-                  </Field>
-
-                  {/* Locked Price */}
-                  <Field label="Reference Price ($ AUD)" locked>
-                    <input
-                      readOnly
-                      type="text"
+                      type="number"
+                      min="0"
+                      step="0.01"
                       value={form.price != null ? form.price : ""}
-                      className={lockedInputClass}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          price:
+                            e.target.value === ""
+                              ? null
+                              : Number(e.target.value),
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. 19.99"
                     />
                   </Field>
 
@@ -639,8 +807,8 @@ export default function AddBookPage() {
                     locked={detectedFormat !== "UNKNOWN"}
                     hint={
                       detectedFormat === "UNKNOWN"
-                        ? "Not returned by Open Library"
-                        : undefined
+                        ? "Not specified by Open Library"
+                        : "Specified format locked"
                     }
                   >
                     {detectedFormat !== "UNKNOWN" ? (
@@ -674,50 +842,90 @@ export default function AddBookPage() {
                     )}
                   </Field>
 
-                  {/* Locked Page Count */}
-                  <Field label="Page Count" locked>
+                  {/* Editable Page Count */}
+                  <Field label="Page Count">
                     <input
-                      readOnly
-                      type="text"
-                      value={form.pageNumber ?? "—"}
-                      className={lockedInputClass}
+                      type="number"
+                      min="1"
+                      value={form.pageNumber != null ? form.pageNumber : ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          pageNumber:
+                            e.target.value === ""
+                              ? null
+                              : parseInt(e.target.value, 10),
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. 350"
                     />
                   </Field>
 
-                  {/* Locked Publisher */}
-                  <Field label="Publisher" locked>
+                  {/* Editable Publisher */}
+                  <Field label="Publisher">
                     <input
-                      readOnly
                       type="text"
-                      value={form.publisher || "—"}
-                      className={lockedInputClass}
+                      value={form.publisher || ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          publisher: e.target.value,
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. Penguin Classics"
                     />
                   </Field>
 
-                  {/* Locked Publish Date (Year) */}
-                  <Field label="Publish Date" locked>
+                  {/* Editable Publish Date (Year) */}
+                  <Field label="Publish Date (Year)">
                     <input
-                      readOnly
                       type="text"
-                      value={form.publishYear || "—"}
-                      className={lockedInputClass}
+                      value={form.publishYear || ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          publishYear: e.target.value,
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="e.g. 1965"
                     />
                   </Field>
 
-                  {/* Locked Description */}
+                  {/* Editable Cover Image URL */}
+                  <Field label="Cover Image URL" className="sm:col-span-2">
+                    <input
+                      type="url"
+                      value={form.coverImage || ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          coverImage: e.target.value,
+                        }))
+                      }
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="https://..."
+                    />
+                  </Field>
+
+                  {/* Editable Description */}
                   <Field
                     label="Description / Synopsis"
-                    locked
                     className="sm:col-span-2"
                   >
                     <textarea
-                      readOnly
                       rows={4}
-                      value={
-                        form.description ||
-                        "No synopsis available from provider."
+                      value={form.description}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          description: e.target.value,
+                        }))
                       }
-                      className={lockedInputClass}
+                      className="field-input py-2.5 text-[14px]"
+                      placeholder="Book synopsis or summary..."
                     />
                   </Field>
 
@@ -744,11 +952,19 @@ export default function AddBookPage() {
                             className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm"
                           />
                         </Field>
-                        <Field label="EPUB File" required>
+                        <Field
+                          label="EPUB File"
+                          required={!isEditMode}
+                          hint={
+                            isEditMode
+                              ? "Optional (keep existing EPUB)"
+                              : undefined
+                          }
+                        >
                           <input
                             type="file"
                             accept=".epub,application/epub+zip"
-                            required
+                            required={!isEditMode}
                             onChange={(event) =>
                               setEpub(event.target.files?.[0] ?? null)
                             }
@@ -761,7 +977,9 @@ export default function AddBookPage() {
                     <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
                       <div className="flex items-center justify-between">
                         <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
-                          Step 3: Physical Copies
+                          {isEditMode
+                            ? "Step 3: Physical Copies (Optional)"
+                            : "Step 3: Physical Copies"}
                         </span>
                         <button
                           type="button"
@@ -772,8 +990,9 @@ export default function AddBookPage() {
                         </button>
                       </div>
                       <p className="mt-1 mb-4 text-xs text-openbook-500">
-                        Add the actual physical copies of this book that are
-                        available for sale.
+                        {isEditMode
+                          ? "Optionally add additional physical copies of this book to inventory."
+                          : "Add the actual physical copies of this book that are available for sale."}
                       </p>
 
                       <div className="space-y-3">
@@ -923,8 +1142,12 @@ export default function AddBookPage() {
                         <Loading
                           className="flex gap-2 items-center"
                           spinnerClassName="h-4 w-4 text-current"
-                          message="Adding Book..."
+                          message={
+                            isEditMode ? "Saving Changes..." : "Adding Book..."
+                          }
                         />
+                      ) : isEditMode ? (
+                        <span>Save Changes</span>
                       ) : isEbook ? (
                         <span>Add eBook</span>
                       ) : isLocalDb ? (
@@ -1034,20 +1257,24 @@ export default function AddBookPage() {
                   id="success-modal-title"
                   className="text-lg font-bold text-openbook-900"
                 >
-                  Book Successfully Added!
+                  {isEditMode
+                    ? "Book Successfully Updated!"
+                    : "Book Successfully Added!"}
                 </h3>
                 <p className="mt-2 text-sm text-openbook-700 leading-relaxed">
                   <span className="font-semibold text-openbook-900">
                     {successBookTitle}
                   </span>{" "}
-                  has been saved to the bookstore inventory.
+                  has been {isEditMode ? "updated in" : "saved to"} the
+                  bookstore inventory.
                 </p>
                 <p className="mt-1 text-xs text-openbook-500">
                   Select{" "}
                   <span className="font-medium text-openbook-700">
-                    Continue Adding
+                    {isEditMode ? "Done" : "Continue Adding"}
                   </span>{" "}
-                  to add another book, or{" "}
+                  to {isEditMode ? "return to add book" : "add another book"},
+                  or{" "}
                   <span className="font-medium text-openbook-700">
                     Back to Console
                   </span>{" "}
@@ -1062,7 +1289,7 @@ export default function AddBookPage() {
                 onClick={handleContinueAdding}
                 className="cursor-pointer rounded-xl border border-openbook-line bg-white px-5 py-2.5 text-sm font-semibold text-openbook-700 transition hover:bg-openbook-50 text-center"
               >
-                Continue Adding
+                {isEditMode ? "Done" : "Continue Adding"}
               </button>
               <button
                 type="button"

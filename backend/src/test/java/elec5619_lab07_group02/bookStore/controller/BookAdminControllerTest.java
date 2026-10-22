@@ -137,6 +137,22 @@ class BookAdminControllerTest {
 	}
 
 	@Test
+	void updateUpdatesEdition() {
+		BookRequest bookReq = new BookRequest("Dune Messiah", List.of("Frank Herbert"), "9780441172719", "",
+				new BigDecimal("25.00"), "PAPERBACK", 300, "Sequel", "", "", "", List.of());
+		BookEdition updated = new BookEdition("Dune Messiah");
+		ReflectionTestUtils.setField(updated, "id", 1L);
+		when(bookAdminService.update(1L, bookReq)).thenReturn(updated);
+
+		ResponseEntity<BookResponse> response = controller.update(1L, bookReq, request);
+
+		verify(adminAccess).require(request);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().title()).isEqualTo("Dune Messiah");
+	}
+
+	@Test
 	void removeDeletesEdition() {
 		ResponseEntity<Void> response = controller.remove(1L, request);
 
