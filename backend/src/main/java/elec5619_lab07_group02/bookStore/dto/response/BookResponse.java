@@ -28,10 +28,35 @@ public record BookResponse(
 		String publisher,
 		Instant publishDate,
 		List<CopyGroupResponse> availableCopies,
-		List<BookResponse> recommendations) {
+		List<BookResponse> recommendations,
+		Boolean hasOrdered) {
+
+	public BookResponse(
+			Long id,
+			String title,
+			List<String> authors,
+			String isbn13,
+			BigDecimal price,
+			String bookType,
+			Integer pageNumber,
+			String description,
+			String coverImage,
+			BigDecimal rating,
+			Integer ratingNumber,
+			Instant createdAt,
+			String publisher,
+			Instant publishDate,
+			List<CopyGroupResponse> availableCopies,
+			List<BookResponse> recommendations) {
+		this(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, null);
+	}
 
 	public BookResponse withRecommendations(List<BookResponse> newRecommendations) {
-		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations, hasOrdered);
+	}
+
+	public BookResponse withHasOrdered(Boolean newHasOrdered) {
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, newHasOrdered);
 	}
 
 	public static BookResponse from(BookEdition edition) {

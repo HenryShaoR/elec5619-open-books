@@ -12,6 +12,7 @@ export interface FetchBooksParams {
   search?: string | null;
   format?: string | null;
   sort?: string | null;
+  orderedOnly?: boolean | null;
   page?: number;
   size?: number;
 }
@@ -31,6 +32,7 @@ const BOOK_CARD_FIELDS = `
   createdAt
   publisher
   publishDate
+  hasOrdered
   availableCopies {
     isNew
     buyPrice
@@ -50,6 +52,7 @@ export async function fetchBooksPage(
     search,
     format = "all",
     sort = "top-rated",
+    orderedOnly = false,
     page = 0,
     size = 25,
   } = params;
@@ -58,6 +61,7 @@ export async function fetchBooksPage(
       $search: String
       $format: String
       $sort: String
+      $orderedOnly: Boolean
       $page: Int
       $size: Int
     ) {
@@ -65,6 +69,7 @@ export async function fetchBooksPage(
         search: $search
         format: $format
         sort: $sort
+        orderedOnly: $orderedOnly
         page: $page
         size: $size
       ) {
@@ -85,6 +90,7 @@ export async function fetchBooksPage(
       search: search || null,
       format: format || "all",
       sort: sort || "top-rated",
+      orderedOnly: Boolean(orderedOnly),
       page,
       size,
     },

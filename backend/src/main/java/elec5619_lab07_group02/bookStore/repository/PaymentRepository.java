@@ -246,6 +246,20 @@ public class PaymentRepository {
                 WHERE odi.order_id = ?
                 ON CONFLICT (user_id, edition_id) DO UPDATE SET status = 'ACTIVE', order_id = EXCLUDED.order_id, granted_at = now()
                 """, a.orderId());
+        jdbc.update("""
+                INSERT INTO user_bookshelf (user_id, edition_id, added_at)
+                SELECT DISTINCT o.user_id, c.edition_id, now()
+                FROM order_books ob
+                JOIN orders o ON o.order_id = ob.order_id
+                JOIN book_copies c ON c.copy_id = ob.book_id
+                WHERE ob.order_id = ?
+                UNION
+                SELECT DISTINCT o.user_id, odi.edition_id, now()
+                FROM order_digital_items odi
+                JOIN orders o ON o.order_id = odi.order_id
+                WHERE odi.order_id = ?
+                ON CONFLICT (user_id, edition_id) DO NOTHING
+                """, a.orderId(), a.orderId());
     }
 
     public void cancelAndRelease(Attempt a) {

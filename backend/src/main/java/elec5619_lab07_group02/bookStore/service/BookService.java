@@ -35,10 +35,23 @@ public class BookService {
 
 	@Transactional(readOnly = true)
 	public Page<BookEdition> listPaginated(String search, String format, String sortKey, int page, int size) {
+		return listPaginated(search, format, sortKey, false, null, page, size);
+	}
+
+	@Transactional(readOnly = true)
+	public Page<BookEdition> listPaginated(String search, String format, String sortKey, Boolean orderedOnly, Long userId, int page, int size) {
 		String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
 		String cleanFormat = (format != null && !format.trim().isEmpty()) ? format.trim().toLowerCase() : "all";
 		Sort sort = resolveBookSort(sortKey);
 		Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), sort);
+
+		if (Boolean.TRUE.equals(orderedOnly)) {
+			if (userId == null) {
+				return org.springframework.data.domain.Page.empty(pageable);
+			}
+			return editions.findBookshelfPaginated(userId, cleanSearch, cleanFormat, pageable);
+		}
+
 		return editions.findAvailablePaginated(cleanSearch, cleanFormat, pageable);
 	}
 
