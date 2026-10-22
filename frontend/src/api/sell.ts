@@ -5,7 +5,6 @@ export interface SellCandidate {
   title: string;
   authors: string[];
   isbn13: string | null;
-  isbn10: string | null;
   pageNumber: number | null;
   description: string | null;
   coverImage: string | null;
@@ -19,7 +18,6 @@ export interface SellListing {
   editionId: number;
   title: string;
   isbn13: string | null;
-  isbn10: string | null;
   coverImage: string | null;
   price: number;
   isNew: boolean;

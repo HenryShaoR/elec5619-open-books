@@ -376,8 +376,7 @@ export default function BookCopiesPage() {
                     : "Unknown Author"}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 text-xs text-openbook-500 font-mono pt-1">
-                  {book.isbn13 && <span>ISBN-13: {book.isbn13}</span>}
-                  {book.isbn10 && <span>ISBN-10: {book.isbn10}</span>}
+                  {book.isbn13 && <span>ISBN: {book.isbn13}</span>}
                   {book.price != null && (
                     <span className="font-sans font-semibold text-openbook-800 tabular-nums">
                       List: ${Number(book.price).toFixed(2)}

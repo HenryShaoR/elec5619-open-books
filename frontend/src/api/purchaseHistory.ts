@@ -1,6 +1,5 @@
 export interface PurchaseHistory {
   bookTitle: string;
-  isbn10: string | null;
   isbn13: string;
   purchaseDate: string;
   paymentAmount: number;

@@ -17,7 +17,6 @@ public record BookResponse(
 		String title,
 		List<String> authors,
 		String isbn13,
-		String isbn10,
 		BigDecimal price,
 		String bookType,
 		Integer pageNumber,
@@ -32,7 +31,7 @@ public record BookResponse(
 		List<BookResponse> recommendations) {
 
 	public BookResponse withRecommendations(List<BookResponse> newRecommendations) {
-		return new BookResponse(id, title, authors, isbn13, isbn10, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
 	}
 
 	public static BookResponse from(BookEdition edition) {
@@ -68,7 +67,6 @@ public record BookResponse(
 				edition.getTitle(),
 				edition.getAuthors().stream().map(Author::getName).toList(),
 				edition.getIsbn13(),
-				edition.getIsbn10(),
 				edition.getPrice(),
 				edition.getBookType(),
 				edition.getPageNumber(),

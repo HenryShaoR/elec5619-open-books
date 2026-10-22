@@ -13,6 +13,7 @@ import {
 import { ConfirmModal } from "../components/ConfirmModal";
 import { useAuth } from "../hooks/useAuth";
 import { BackButton } from "../components/BackButton";
+import { normalizeToIsbn13 } from "../utils/isbn";
 
 const money = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -91,7 +92,7 @@ export default function SellPage() {
     setPublishing(true);
     try {
       const listing = await publishListing({
-        isbn: candidate.isbn13 || candidate.isbn10 || isbn.trim(),
+        isbn: candidate.isbn13 || normalizeToIsbn13(isbn),
         price: amount,
       });
       setListings((current) => [listing, ...current]);
@@ -236,7 +237,7 @@ export default function SellPage() {
                     {candidate.authors?.join(", ") || "Unknown author"}
                   </p>
                   <p className="mt-2 font-mono text-[11px] text-openbook-500">
-                    ISBN: {candidate.isbn13 || candidate.isbn10 || isbn}
+                    ISBN: {candidate.isbn13 || normalizeToIsbn13(isbn)}
                   </p>
                   {candidate.publisher && (
                     <p className="mt-1 text-xs text-openbook-500">

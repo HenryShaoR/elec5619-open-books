@@ -13,7 +13,6 @@ public record DigitalBookUploadRequest(
         @NotBlank @Size(max = 200) String title,
         List<String> authors,
         @NotBlank String isbn13,
-        String isbn10,
         Integer pageNumber,
         String description,
         String coverImage,

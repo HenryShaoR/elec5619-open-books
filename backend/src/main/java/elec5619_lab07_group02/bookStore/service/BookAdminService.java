@@ -73,6 +73,9 @@ public class BookAdminService {
 		if (!BookProviderClient.isValidIsbn10(isbn) && !BookProviderClient.isValidIsbn13(isbn)) {
 			throw BookAdminException.invalidDigitalBook("Enter a valid ISBN-10 or ISBN-13.");
 		}
+		if (BookProviderClient.isValidIsbn10(isbn)) {
+			isbn = BookProviderClient.isbn10ToIsbn13(isbn);
+		}
 		return formats.classifyIsbn(isbn);
 	}
 
@@ -118,7 +121,7 @@ public class BookAdminService {
 			}
 		});
 		BookRequest request = new BookRequest(metadata.title(), metadata.authors(), isbn,
-				metadata.isbn10(), metadata.buyPrice(), "EBOOK", metadata.pageNumber(),
+				metadata.buyPrice(), "EBOOK", metadata.pageNumber(),
 				metadata.description(), metadata.coverImage(), metadata.publishYear(),
 				metadata.publisher(), List.of());
 		BookEdition edition = add(request, adminUser);
@@ -143,11 +146,18 @@ public class BookAdminService {
 		boolean isIsbn = cleaned != null && (BookProviderClient.isValidIsbn10(cleaned) || BookProviderClient.isValidIsbn13(cleaned));
 
 		if (isIsbn) {
-			Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+			String lookupIsbn = BookProviderClient.isValidIsbn10(cleaned)
+					? BookProviderClient.isbn10ToIsbn13(cleaned)
+					: cleaned;
+			Optional<BookEdition> local = editions.findByIsbnAny(lookupIsbn);
 			if (local.isPresent()) {
 				return List.of(mapToLocalCandidate(local.get()));
 			}
-			return bookProviderClient.findByIsbn(cleaned).map(List::of).orElse(List.of());
+			Optional<BookCandidateDto> external = bookProviderClient.findByIsbn(lookupIsbn);
+			if (external.isEmpty() && !lookupIsbn.equals(cleaned)) {
+				external = bookProviderClient.findByIsbn(cleaned);
+			}
+			return external.map(List::of).orElse(List.of());
 		}
 
 		return bookProviderClient.search(trimmed, limit);
@@ -164,12 +174,19 @@ public class BookAdminService {
 			return Optional.empty();
 		}
 
-		Optional<BookEdition> local = editions.findByIsbnAny(cleaned);
+		String lookupIsbn = BookProviderClient.isValidIsbn10(cleaned)
+				? BookProviderClient.isbn10ToIsbn13(cleaned)
+				: cleaned;
+		Optional<BookEdition> local = editions.findByIsbnAny(lookupIsbn);
 		if (local.isPresent()) {
 			return Optional.of(mapToLocalCandidate(local.get()));
 		}
 
-		return bookProviderClient.findByIsbn(cleaned);
+		Optional<BookCandidateDto> external = bookProviderClient.findByIsbn(lookupIsbn);
+		if (external.isEmpty() && !lookupIsbn.equals(cleaned)) {
+			external = bookProviderClient.findByIsbn(cleaned);
+		}
+		return external;
 	}
 
 	private BookCandidateDto mapToLocalCandidate(BookEdition edition) {
@@ -186,7 +203,6 @@ public class BookAdminService {
 				edition.getTitle(),
 				authors,
 				edition.getIsbn13(),
-				edition.getIsbn10(),
 				edition.getPageNumber(),
 				edition.getDescription(),
 				edition.getCoverImage(),
@@ -220,6 +236,9 @@ public class BookAdminService {
 	public BookEdition add(BookRequest request, User adminUser) {
 		String rawIsbn13 = blankToNull(request.isbn13());
 		String cleanIsbn13 = BookProviderClient.cleanIsbn(rawIsbn13);
+		if (cleanIsbn13 != null && BookProviderClient.isValidIsbn10(cleanIsbn13)) {
+			cleanIsbn13 = BookProviderClient.isbn10ToIsbn13(cleanIsbn13);
+		}
 		String isbn13 = (cleanIsbn13 != null && BookProviderClient.isValidIsbn13(cleanIsbn13)) ? cleanIsbn13 : rawIsbn13;
 
 		BookEdition edition;
@@ -244,10 +263,6 @@ public class BookAdminService {
 				title = title.substring(0, 200).trim();
 			}
 
-			String rawIsbn10 = blankToNull(request.isbn10());
-			String cleanIsbn10 = BookProviderClient.cleanIsbn(rawIsbn10);
-			String isbn10 = (cleanIsbn10 != null && BookProviderClient.isValidIsbn10(cleanIsbn10)) ? cleanIsbn10 : rawIsbn10;
-
 			String bookType = blankToNull(request.bookType());
 			if (bookType != null && bookType.length() > 20) {
 				bookType = bookType.substring(0, 20);
@@ -260,7 +275,6 @@ public class BookAdminService {
 
 			edition = new BookEdition(title);
 			edition.setIsbn13(isbn13);
-			edition.setIsbn10(isbn10);
 			edition.setPrice(request.price());
 			edition.setBookType(bookType);
 			edition.setPageNumber(pageNumber);
@@ -312,15 +326,21 @@ public class BookAdminService {
 
 		String rawIsbn13 = blankToNull(request.isbn13());
 		String cleanIsbn13 = BookProviderClient.cleanIsbn(rawIsbn13);
+		if (cleanIsbn13 != null && BookProviderClient.isValidIsbn10(cleanIsbn13)) {
+			cleanIsbn13 = BookProviderClient.isbn10ToIsbn13(cleanIsbn13);
+		}
 		String isbn13 = (cleanIsbn13 != null && BookProviderClient.isValidIsbn13(cleanIsbn13)) ? cleanIsbn13 : rawIsbn13;
 
-		if (isbn13 != null && editions.existsByIsbn13AndIdNot(isbn13, editionId)) {
-			throw BookAdminException.isbnAlreadyListed();
+		// Lock ISBN from admin editing
+		if (edition.getIsbn13() != null && isbn13 != null && !edition.getIsbn13().equals(isbn13)) {
+			throw BookAdminException.badRequest("ISBN cannot be modified.");
 		}
-
-		String rawIsbn10 = blankToNull(request.isbn10());
-		String cleanIsbn10 = BookProviderClient.cleanIsbn(rawIsbn10);
-		String isbn10 = (cleanIsbn10 != null && BookProviderClient.isValidIsbn10(cleanIsbn10)) ? cleanIsbn10 : rawIsbn10;
+		if (edition.getIsbn13() == null && isbn13 != null) {
+			if (editions.existsByIsbn13AndIdNot(isbn13, editionId)) {
+				throw BookAdminException.isbnAlreadyListed();
+			}
+			edition.setIsbn13(isbn13);
+		}
 
 		String title = request.title().trim();
 		if (title.length() > 200) {
@@ -330,7 +350,7 @@ public class BookAdminService {
 		String rawCover = blankToNull(request.coverImage());
 		String storedCover = rawCover;
 		if (rawCover != null && s3StorageService.isConfigured() && !rawCover.equals(edition.getCoverImage())) {
-			String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
+			String fileId = edition.getIsbn13() != null ? edition.getIsbn13() : "book_" + System.currentTimeMillis();
 			storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
 		}
 
@@ -340,8 +360,6 @@ public class BookAdminService {
 		}
 
 		edition.setTitle(title);
-		edition.setIsbn13(isbn13);
-		edition.setIsbn10(isbn10);
 		edition.setPrice(request.price());
 		edition.setPageNumber(pageNumber);
 		edition.setDescription(blankToNull(request.description()));

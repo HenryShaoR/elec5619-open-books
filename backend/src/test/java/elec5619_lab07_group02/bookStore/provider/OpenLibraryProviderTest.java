@@ -52,6 +52,13 @@ class OpenLibraryProviderTest {
 		assertThat(BookProviderClient.isValidIsbn10("0262033841")).isTrue();
 		assertThat(BookProviderClient.isValidIsbn10("9780593135204")).isFalse();
 		assertThat(BookProviderClient.isValidIsbn10(null)).isFalse();
+
+		assertThat(BookProviderClient.isbn10ToIsbn13("0441172717")).isEqualTo("9780441172719");
+		assertThat(BookProviderClient.isbn10ToIsbn13("026203384X")).isEqualTo("9780262033848");
+		assertThat(BookProviderClient.isbn10ToIsbn13("0262033844")).isEqualTo("9780262033848");
+		assertThat(BookProviderClient.isbn10ToIsbn13("9780441172719")).isEqualTo("9780441172719");
+		assertThat(BookProviderClient.isbn10ToIsbn13("123")).isNull();
+		assertThat(BookProviderClient.isbn10ToIsbn13(null)).isNull();
 	}
 
 	@Test
@@ -149,6 +156,7 @@ class OpenLibraryProviderTest {
 		assertThat(result).isPresent();
 		BookCandidateDto book = result.get();
 		assertThat(book.title()).isEqualTo("Introduction to Algorithms");
+		assertThat(book.isbn13()).isEqualTo("9780262033848");
 		assertThat(book.publishYear()).isNull();
 		assertThat(book.publisher()).isNull();
 		assertThat(book.authors()).isEmpty();

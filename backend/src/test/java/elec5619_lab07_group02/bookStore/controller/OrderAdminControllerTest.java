@@ -41,7 +41,7 @@ class OrderAdminControllerTest {
     @Test
     void lookupReturnsHistoryCompatibleDetailsForAnyBuyersOrder() throws Exception {
         var date = Instant.parse("2026-10-16T12:00:00Z");
-        var book = new PurchaseHistoryResponse("Dune", null, "9780441172719", date,
+        var book = new PurchaseHistoryResponse("Dune", "9780441172719", date,
                 new BigDecimal("20.00"), "PAID", "borrow", new BigDecimal("5.00"), 10L, null);
         when(purchases.findOrderById(50L)).thenReturn(Optional.of(new PurchaseOrderResponse(
                 50L, date, new BigDecimal("48.19"), "PAID", true, List.of(book, book))));

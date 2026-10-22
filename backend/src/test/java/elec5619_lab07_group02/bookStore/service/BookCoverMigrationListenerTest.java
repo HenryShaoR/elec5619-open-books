@@ -67,7 +67,7 @@ class BookCoverMigrationListenerTest {
 		when(s3StorageService.hasValidCover("covers/9780593135204.jpg")).thenReturn(false);
 
 		BookCandidateDto candidate = new BookCandidateDto(
-				"Existing Book", List.of("Author"), "9780593135204", null,
+				"Existing Book", List.of("Author"), "9780593135204",
 				null, null, "https://openlibrary.org/cover.jpg", null, null, "OpenLibrary");
 		when(provider.findByIsbn("9780593135204")).thenReturn(Optional.of(candidate));
 		when(s3StorageService.uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204"))
@@ -105,7 +105,7 @@ class BookCoverMigrationListenerTest {
 
 		// Candidate with null cover image
 		BookCandidateDto candidateNoCover = new BookCandidateDto(
-				"Existing Book", List.of("Author"), "9780593135204", null,
+				"Existing Book", List.of("Author"), "9780593135204",
 				null, null, null, null, null, "OpenLibrary");
 		when(provider.findByIsbn("9780593135204")).thenReturn(Optional.of(candidateNoCover));
 
@@ -116,7 +116,7 @@ class BookCoverMigrationListenerTest {
 
 		// Candidate with cover, but upload returns same URL
 		BookCandidateDto candidateWithCover = new BookCandidateDto(
-				"Existing Book", List.of("Author"), "9780593135204", null,
+				"Existing Book", List.of("Author"), "9780593135204",
 				null, null, "https://openlibrary.org/cover.jpg", null, null, "OpenLibrary");
 		when(provider.findByIsbn("9780593135204")).thenReturn(Optional.of(candidateWithCover));
 		when(s3StorageService.uploadImageFromUrl("https://openlibrary.org/cover.jpg", "9780593135204"))

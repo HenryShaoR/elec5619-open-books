@@ -154,7 +154,7 @@ class SellServiceTest {
 
 	private static BookCandidateDto candidate() {
 		return new BookCandidateDto("Dune", List.of("Frank Herbert"),
-				"9780441172719", "0441172717", 896, null, null,
+				"9780441172719", 896, null, null,
 				"1965", "Chilton", "OpenLibrary");
 	}
 }

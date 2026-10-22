@@ -60,7 +60,6 @@ public class SellService {
 					candidate.title(),
 					candidate.authors(),
 					candidate.isbn13() == null ? "" : candidate.isbn13(),
-					candidate.isbn10() == null ? "" : candidate.isbn10(),
 					request.price(),
 					"PHYSICAL",
 					candidate.pageNumber(),
@@ -113,6 +112,9 @@ public class SellService {
 		String isbn = BookProviderClient.cleanIsbn(rawIsbn);
 		if (!BookProviderClient.isValidIsbn10(isbn) && !BookProviderClient.isValidIsbn13(isbn)) {
 			throw SellException.invalidIsbn();
+		}
+		if (BookProviderClient.isValidIsbn10(isbn)) {
+			return BookProviderClient.isbn10ToIsbn13(isbn);
 		}
 		return isbn;
 	}

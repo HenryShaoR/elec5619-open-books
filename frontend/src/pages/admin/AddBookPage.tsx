@@ -14,6 +14,7 @@ import { BookOpen, Check, Lock, Plus, Search, Trash, X } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
 import { lookupEbookIsbn, uploadEbook } from "../../api/ebooks";
 import { BackButton } from "../../components/BackButton.tsx";
+import { isbn10ToIsbn13, normalizeToIsbn13 } from "../../utils/isbn";
 
 interface FormCopyRow {
   isNew: boolean;
@@ -33,7 +34,6 @@ const EMPTY_FORM: FormState = {
   authors: [],
   authorNames: "",
   isbn13: "",
-  isbn10: "",
   price: null,
   bookType: "PAPERBACK",
   pageNumber: null,
@@ -74,6 +74,7 @@ export default function AddBookPage() {
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("edit");
   const isEditMode = Boolean(editId);
+  const isIsbnLocked = Boolean(isEditMode || selectedCandidate?.isbn13);
 
   useEffect(() => {
     if (!editId) return;
@@ -104,7 +105,6 @@ export default function AddBookPage() {
           title: book.title,
           authors: book.authors,
           isbn13: book.isbn13,
-          isbn10: book.isbn10,
           pageNumber: book.pageNumber,
           description: book.description,
           coverImage: book.coverImage,
@@ -126,7 +126,6 @@ export default function AddBookPage() {
           authors: book.authors || [],
           authorNames: (book.authors || []).join(", "),
           isbn13: book.isbn13 || "",
-          isbn10: book.isbn10 || "",
           bookType: book.bookType || "PAPERBACK",
           pageNumber: book.pageNumber || null,
           description: book.description || "",
@@ -177,7 +176,7 @@ export default function AddBookPage() {
 
     try {
       const results = await searchExternalBooks(query, 12);
-      const isbn = results[0]?.isbn13 || results[0]?.isbn10 || cleanQuery;
+      const isbn = results[0]?.isbn13 || normalizeToIsbn13(cleanQuery);
       let fmt: "PAPER" | "EBOOK" | "UNKNOWN" = "UNKNOWN";
       if (isbn) {
         try {
@@ -218,7 +217,6 @@ export default function AddBookPage() {
       authors: candidate.authors || [],
       authorNames: (candidate.authors || []).join(", "),
       isbn13: candidate.isbn13 || "",
-      isbn10: candidate.isbn10 || "",
       bookType: initialBookType,
       pageNumber: candidate.pageNumber || null,
       description: candidate.description || "",
@@ -273,14 +271,17 @@ export default function AddBookPage() {
   const handleStartManualEntry = (rawQuery?: string) => {
     const query = (rawQuery ?? searchQuery).trim();
     const cleanQuery = query.replace(/[^0-9Xx]/g, "");
-    const isbn13Val = cleanQuery.length === 13 ? cleanQuery : "";
-    const isbn10Val = cleanQuery.length === 10 ? cleanQuery : "";
+    const isbn13Val =
+      cleanQuery.length === 13
+        ? cleanQuery
+        : cleanQuery.length === 10
+          ? isbn10ToIsbn13(cleanQuery)
+          : "";
 
     const manualCandidate: BookCandidate = {
       title: "",
       authors: [],
       isbn13: isbn13Val,
-      isbn10: isbn10Val,
       pageNumber: null,
       description: "",
       coverImage: "",
@@ -295,7 +296,6 @@ export default function AddBookPage() {
     setForm({
       ...EMPTY_FORM,
       isbn13: isbn13Val,
-      isbn10: isbn10Val,
       bookType: "PAPERBACK",
     });
     setSearchError("");
@@ -360,15 +360,11 @@ export default function AddBookPage() {
       return;
     }
 
-    const cleanIsbn13 = form.isbn13.replace(/[^0-9]/g, "");
-    const cleanIsbn10 = form.isbn10.replace(/[^0-9Xx]/g, "");
+    const normalizedIsbn13 = normalizeToIsbn13(form.isbn13.trim());
+    const cleanIsbn13 = normalizedIsbn13.replace(/[^0-9]/g, "");
 
     if (form.isbn13.trim() && cleanIsbn13.length !== 13) {
-      setFormError("ISBN-13 must be 13 digits (or leave blank).");
-      return;
-    }
-    if (form.isbn10.trim() && cleanIsbn10.length !== 10) {
-      setFormError("ISBN-10 must be 10 characters (or leave blank).");
+      setFormError("ISBN must be 13 digits (or leave blank).");
       return;
     }
 
@@ -388,14 +384,10 @@ export default function AddBookPage() {
       .filter(Boolean);
 
     try {
-      const cleanIsbn13 = form.isbn13.replace(/[^0-9]/g, "");
-      const cleanIsbn10 = form.isbn10.replace(/[^0-9Xx]/g, "");
-
       const payload: BookPayload = {
         title: (form.title.trim() || "Untitled Book").slice(0, 200),
         authors: authorList,
-        isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : form.isbn13.trim(),
-        isbn10: cleanIsbn10.length === 10 ? cleanIsbn10 : form.isbn10.trim(),
+        isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : normalizedIsbn13,
         price: form.price != null ? Number(form.price) : null,
         bookType: isEbook
           ? "EBOOK"
@@ -451,7 +443,6 @@ export default function AddBookPage() {
             title: payload.title,
             authors: payload.authors,
             isbn13: payload.isbn13,
-            isbn10: payload.isbn10,
             pageNumber: payload.pageNumber,
             description: payload.description,
             coverImage: payload.coverImage,
@@ -876,29 +867,40 @@ export default function AddBookPage() {
                     />
                   </Field>
 
-                  {/* Editable ISBN-13 */}
-                  <Field label="ISBN-13">
+                  {/* ISBN (Locked from admin editing) */}
+                  <Field
+                    label="ISBN"
+                    locked={isIsbnLocked}
+                    hint={
+                      isIsbnLocked ? "ISBN cannot be modified" : "13 digits"
+                    }
+                  >
                     <input
                       type="text"
+                      readOnly={isIsbnLocked}
                       value={form.isbn13}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, isbn13: e.target.value }))
+                      onChange={(e) => {
+                        if (!isIsbnLocked) {
+                          setForm((prev) => ({
+                            ...prev,
+                            isbn13: e.target.value,
+                          }));
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!isIsbnLocked && form.isbn13.trim()) {
+                          const normalized = normalizeToIsbn13(
+                            form.isbn13.trim(),
+                          );
+                          setForm((prev) => ({ ...prev, isbn13: normalized }));
+                        }
+                      }}
+                      className={
+                        isIsbnLocked
+                          ? `${lockedInputClass} font-mono`
+                          : "field-input py-2.5 text-[14px] font-mono"
                       }
-                      className="field-input py-2.5 text-[14px] font-mono"
                       placeholder="e.g. 9780441172719"
-                    />
-                  </Field>
-
-                  {/* Editable ISBN-10 */}
-                  <Field label="ISBN-10">
-                    <input
-                      type="text"
-                      value={form.isbn10}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, isbn10: e.target.value }))
-                      }
-                      className="field-input py-2.5 text-[14px] font-mono"
-                      placeholder="e.g. 0441172717"
                     />
                   </Field>
 

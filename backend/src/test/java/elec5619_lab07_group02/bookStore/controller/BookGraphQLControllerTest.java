@@ -123,7 +123,7 @@ class BookGraphQLControllerTest {
 	void commentsReturnsCommentsForBook() {
 		BookResponse book = new BookResponse(
 				10L, "Sample Book", List.of("Author"), null, null, null, null, null,
-				null, null, null, 0, null, null, null, List.of(), List.of());
+				null, null, 0, null, null, null, List.of(), List.of());
 
 		BookEdition edition = new BookEdition("Sample Book");
 		org.springframework.test.util.ReflectionTestUtils.setField(edition, "id", 10L);

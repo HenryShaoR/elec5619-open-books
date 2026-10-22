@@ -61,7 +61,7 @@ public class PaymentRepository {
 
     public List<PurchaseHistoryResponse> booksForOrder(long orderId) {
         return jdbc.query("""
-            SELECT e.title, e.isbn10, COALESCE(e.isbn13, '') AS isbn13, o.created_time, ob.actual_price,
+            SELECT e.title, COALESCE(e.isbn13, '') AS isbn13, o.created_time, ob.actual_price,
                    o.order_status, ob.transaction_mode,
                    CASE WHEN ob.transaction_mode = 'borrow'
                         THEN COALESCE(ob.borrow_rent_price, c.rent_price)
@@ -75,7 +75,6 @@ public class PaymentRepository {
             ORDER BY ob.book_id
             """, (rs, row) -> new PurchaseHistoryResponse(
                     rs.getString("title"),
-                    rs.getString("isbn10"),
                     rs.getString("isbn13"),
                     rs.getTimestamp("created_time").toInstant(),
                     rs.getBigDecimal("actual_price"),

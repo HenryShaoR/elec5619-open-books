@@ -77,7 +77,6 @@ class ModelEntitiesTest {
 		BookEdition edition = new BookEdition("Dune");
 		ReflectionTestUtils.setField(edition, "id", 100L);
 
-		edition.setIsbn10("0441172717");
 		edition.setIsbn13("9780441172719");
 		edition.setPrice(new BigDecimal("29.99"));
 		edition.setBookType("PAPERBACK");
@@ -95,7 +94,6 @@ class ModelEntitiesTest {
 
 		assertThat(edition.getId()).isEqualTo(100L);
 		assertThat(edition.getTitle()).isEqualTo("Dune");
-		assertThat(edition.getIsbn10()).isEqualTo("0441172717");
 		assertThat(edition.getIsbn13()).isEqualTo("9780441172719");
 		assertThat(edition.getPrice()).isEqualByComparingTo("29.99");
 		assertThat(edition.getBookType()).isEqualTo("PAPERBACK");

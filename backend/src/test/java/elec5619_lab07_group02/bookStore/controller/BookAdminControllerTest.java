@@ -51,7 +51,7 @@ class BookAdminControllerTest {
 	@Test
 	void searchExternalDelegatesToService() {
 		BookCandidateDto book = new BookCandidateDto(
-				"Dune", List.of("Frank Herbert"), "9780441172719", "0441172717",
+				"Dune", List.of("Frank Herbert"), "9780441172719",
 				896, null, "https://covers.openlibrary.org/b/id/1-L.jpg", "1965", "Chilton", "OpenLibrary");
 		when(bookAdminService.searchCandidates("Dune", 5)).thenReturn(List.of(book));
 
@@ -65,7 +65,7 @@ class BookAdminControllerTest {
 	@Test
 	void lookupByIsbnReturnsBookWhenFound() {
 		BookCandidateDto book = new BookCandidateDto(
-				"Dune", List.of("Frank Herbert"), "9780441172719", "0441172717",
+				"Dune", List.of("Frank Herbert"), "9780441172719",
 				896, null, "https://covers.openlibrary.org/b/id/1-L.jpg", "1965", "Chilton", "OpenLibrary");
 		when(bookAdminService.lookupCandidateByIsbn("9780441172719")).thenReturn(Optional.of(book));
 
@@ -122,7 +122,7 @@ class BookAdminControllerTest {
 				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
 		when(adminAccess.require(request)).thenReturn(admin);
 
-		BookRequest bookReq = new BookRequest("Dune", List.of("Frank Herbert"), "9780441172719", "",
+		BookRequest bookReq = new BookRequest("Dune", List.of("Frank Herbert"), "9780441172719",
 				new BigDecimal("20.00"), "PAPERBACK", 896, "Sci-Fi", "", "", "", List.of());
 		BookEdition created = new BookEdition("Dune");
 		ReflectionTestUtils.setField(created, "id", 1L);
@@ -138,7 +138,7 @@ class BookAdminControllerTest {
 
 	@Test
 	void updateUpdatesEdition() {
-		BookRequest bookReq = new BookRequest("Dune Messiah", List.of("Frank Herbert"), "9780441172719", "",
+		BookRequest bookReq = new BookRequest("Dune Messiah", List.of("Frank Herbert"), "9780441172719",
 				new BigDecimal("25.00"), "PAPERBACK", 300, "Sequel", "", "", "", List.of());
 		BookEdition updated = new BookEdition("Dune Messiah");
 		ReflectionTestUtils.setField(updated, "id", 1L);
