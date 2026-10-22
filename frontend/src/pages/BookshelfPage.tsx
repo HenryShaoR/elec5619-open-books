@@ -16,20 +16,24 @@ export default function BookshelfPage() {
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
   const PAGE_SIZE = 25;
 
+  const [prevPage, setPrevPage] = useState(parsedPage);
   const [books, setBooks] = useState<BookResponse[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  if (parsedPage !== prevPage) {
+    setPrevPage(parsedPage);
+    setLoading(true);
+  }
+
   useEffect(() => {
     if (!user) {
-      setLoading(false);
       return;
     }
 
     let active = true;
-    setLoading(true);
 
     fetchBooksPage({
       orderedOnly: true,
@@ -121,7 +125,8 @@ export default function BookshelfPage() {
             Your bookshelf is empty
           </h2>
           <p className="mt-2 text-sm text-openbook-600 max-w-md">
-            Books you purchase or borrow will appear here with quick access to their details and history.
+            Books you purchase or borrow will appear here with quick access to
+            their details and history.
           </p>
           <Link
             to="/gallery"

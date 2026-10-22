@@ -87,7 +87,8 @@ export default function ShoppingCartPage() {
   const physicalSubtotal = cartBooks
     .filter((item) => item.book.bookType?.toUpperCase() !== "EBOOK")
     .reduce(
-      (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
+      (total, item) =>
+        total + getCartItemPrice(item, item.book) * item.quantity,
       0,
     );
   const shipping = physicalSubtotal > 0 && physicalSubtotal < 50 ? 4.99 : 0;

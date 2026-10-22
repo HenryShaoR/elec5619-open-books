@@ -185,7 +185,9 @@ function BookDetails({ book }: { book: BookResponse }) {
         if (active) setIsOwned(res.owned);
       });
     } else {
-      setIsOwned(false);
+      Promise.resolve().then(() => {
+        if (active) setIsOwned(false);
+      });
     }
     return () => {
       active = false;
@@ -415,9 +417,9 @@ function BookDetails({ book }: { book: BookResponse }) {
       ? Number(book.rating).toFixed(1)
       : comments.length > 0
         ? (
-          comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
-          comments.length
-        ).toFixed(1)
+            comments.reduce((sum, c) => sum + (c.rating || 0), 0) /
+            comments.length
+          ).toFixed(1)
         : "5.0";
 
   const ratingCounts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
@@ -590,7 +592,9 @@ function BookDetails({ book }: { book: BookResponse }) {
                   </div>
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4">
-                    {items.some((item) => String(item.bookId) === String(book.id)) ? (
+                    {items.some(
+                      (item) => String(item.bookId) === String(book.id),
+                    ) ? (
                       <div className="flex items-center gap-3">
                         <span className="chip bg-paper-100 text-openbook-800 border border-openbook-line">
                           1 in cart (eBook)
@@ -650,19 +654,21 @@ function BookDetails({ book }: { book: BookResponse }) {
           <nav className="-mb-px flex space-x-8" aria-label="Tabs">
             <button
               onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${activeTab === "description"
-                ? "border-openbook-600 text-openbook-900"
-                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-                }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+                activeTab === "description"
+                  ? "border-openbook-600 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
             >
               Description
             </button>
             <button
               onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${activeTab === "details"
-                ? "border-openbook-600 text-openbook-900"
-                : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-                }`}
+              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+                activeTab === "details"
+                  ? "border-openbook-600 text-openbook-900"
+                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
+              }`}
             >
               Product Details
             </button>
@@ -782,11 +788,10 @@ function BookDetails({ book }: { book: BookResponse }) {
                 <button
                   type="button"
                   onClick={() => navigate("/login")}
-                  className="btn btn-secondary">
+                  className="btn btn-secondary"
+                >
                   <User className="h-4 w-4" />
-                  <span>
-                    Login to Review
-                  </span>
+                  <span>Login to Review</span>
                 </button>
               </div>
             ) : !book.hasOrdered ? (
@@ -795,27 +800,30 @@ function BookDetails({ book }: { book: BookResponse }) {
                   Review After Order
                 </button>
               </div>
-            ) : (<div className="flex items-center self-start md:self-auto">
-              <button
-                type="button"
-                onClick={() => setShowReviewForm((prev) => !prev)}
-                aria-expanded={showReviewForm}
-                className="btn btn-primary"
-              >
-                <SquarePen className="h-4 w-4" />
-                <span>
-                  {showReviewForm ? "Close Review" : "Write a Review"}
-                </span>
-              </button>
-            </div>)}
+            ) : (
+              <div className="flex items-center self-start md:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewForm((prev) => !prev)}
+                  aria-expanded={showReviewForm}
+                  className="btn btn-primary"
+                >
+                  <SquarePen className="h-4 w-4" />
+                  <span>
+                    {showReviewForm ? "Close Review" : "Write a Review"}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Smooth Slide-out Review Form */}
           <div
-            className={`grid transition-[grid-template-rows,opacity,margin,padding] duration-300 ease-in-out ${showReviewForm
-              ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-openbook-line"
-              : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
-              }`}
+            className={`grid transition-[grid-template-rows,opacity,margin,padding] duration-300 ease-in-out ${
+              showReviewForm
+                ? "grid-rows-[1fr] opacity-100 mt-6 pt-6 border-t border-openbook-line"
+                : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+            }`}
           >
             <div className="overflow-hidden">
               <form
@@ -846,10 +854,11 @@ function BookDetails({ book }: { book: BookResponse }) {
                           aria-label={`Rate ${star} stars`}
                         >
                           <Star
-                            className={`h-6 w-6 transition-colors ${star <= commentRating
-                              ? "fill-gold-400 text-gold-400"
-                              : "fill-transparent text-paper-300 stroke-[1.5]"
-                              }`}
+                            className={`h-6 w-6 transition-colors ${
+                              star <= commentRating
+                                ? "fill-gold-400 text-gold-400"
+                                : "fill-transparent text-paper-300 stroke-[1.5]"
+                            }`}
                           />
                         </button>
                       ))}
@@ -1047,10 +1056,11 @@ function DistributionStars({ count }: { count: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3 w-3 ${i <= count
-            ? "fill-openbook-500 text-openbook-500"
-            : "fill-transparent text-paper-300 stroke-[1.5]"
-            }`}
+          className={`h-3 w-3 ${
+            i <= count
+              ? "fill-openbook-500 text-openbook-500"
+              : "fill-transparent text-paper-300 stroke-[1.5]"
+          }`}
         />
       ))}
     </div>
