@@ -264,9 +264,19 @@ export default function OrderDetailPage() {
                             </span>
                           )}
                           {!book.bookCopyId && (
-                            <span className="chip bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
-                              eBook
-                            </span>
+                            <>
+                              <span className="chip bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
+                                eBook
+                              </span>
+                              {book.editionId && (
+                                <Link
+                                  to={`/read/${book.editionId}`}
+                                  className="btn btn-secondary ml-1 px-2 py-0.5 text-[11px] font-semibold text-openbook-700"
+                                >
+                                  Read eBook
+                                </Link>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>

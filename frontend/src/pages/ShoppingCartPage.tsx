@@ -294,9 +294,12 @@ export default function ShoppingCartPage() {
                       <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end sm:justify-start">
                         <QuantitySelector
                           quantity={quantity}
-                          setQuantity={(q) =>
-                            updateQuantity(id, isEbook ? 1 : q)
-                          }
+                          setQuantity={(q) => {
+                            if (q <= 0) {
+                              return remove(id);
+                            }
+                            updateQuantity(id, isEbook ? 1 : q);
+                          }}
                           maxQuantity={
                             isEbook
                               ? 1

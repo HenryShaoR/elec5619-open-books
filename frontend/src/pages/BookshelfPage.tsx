@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BookMarked } from "lucide-react";
-import { BookCard } from "../components/BookCard";
+import { BookCard, ReadEbookBtn } from "../components/BookCard";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { BackButton } from "../components/BackButton";
@@ -139,7 +139,15 @@ export default function BookshelfPage() {
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard
+                key={book.id}
+                book={book}
+                actionBtn={
+                  book.bookType?.toUpperCase() === "EBOOK" ? (
+                    <ReadEbookBtn editionId={book.id} title={book.title} />
+                  ) : null
+                }
+              />
             ))}
           </div>
 

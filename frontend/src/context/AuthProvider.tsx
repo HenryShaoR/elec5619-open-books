@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     try {
       clear();
+      localStorage.clear();
       await logout();
     } catch {
       // The network call failing does not keep this tab signed in; the cookie

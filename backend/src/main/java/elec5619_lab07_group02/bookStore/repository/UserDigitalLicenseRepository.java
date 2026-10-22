@@ -15,5 +15,7 @@ public interface UserDigitalLicenseRepository extends JpaRepository<UserDigitalL
 
     Optional<UserDigitalLicense> findByUserIdAndEditionId(Long userId, Long editionId);
 
+    Optional<UserDigitalLicense> findByUserIdAndEditionIdAndStatus(Long userId, Long editionId, String status);
+
     List<UserDigitalLicense> findByOrderId(Long orderId);
 }

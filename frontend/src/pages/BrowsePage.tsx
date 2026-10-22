@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookCard } from "../components/BookCard";
+import {
+  BookCard,
+  AddToCartBtn,
+  ReadEbookBtn,
+} from "../components/BookCard.tsx";
 import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import type { SortKey } from "../types/book";
+import { getBookPriceInfo } from "../utils/pricing.ts";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -148,7 +153,31 @@ export default function BrowsePage() {
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {books.map((book) => (
-              <BookCard key={book.id} book={book} />
+              <BookCard
+                key={book.id}
+                book={book}
+                actionBtn={
+                  book.bookType === "EBOOK" && book.hasOrdered ? (
+                    <ReadEbookBtn editionId={book.id} title={book.title} />
+                  ) : (
+                    <AddToCartBtn book={book} />
+                  )
+                }
+                badgeSlot={
+                  <>
+                    {book.bookType && (
+                      <span className="chip absolute top-2.5 left-2.5 bg-black/50 text-white backdrop-blur-xs tracking-wider uppercase text-[10px]">
+                        {book.bookType}
+                      </span>
+                    )}
+                    {getBookPriceInfo(book).isUsed && (
+                      <span className="chip absolute top-2.5 right-2.5 bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
+                        Pre-Owned
+                      </span>
+                    )}
+                  </>
+                }
+              />
             ))}
           </div>
 

@@ -50,6 +50,12 @@ public class UserDigitalLicense {
     @Column(name = "granted_at", nullable = false)
     private Instant grantedAt;
 
+    @Column(name = "last_location", columnDefinition = "text")
+    private String lastLocation;
+
+    @Column(name = "last_read_at")
+    private Instant lastReadAt;
+
     protected UserDigitalLicense() {
         // required by JPA
     }
@@ -103,5 +109,21 @@ public class UserDigitalLicense {
 
     public Instant getGrantedAt() {
         return grantedAt;
+    }
+
+    public String getLastLocation() {
+        return lastLocation;
+    }
+
+    public void setLastLocation(String lastLocation) {
+        this.lastLocation = lastLocation;
+    }
+
+    public Instant getLastReadAt() {
+        return lastReadAt;
+    }
+
+    public void setLastReadAt(Instant lastReadAt) {
+        this.lastReadAt = lastReadAt;
     }
 }

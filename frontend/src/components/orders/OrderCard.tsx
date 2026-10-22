@@ -6,6 +6,7 @@ import {
   groupPurchasedBooks,
   type PurchaseHistoryGroup,
 } from "../../utils/purchaseHistory";
+import { BookCard, ReadEbookBtn } from "../BookCard.tsx";
 
 const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -101,69 +102,43 @@ export function OrderCard({
         ) : (
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {visibleBooks.map((book) => {
-              const bookTargetUrl = book.editionId
-                ? `/gallery/view/${book.editionId}`
-                : undefined;
+              const isBorrow = book.transactionMode === "borrow";
+              const isEbook = !book.bookCopyId;
 
-              const cardContent = (
-                <div className="group flex h-full aspect-[3/4] flex-col justify-between overflow-hidden rounded-xl border border-openbook-line bg-white shadow-2xs transition hover:border-openbook-300">
-                  <div className="relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden bg-paper-100">
-                    {book.coverImage && (
-                      <img
-                        src={book.coverImage}
-                        alt={book.bookTitle}
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display =
-                            "none";
-                        }}
-                      />
-                    )}
+              const badge = isBorrow ? (
+                <span className="chip absolute top-2.5 left-2.5 bg-black/60 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
+                  {returnStatusDisplay === "badge" &&
+                  book.returnedQuantity === book.quantity
+                    ? "Returned"
+                    : "Borrow"}
+                </span>
+              ) : isEbook ? (
+                <span className="chip absolute top-2.5 left-2.5 bg-emerald-700/80 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
+                  eBook
+                </span>
+              ) : null;
 
-                    {book.transactionMode === "borrow" ? (
-                      <span className="chip absolute top-2 left-2 bg-black/60 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
-                        {returnStatusDisplay === "badge" &&
-                        book.returnedQuantity === book.quantity
-                          ? "Returned"
-                          : "Borrow"}
-                      </span>
-                    ) : !book.bookCopyId ? (
-                      <span className="chip absolute top-2 left-2 bg-emerald-700/80 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
-                        eBook
-                      </span>
-                    ) : null}
-                  </div>
+              const action = renderBookAction ? (
+                renderBookAction(book)
+              ) : isEbook && book.editionId ? (
+                <ReadEbookBtn
+                  editionId={book.editionId}
+                  title={book.bookTitle}
+                />
+              ) : null;
 
-                  <div className="flex flex-1 flex-col justify-between p-2.5">
-                    <p
-                      className="line-clamp-2 font-serif text-xs font-bold text-openbook-900 transition-colors group-hover:text-openbook-700"
-                      title={book.bookTitle}
-                    >
-                      {book.bookTitle}
-                    </p>
-                  </div>
-
-                  {renderBookAction && (
-                    <div
-                      className="border-t border-openbook-line/60 bg-paper-50 p-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {renderBookAction(book)}
-                    </div>
-                  )}
-                </div>
-              );
-
-              return bookTargetUrl ? (
-                <Link
+              return (
+                <BookCard
                   key={book.key}
-                  to={bookTargetUrl}
-                  className="block cursor-pointer focus:outline-hidden"
-                >
-                  {cardContent}
-                </Link>
-              ) : (
-                <div key={book.key}>{cardContent}</div>
+                  book={{
+                    id: book.editionId,
+                    title: book.bookTitle,
+                    coverImage: book.coverImage,
+                  }}
+                  minimal
+                  badgeSlot={badge}
+                  actionBtn={action}
+                />
               );
             })}
 

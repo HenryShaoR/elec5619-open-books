@@ -1,11 +1,15 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,21 +18,29 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import elec5619_lab07_group02.bookStore.dto.request.ReadingProgressRequest;
+import elec5619_lab07_group02.bookStore.dto.response.ReadingProgressResponse;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.model.UserDigitalLicense;
+import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.repository.UserDigitalLicenseRepository;
 import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
+import elec5619_lab07_group02.bookStore.service.S3StorageService;
 
 class DigitalBookControllerTest {
 
     private UserDigitalLicenseRepository licenseRepo;
+    private BookEditionRepository editionRepo;
+    private S3StorageService s3StorageService;
     private DigitalBookController controller;
 
     @BeforeEach
     void setUp() {
         licenseRepo = mock(UserDigitalLicenseRepository.class);
-        controller = new DigitalBookController(licenseRepo);
+        editionRepo = mock(BookEditionRepository.class);
+        s3StorageService = mock(S3StorageService.class);
+        controller = new DigitalBookController(licenseRepo, editionRepo, s3StorageService);
     }
 
     @Test
@@ -97,5 +109,85 @@ class DigitalBookControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).containsEntry("owned", false);
+    }
+
+    @Test
+    void getEbookContentReturnsForbiddenWhenNotOwned() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        when(licenseRepo.existsByUserIdAndEditionIdAndStatus(10L, 101L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(false);
+
+        ResponseEntity<byte[]> response = controller.getEbookContent(101L, request);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void getEbookContentStreamsBytesWhenAuthorized() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        when(licenseRepo.existsByUserIdAndEditionIdAndStatus(10L, 101L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(true);
+
+        BookEdition edition = new BookEdition("Test eBook");
+        edition.setBookType("EBOOK");
+        edition.setUrl("ebooks/test.epub");
+        when(editionRepo.findById(101L)).thenReturn(Optional.of(edition));
+
+        byte[] sampleEpub = "fake-epub-bytes".getBytes();
+        when(s3StorageService.getObject("ebooks/test.epub"))
+                .thenReturn(Optional.of(new S3StorageService.StoredObject(sampleEpub, "application/epub+zip")));
+
+        ResponseEntity<byte[]> response = controller.getEbookContent(101L, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getContentType().toString()).isEqualTo("application/epub+zip");
+        assertThat(response.getBody()).isEqualTo(sampleEpub);
+    }
+
+    @Test
+    void getProgressReturnsSavedLocation() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        User user = new User("reader@example.com", "hash", "salt", "reader");
+        BookEdition edition = new BookEdition("Test eBook");
+        UserDigitalLicense license = new UserDigitalLicense(user, edition, 1L, "EBOOK");
+        license.setLastLocation("epubcfi(/6/4[chap01]!/4/2)");
+        license.setLastReadAt(Instant.now());
+
+        when(licenseRepo.findByUserIdAndEditionIdAndStatus(10L, 101L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(Optional.of(license));
+
+        ResponseEntity<ReadingProgressResponse> response = controller.getProgress(101L, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().location()).isEqualTo("epubcfi(/6/4[chap01]!/4/2)");
+    }
+
+    @Test
+    void updateProgressSavesLocation() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        User user = new User("reader@example.com", "hash", "salt", "reader");
+        BookEdition edition = new BookEdition("Test eBook");
+        UserDigitalLicense license = new UserDigitalLicense(user, edition, 1L, "EBOOK");
+
+        when(licenseRepo.findByUserIdAndEditionIdAndStatus(10L, 101L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(Optional.of(license));
+
+        ResponseEntity<Void> response = controller.updateProgress(
+                101L,
+                new ReadingProgressRequest("epubcfi(/6/6[chap02]!/4/2)"),
+                request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(license.getLastLocation()).isEqualTo("epubcfi(/6/6[chap02]!/4/2)");
+        assertThat(license.getLastReadAt()).isNotNull();
+        verify(licenseRepo).save(license);
     }
 }
