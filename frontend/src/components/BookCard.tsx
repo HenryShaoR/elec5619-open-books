@@ -8,9 +8,14 @@ import type { BookResponse } from "../types/book.ts";
 
 export function AddToCartBtn({ book }: { book: BookCardItem }) {
   const { add, items } = useCart();
-  const selection = getDefaultCartSelection(book);
+  const selection = getDefaultCartSelection({
+    ...book,
+    price: book.price ?? null,
+  });
   const canAdd =
-    selection != null && remainingStock(items, String(book.id), selection) > 0;
+    selection != null &&
+    book.id != null &&
+    remainingStock(items, String(book.id), selection) > 0;
 
   return (
     <button
@@ -19,7 +24,7 @@ export function AddToCartBtn({ book }: { book: BookCardItem }) {
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!canAdd) return;
+        if (!canAdd || book.id == null) return;
         add(String(book.id), selection);
       }}
       aria-label={`Add ${book.title} to cart`}
@@ -30,7 +35,10 @@ export function AddToCartBtn({ book }: { book: BookCardItem }) {
   );
 }
 
-export function ReadEbookBtn({ editionId, title }: {
+export function ReadEbookBtn({
+  editionId,
+  title,
+}: {
   editionId: string | number;
   title?: string;
 }) {
@@ -53,9 +61,9 @@ export function ReadEbookBtn({ editionId, title }: {
 }
 
 export interface BookCardItem extends PriceableBook {
-  price: BookResponse["price"];
+  price?: BookResponse["price"];
   availableCopies?: BookResponse["availableCopies"];
-  id: string | number;
+  id?: string | number | null;
   title: string;
   author?: string;
   authors?: string[];
@@ -70,52 +78,39 @@ export interface BookCardProps {
   book: BookCardItem;
   minimal?: boolean;
   actionBtn?: ReactNode;
+  badgeSlot?: ReactNode;
+  className?: string;
 }
 
 export function BookCard({
   book,
   minimal = false,
   actionBtn,
+  badgeSlot,
+  className,
 }: BookCardProps) {
   const authorsText = book.authors?.length
     ? book.authors.join(", ")
-    : book.author || "Unknown Author";
+    : book.author || "";
 
-  const priceInfo = getBookPriceInfo(book);
-
-  return (
-    <Link
-      to={`/gallery/view/${book.id}`}
-      className="surface-card group flex flex-col justify-between overflow-hidden transition-shadow duration-200 hover:shadow-pop hover:border-openbook-300 cursor-pointer h-full"
-    >
+  const cardContent = (
+    <>
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-paper-100 flex items-center justify-center shrink-0 border-b border-openbook-line/60">
-        <>
-          <img
-            src={book.coverImage ?? ""}
-            alt={book.title}
-            className="h-full w-full object-cover"
-            onError={(e) => {
-              (e.currentTarget as HTMLElement).style.display = "none";
-            }}
-          />
-          {/* Subtle spine depth on left edge */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/20 to-transparent"
-          />
-        </>
+        <img
+          src={book.coverImage ?? ""}
+          alt={book.title}
+          className="h-full w-full object-cover"
+          onError={(e) => {
+            (e.currentTarget as HTMLElement).style.display = "none";
+          }}
+        />
+        {/* Subtle spine depth on left edge */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/20 to-transparent"
+        />
 
-        {book.bookType && (
-          <span className="chip absolute top-2.5 left-2.5 bg-black/50 text-white backdrop-blur-xs tracking-wider uppercase text-[10px]">
-            {book.bookType}
-          </span>
-        )}
-
-        {priceInfo.isUsed && (
-          <span className="chip absolute top-2.5 right-2.5 bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
-            Pre-Owned
-          </span>
-        )}
+        {badgeSlot}
       </div>
 
       <div className="flex flex-1 flex-col p-4">
@@ -126,9 +121,11 @@ export function BookCard({
           >
             {book.title}
           </h3>
-          <p className="mt-1 text-xs text-openbook-600 line-clamp-1">
-            {authorsText}
-          </p>
+          {authorsText ? (
+            <p className="mt-1 text-xs text-openbook-600 line-clamp-1">
+              {authorsText}
+            </p>
+          ) : null}
         </div>
 
         {!minimal && (
@@ -137,14 +134,36 @@ export function BookCard({
               <StarRating rating={book.rating ?? 5.0} />
               <div className="mt-1.5 flex items-center gap-1.5">
                 <p className="font-['Times_New_Roman',serif] text-base font-bold text-openbook-900 tabular-nums">
-                  {priceInfo.displayPrice}
+                  {getBookPriceInfo(book).displayPrice}
                 </p>
               </div>
             </div>
             {actionBtn}
           </div>
         )}
+        {minimal && actionBtn && (
+          <div
+            className="mt-auto border-t border-openbook-line/60 pt-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {actionBtn}
+          </div>
+        )}
       </div>
-    </Link>
+    </>
   );
+
+  const cardClassName = `surface-card group flex flex-col justify-between overflow-hidden transition-shadow duration-200 hover:shadow-pop hover:border-openbook-300 h-full ${
+    book.id ? "cursor-pointer" : ""
+  } ${className ?? ""}`;
+
+  if (book.id) {
+    return (
+      <Link to={`/gallery/view/${book.id}`} className={cardClassName}>
+        {cardContent}
+      </Link>
+    );
+  }
+
+  return <div className={cardClassName}>{cardContent}</div>;
 }

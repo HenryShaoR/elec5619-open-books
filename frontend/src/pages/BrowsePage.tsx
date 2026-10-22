@@ -6,6 +6,7 @@ import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import type { SortKey } from "../types/book";
+import { getBookPriceInfo } from "../utils/pricing.ts";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -152,6 +153,20 @@ export default function BrowsePage() {
                 key={book.id}
                 book={book}
                 actionBtn={<AddToCartBtn book={book} />}
+                badgeSlot={
+                  <>
+                    {book.bookType && (
+                      <span className="chip absolute top-2.5 left-2.5 bg-black/50 text-white backdrop-blur-xs tracking-wider uppercase text-[10px]">
+                        {book.bookType}
+                      </span>
+                    )}
+                    {getBookPriceInfo(book).isUsed && (
+                      <span className="chip absolute top-2.5 right-2.5 bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
+                        Pre-Owned
+                      </span>
+                    )}
+                  </>
+                }
               />
             ))}
           </div>
