@@ -13,17 +13,31 @@ import elec5619_lab07_group02.bookStore.model.Orders;
 import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
 import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 
+import java.util.ArrayList;
+import elec5619_lab07_group02.bookStore.model.OrderDigitalItem;
+import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
+
 @Service
 public class PurchaseService {
 
     private final OrderBooksRepository orderBooksRepository;
     private final OrdersRepository ordersRepository;
+    private final OrderDigitalItemRepository orderDigitalItemRepository;
 
     public PurchaseService(
             OrderBooksRepository orderBooksRepository,
             OrdersRepository ordersRepository) {
+        this(orderBooksRepository, ordersRepository, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PurchaseService(
+            OrderBooksRepository orderBooksRepository,
+            OrdersRepository ordersRepository,
+            OrderDigitalItemRepository orderDigitalItemRepository) {
         this.orderBooksRepository = orderBooksRepository;
         this.ordersRepository = ordersRepository;
+        this.orderDigitalItemRepository = orderDigitalItemRepository;
     }
 
     public List<OrderBooks> getPurchaseHistory(Long buyerId) {
@@ -46,25 +60,47 @@ public class PurchaseService {
     }
 
     private PurchaseOrderResponse toOrderResponse(Orders order) {
-        List<PurchaseHistoryResponse> books =
-                orderBooksRepository.findByOrder_Id(order.getId())
-                        .stream()
-                        .map(orderBook -> new PurchaseHistoryResponse(
-                                orderBook.getBookCopy().getEdition().getTitle(),
-                                orderBook.getBookCopy().getEdition().getIsbn13(),
-                                order.getCreatedTime(),
-                                orderBook.getActualPrice(),
-                                order.getOrderStatus().name(),
-                                orderBook.getTransactionMode(),
-                                "borrow".equals(orderBook.getTransactionMode())
-                                        ? (orderBook.getBorrowRentPrice() != null
-                                            ? orderBook.getBorrowRentPrice() : orderBook.getBookCopy().getRentPrice()) : null,
-                                orderBook.getBookCopy().getId(),
-                                orderBook.getReturnTime(),
-                                orderBook.getBookCopy().getEdition().getId(),
-                                orderBook.getBookCopy().getEdition().getCoverImage()
-                        ))
-                        .toList();
+        List<PurchaseHistoryResponse> books = new ArrayList<>();
+
+        if (orderBooksRepository != null) {
+            books.addAll(orderBooksRepository.findByOrder_Id(order.getId())
+                    .stream()
+                    .map(orderBook -> new PurchaseHistoryResponse(
+                            orderBook.getBookCopy().getEdition().getTitle(),
+                            orderBook.getBookCopy().getEdition().getIsbn13(),
+                            order.getCreatedTime(),
+                            orderBook.getActualPrice(),
+                            order.getOrderStatus().name(),
+                            orderBook.getTransactionMode(),
+                            "borrow".equals(orderBook.getTransactionMode())
+                                    ? (orderBook.getBorrowRentPrice() != null
+                                        ? orderBook.getBorrowRentPrice() : orderBook.getBookCopy().getRentPrice()) : null,
+                            orderBook.getBookCopy().getId(),
+                            orderBook.getReturnTime(),
+                            orderBook.getBookCopy().getEdition().getId(),
+                            orderBook.getBookCopy().getEdition().getCoverImage()
+                    ))
+                    .toList());
+        }
+
+        if (orderDigitalItemRepository != null) {
+            books.addAll(orderDigitalItemRepository.findByOrderId(order.getId())
+                    .stream()
+                    .map(digitalItem -> new PurchaseHistoryResponse(
+                            digitalItem.getEdition().getTitle(),
+                            digitalItem.getEdition().getIsbn13(),
+                            order.getCreatedTime(),
+                            digitalItem.getActualPrice(),
+                            order.getOrderStatus().name(),
+                            "buy",
+                            null,
+                            null,
+                            null,
+                            digitalItem.getEdition().getId(),
+                            digitalItem.getEdition().getCoverImage()
+                    ))
+                    .toList());
+        }
 
         return new PurchaseOrderResponse(
                 order.getId(),

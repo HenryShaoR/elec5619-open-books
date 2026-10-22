@@ -59,3 +59,25 @@ export async function uploadEbook(
     );
   return payload as BookResponse;
 }
+
+export async function checkEbookEntitlement(
+  editionId: number,
+): Promise<{ owned: boolean }> {
+  try {
+    return await send<{ owned: boolean }>(
+      "GET",
+      `/api/ebooks/${editionId}/entitlement`,
+    );
+  } catch {
+    return { owned: false };
+  }
+}
+
+export async function getUserEbookEntitlements(): Promise<number[]> {
+  try {
+    return await send<number[]>("GET", "/api/ebooks/entitlements");
+  } catch {
+    return [];
+  }
+}
+

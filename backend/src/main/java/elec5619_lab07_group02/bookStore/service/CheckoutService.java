@@ -8,7 +8,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,15 +27,34 @@ public class CheckoutService {
     private final OrderBooksRepository books;
     private final UserRepository users;
     private final PaymentRepository paymentRepository;
+    private final BookEditionRepository editions;
+    private final OrderDigitalItemRepository orderDigitalItems;
+    private final UserDigitalLicenseRepository userDigitalLicenses;
     private final String frontendBase;
     private final boolean live;
 
-    public CheckoutService(BookCopyRepository copies, OrdersRepository orders, OrderBooksRepository books,
-            UserRepository users, PaymentRepository paymentRepository,
+    @org.springframework.beans.factory.annotation.Autowired
+    public CheckoutService(
+            BookCopyRepository copies,
+            OrdersRepository orders,
+            OrderBooksRepository books,
+            UserRepository users,
+            PaymentRepository paymentRepository,
+            BookEditionRepository editions,
+            OrderDigitalItemRepository orderDigitalItems,
+            UserDigitalLicenseRepository userDigitalLicenses,
             @Value("${app.frontend-base-url:http://localhost:5173}") String frontendBase,
             @Value("${app.stripe.livemode:false}") boolean live) {
-        this.copies = copies; this.orders = orders; this.books = books; this.users = users;
-        this.paymentRepository = paymentRepository; this.frontendBase = frontendBase; this.live = live;
+        this.copies = copies;
+        this.orders = orders;
+        this.books = books;
+        this.users = users;
+        this.paymentRepository = paymentRepository;
+        this.editions = editions;
+        this.orderDigitalItems = orderDigitalItems;
+        this.userDigitalLicenses = userDigitalLicenses;
+        this.frontendBase = frontendBase;
+        this.live = live;
     }
 
     /** Commit inventory and monetary snapshots before making any external call. */
@@ -49,53 +71,115 @@ public class CheckoutService {
         UUID existing = paymentRepository.existing(buyerId, key, hash);
         if (existing != null) return existing;
 
-        // Lock all candidate copies once, in a globally consistent order across cart lines.
-        List<BookCopy> candidates = copies.findAvailableForUpdate(request.items().stream()
-                .map(CheckoutRequest.CheckoutItem::editionId).distinct().sorted().toList());
+        List<Long> allEditionIds = request.items().stream()
+                .map(CheckoutRequest.CheckoutItem::editionId).distinct().sorted().toList();
+        Map<Long, BookEdition> editionMap = editions.findAllById(allEditionIds).stream()
+                .collect(Collectors.toMap(BookEdition::getId, Function.identity()));
+        for (Long eid : allEditionIds) {
+            if (!editionMap.containsKey(eid)) {
+                throw new IllegalArgumentException("Book edition not found: " + eid);
+            }
+        }
+
+        var physicalItems = new ArrayList<CheckoutRequest.CheckoutItem>();
+        var digitalItems = new ArrayList<CheckoutRequest.CheckoutItem>();
+
+        for (var item : request.items()) {
+            BookEdition ed = editionMap.get(item.editionId());
+            boolean isEbook = "EBOOK".equalsIgnoreCase(ed.getBookType());
+            if (isEbook) {
+                if (!"buy".equals(item.mode())) {
+                    throw new IllegalArgumentException("eBooks cannot be borrowed");
+                }
+                if (item.quantity() != 1) {
+                    throw new IllegalArgumentException("eBooks can only be purchased with a quantity of 1");
+                }
+                if (ed.getPrice() == null || ed.getPrice().compareTo(item.unitPrice()) != 0) {
+                    throw new IllegalArgumentException("Price has changed for eBook: " + ed.getTitle());
+                }
+                if (userDigitalLicenses != null && userDigitalLicenses.existsByUserIdAndEditionIdAndStatus(buyerId, ed.getId(), UserDigitalLicense.STATUS_ACTIVE)) {
+                    throw new IllegalArgumentException("You already own the eBook: " + ed.getTitle());
+                }
+                digitalItems.add(item);
+            } else {
+                physicalItems.add(item);
+            }
+        }
+
         var selected = new ArrayList<BookCopy>();
         var modes = new ArrayList<String>();
         var prices = new ArrayList<BigDecimal>();
         var selectedIds = new HashSet<Long>();
-        BigDecimal subtotal = BigDecimal.ZERO;
-        for (var item : request.items()) {
-            var valid = candidates.stream().filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
-                    .filter(c -> c.getEdition().getId().equals(item.editionId()) && c.isNew() == item.isNew())
-                    .filter(c -> !selectedIds.contains(c.getId()))
-                    .filter(c -> !"borrow".equals(item.mode()) || c.getRentPrice() != null)
-                    .filter(c -> {
-                        BigDecimal price = c.getBuyPrice();
-                        // Borrowing requires the full book price upfront, just like buying.
-                        // The client price selects a listing tier; the database supplies the amount charged.
-                        return price != null && price.signum() >= 0 && price.compareTo(item.unitPrice()) == 0;
-                    }).toList();
-            if (valid.size() < item.quantity()) throw new IllegalArgumentException("Insufficient stock or changed price for edition " + item.editionId());
-            for (int i = 0; i < item.quantity(); i++) {
-                BookCopy copy = valid.get(i);
-                BigDecimal price = copy.getBuyPrice();
-                selected.add(copy); selectedIds.add(copy.getId()); modes.add(item.mode()); prices.add(price);
-                subtotal = subtotal.add(price);
+        BigDecimal physicalSubtotal = BigDecimal.ZERO;
+
+        if (!physicalItems.isEmpty()) {
+            List<BookCopy> candidates = copies.findAvailableForUpdate(physicalItems.stream()
+                    .map(CheckoutRequest.CheckoutItem::editionId).distinct().sorted().toList());
+            for (var item : physicalItems) {
+                var valid = candidates.stream().filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
+                        .filter(c -> c.getEdition().getId().equals(item.editionId()) && c.isNew() == item.isNew())
+                        .filter(c -> !selectedIds.contains(c.getId()))
+                        .filter(c -> !"borrow".equals(item.mode()) || c.getRentPrice() != null)
+                        .filter(c -> {
+                            BigDecimal price = c.getBuyPrice();
+                            return price != null && price.signum() >= 0 && price.compareTo(item.unitPrice()) == 0;
+                        }).toList();
+                if (valid.size() < item.quantity()) {
+                    throw new IllegalArgumentException("Insufficient stock or changed price for edition " + item.editionId());
+                }
+                for (int i = 0; i < item.quantity(); i++) {
+                    BookCopy copy = valid.get(i);
+                    BigDecimal price = copy.getBuyPrice();
+                    selected.add(copy); selectedIds.add(copy.getId()); modes.add(item.mode()); prices.add(price);
+                    physicalSubtotal = physicalSubtotal.add(price);
+                }
             }
         }
-        BigDecimal shipping = subtotal.signum() > 0 && subtotal.compareTo(new BigDecimal("50.00")) < 0
+
+        BigDecimal digitalSubtotal = BigDecimal.ZERO;
+        for (var item : digitalItems) {
+            BookEdition ed = editionMap.get(item.editionId());
+            digitalSubtotal = digitalSubtotal.add(ed.getPrice());
+        }
+
+        BigDecimal subtotal = physicalSubtotal.add(digitalSubtotal);
+        BigDecimal shipping = physicalSubtotal.signum() > 0 && physicalSubtotal.compareTo(new BigDecimal("50.00")) < 0
                 ? new BigDecimal("4.99") : BigDecimal.ZERO;
         BigDecimal tax = subtotal.multiply(new BigDecimal("0.08")).setScale(2, RoundingMode.HALF_UP);
         BigDecimal total = subtotal.add(shipping).add(tax).setScale(2, RoundingMode.UNNECESSARY);
-        if (total.compareTo(new BigDecimal("0.50")) < 0 || total.compareTo(new BigDecimal("999999.99")) > 0)
+        if (total.compareTo(new BigDecimal("0.50")) < 0 || total.compareTo(new BigDecimal("999999.99")) > 0) {
             throw new IllegalArgumentException("Order total must be between AUD 0.50 and 999,999.99");
-        Orders order = orders.saveAndFlush(new Orders(buyer, total, Orders.Status.PENDING));
-        var lines = new ArrayList<OrderBooks>();
-        for (int i = 0; i < selected.size(); i++) {
-            var line = new OrderBooks(order, selected.get(i), prices.get(i));
-            line.setTransactionMode(modes.get(i));
-            if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
-            lines.add(line);
-            selected.get(i).setStatus("borrow".equals(modes.get(i)) ? BookCopy.Status.RENTED : BookCopy.Status.SOLD);
         }
-        books.saveAll(lines);
-        copies.saveAll(selected);
+
+        Orders order = orders.saveAndFlush(new Orders(buyer, total, Orders.Status.PENDING));
+
+        if (!selected.isEmpty()) {
+            var lines = new ArrayList<OrderBooks>();
+            for (int i = 0; i < selected.size(); i++) {
+                var line = new OrderBooks(order, selected.get(i), prices.get(i));
+                line.setTransactionMode(modes.get(i));
+                if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
+                lines.add(line);
+                selected.get(i).setStatus("borrow".equals(modes.get(i)) ? BookCopy.Status.RENTED : BookCopy.Status.SOLD);
+            }
+            books.saveAll(lines);
+            copies.saveAll(selected);
+        }
+
+        if (!digitalItems.isEmpty() && orderDigitalItems != null) {
+            var digitalLines = new ArrayList<OrderDigitalItem>();
+            for (var item : digitalItems) {
+                BookEdition ed = editionMap.get(item.editionId());
+                digitalLines.add(new OrderDigitalItem(order, ed, ed.getPrice(), ed.getBookType()));
+            }
+            orderDigitalItems.saveAll(digitalLines);
+        }
+
         return paymentRepository.create(order.getId(), key, hash, cents(subtotal), cents(shipping), cents(tax), live, frontendBase);
     }
+
     private static long cents(BigDecimal amount) { return amount.movePointRight(2).longValueExact(); }
+
     private static void validate(CheckoutRequest request) {
         if (request == null || request.items() == null || request.items().isEmpty() || request.items().size() > 100)
             throw new IllegalArgumentException("Cart must contain 1–100 lines");
@@ -110,6 +194,7 @@ public class CheckoutService {
         }
         if (count > 100) throw new IllegalArgumentException("A checkout supports at most 100 copies");
     }
+
     private static String fingerprint(CheckoutRequest request) {
         String value = request.items().stream().map(i -> i.editionId() + ":" + i.isNew() + ":" + i.mode() + ":"
                 + i.quantity() + ":" + i.unitPrice().stripTrailingZeros().toPlainString()).sorted().reduce("", (a, b) -> a + "|" + b);

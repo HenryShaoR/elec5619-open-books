@@ -82,4 +82,42 @@ class PurchaseServiceTest {
 
         verifyNoInteractions(books);
     }
+
+    @Test
+    void includesDigitalItemsInOrderResponse() {
+        User buyer = new User("reader@example.com", "hash", "salt", "reader");
+        BookEdition ebook = new BookEdition("Ender's Game");
+        ebook.setIsbn13("9780812550702");
+        ReflectionTestUtils.setField(ebook, "id", 205L);
+        ebook.setBookType("EBOOK");
+        ebook.setPrice(new BigDecimal("12.99"));
+
+        Orders order = new Orders(buyer, new BigDecimal("14.03"), Orders.Status.PAID);
+        ReflectionTestUtils.setField(order, "id", 75L);
+        ReflectionTestUtils.setField(order, "createdTime", Instant.now());
+
+        elec5619_lab07_group02.bookStore.model.OrderDigitalItem digitalItem =
+                new elec5619_lab07_group02.bookStore.model.OrderDigitalItem(order, ebook, new BigDecimal("12.99"), "EBOOK");
+
+        elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository digitalRepo =
+                org.mockito.Mockito.mock(elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository.class);
+
+        when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
+        when(books.findByOrder_Id(75L)).thenReturn(List.of());
+        when(digitalRepo.findByOrderId(75L)).thenReturn(List.of(digitalItem));
+
+        var service = new PurchaseService(books, orders, digitalRepo);
+        var history = service.getPurchaseOrders(1L);
+
+        assertThat(history).hasSize(1);
+        var orderResponse = history.getFirst();
+        assertThat(orderResponse.books()).hasSize(1);
+        var bookItem = orderResponse.books().getFirst();
+        assertThat(bookItem.bookTitle()).isEqualTo("Ender's Game");
+        assertThat(bookItem.isbn13()).isEqualTo("9780812550702");
+        assertThat(bookItem.paymentAmount()).isEqualByComparingTo("12.99");
+        assertThat(bookItem.transactionMode()).isEqualTo("buy");
+        assertThat(bookItem.editionId()).isEqualTo(205L);
+        assertThat(bookItem.bookCopyId()).isNull();
+    }
 }

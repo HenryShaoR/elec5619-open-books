@@ -4,8 +4,21 @@ import { getBookPriceInfo } from "./pricing";
 import { groupAvailableCopies } from "./copies";
 
 export function getDefaultCartSelection(
-  book: Pick<BookResponse, "price" | "availableCopies">,
+  book: Pick<BookResponse, "price" | "availableCopies"> & {
+    bookType?: string | null;
+  },
 ): CartSelection | undefined {
+  if (book.bookType?.toUpperCase() === "EBOOK") {
+    return book.price != null
+      ? {
+          isNew: false,
+          buyPrice: Number(book.price),
+          rentPrice: null,
+          mode: "buy",
+          stock: 1,
+        }
+      : undefined;
+  }
   const price = getBookPriceInfo(book);
   const group = groupAvailableCopies(book.availableCopies).find(
     (copy) =>

@@ -263,6 +263,11 @@ export default function OrderDetailPage() {
                               Borrow
                             </span>
                           )}
+                          {!book.bookCopyId && (
+                            <span className="chip bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
+                              eBook
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-4 text-right tabular-nums text-xs font-semibold text-openbook-800">
