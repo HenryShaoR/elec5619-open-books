@@ -55,7 +55,7 @@ export function ReadEbookBtn({
       aria-label={title ? `Read ${title}` : "Read eBook"}
       className="btn btn-primary px-2.5 py-1 text-xs font-semibold"
     >
-      Read eBook
+      Read
     </button>
   );
 }

@@ -198,7 +198,7 @@ public class S3StorageService {
 			return Optional.empty();
 		}
 
-		String targetKey = key.startsWith("covers/") ? key : "covers/" + key;
+		String targetKey = (key.startsWith("covers/") || key.startsWith("ebooks/")) ? key : "covers/" + key;
 		try {
 			GetObjectRequest request = GetObjectRequest.builder()
 					.bucket(bucketName)

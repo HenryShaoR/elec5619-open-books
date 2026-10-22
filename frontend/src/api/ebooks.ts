@@ -80,3 +80,63 @@ export async function getUserEbookEntitlements(): Promise<number[]> {
     return [];
   }
 }
+
+export function getEbookContentUrl(editionId: number | string): string {
+  return `/api/ebooks/${editionId}/content`;
+}
+
+export async function fetchEbookContent(
+  editionId: number | string,
+): Promise<ArrayBuffer> {
+  let response: Response;
+  try {
+    response = await fetch(getEbookContentUrl(editionId), {
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Is the backend running?");
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new ApiError(401, "Please sign in to read this eBook.");
+    }
+    if (response.status === 403) {
+      throw new ApiError(403, "You do not own an active license for this eBook.");
+    }
+    if (response.status === 404) {
+      throw new ApiError(404, "This eBook file is currently unavailable in storage.");
+    }
+    throw new ApiError(response.status, "Failed to load eBook content.");
+  }
+
+  return response.arrayBuffer();
+}
+
+export interface EbookProgressResponse {
+  location: string | null;
+  lastReadAt: string | null;
+}
+
+export async function getEbookProgress(
+  editionId: number | string,
+): Promise<EbookProgressResponse> {
+  try {
+    return await send<EbookProgressResponse>(
+      "GET",
+      `/api/ebooks/${editionId}/progress`,
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return { location: null, lastReadAt: null };
+    }
+    throw err;
+  }
+}
+
+export async function saveEbookProgress(
+  editionId: number | string,
+  location: string,
+): Promise<void> {
+  await send<void>("PUT", `/api/ebooks/${editionId}/progress`, { location });
+}
