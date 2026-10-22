@@ -90,7 +90,7 @@ public class BookReturnRepository {
                 r.bookPrice(), r.rentPrice(), r.weeks(), r.refundCents(), r.currency(), r.chargeId(), r.status());
         jdbc.update("UPDATE order_books SET return_time = ? WHERE order_id = ? AND book_id = ?",
                 Timestamp.from(r.returnedAt()), r.orderId(), r.bookCopyId());
-        jdbc.update("UPDATE book_copies SET available = true WHERE copy_id = ?", r.bookCopyId());
+        jdbc.update("UPDATE book_copies SET status = 'AVAILABLE' WHERE copy_id = ?", r.bookCopyId());
     }
 
     public List<ReturnRefund> claimRefunds() {

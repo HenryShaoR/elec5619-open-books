@@ -1,14 +1,4 @@
-import type { Book, Category } from "../types/book";
-
-export const CATEGORIES: Category[] = [
-  "Fiction",
-  "Non-fiction",
-  "Mystery",
-  "Sci-Fi",
-  "History",
-  "Biography",
-  "Self-Help",
-];
+import type { Book } from "../types/book";
 
 export const BOOKS: Book[] = [
   {

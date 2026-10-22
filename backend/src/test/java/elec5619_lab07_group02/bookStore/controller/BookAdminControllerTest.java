@@ -148,7 +148,7 @@ class BookAdminControllerTest {
 	@Test
 	void listCopiesReturnsAdminCopiesForEdition() {
 		AdminCopyResponse copy = new AdminCopyResponse(1L, 10L, "Dune", "9780441172719", true,
-				new BigDecimal("25.00"), null, true, "admin@bookstore.com");
+				new BigDecimal("25.00"), null, "AVAILABLE", "admin@bookstore.com");
 		when(bookAdminService.listCopiesForEdition(eq(10L), eq(1L), any(Pageable.class)))
 				.thenReturn(new PageImpl<>(List.of(copy)));
 

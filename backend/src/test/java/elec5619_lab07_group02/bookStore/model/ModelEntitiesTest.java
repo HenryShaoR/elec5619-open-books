@@ -132,10 +132,10 @@ class ModelEntitiesTest {
 		assertThat(copy.isNew()).isTrue();
 		assertThat(copy.getBuyPrice()).isEqualByComparingTo("25.00");
 		assertThat(copy.getRentPrice()).isEqualByComparingTo("5.00");
-		assertThat(copy.isAvailable()).isTrue();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
 
-		copy.setAvailable(false);
-		assertThat(copy.isAvailable()).isFalse();
+		copy.setStatus(BookCopy.Status.REMOVED);
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.REMOVED);
 
 		copy.setNew(false);
 		assertThat(copy.isNew()).isFalse();
@@ -159,7 +159,7 @@ class ModelEntitiesTest {
 		assertThat(copy.getCreatedAt()).isEqualTo(created);
 
 		BookCopy empty = new BookCopy();
-		assertThat(empty.isAvailable()).isTrue();
+		assertThat(empty.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
 	}
 
 	@Test

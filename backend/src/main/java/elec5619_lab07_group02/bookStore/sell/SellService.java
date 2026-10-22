@@ -88,7 +88,10 @@ public class SellService {
 		if (!copy.getUploadedBy().getId().equals(sellerId)) {
 			throw SellException.notOwner();
 		}
-		copy.setAvailable(false);
+		if (copy.getStatus() == BookCopy.Status.SOLD || copy.getStatus() == BookCopy.Status.RENTED) {
+			throw SellException.listingUnavailable();
+		}
+		copy.setStatus(BookCopy.Status.REMOVED);
 	}
 
 	private BookCandidateDto findCandidate(String isbn) {

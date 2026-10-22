@@ -130,7 +130,7 @@ class PaymentIntegrationTest {
         assertThatThrownBy(() -> checkout.reserve(1L, cart("0.01"), "request-123"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(count("orders")).isZero();
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isTrue();
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("AVAILABLE");
     }
     @Test void duplicateAndReorderedEventsCannotFulfillTwiceOrReleasePaidStock() {
         UUID id = reserve();
@@ -142,7 +142,7 @@ class PaymentIntegrationTest {
         payments.apply(expired, null);
         assertThat(paymentRepository.get(id).status()).isEqualTo("SUCCEEDED");
         assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("SOLD");
         assertThat(count("payment_refunds")).isZero();
     }
     @Test void additionalSuccessfulSessionCreatesOneDurableRefundWithoutChangingAcceptedPayment() {
@@ -170,7 +170,7 @@ class PaymentIntegrationTest {
         payments.apply(new StripeGateway.Checkout("cs_first", null, "expired", "unpaid", a.amount(), "aud", false, null,
                 "1", id.toString(), a.expiresAt().getEpochSecond(), "1", "payment", null, null), null);
         assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("CANCELLED");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isTrue();
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("AVAILABLE");
         payments.apply(session(id, "cs_first", true), null);
         assertThat(paymentRepository.get(id).status()).isEqualTo("REFUND_PENDING");
         assertThat(count("payment_refunds")).isEqualTo(1);
@@ -274,12 +274,12 @@ class PaymentIntegrationTest {
         var result = paymentRepository.get(id);
         if ("PAID".equals(result.orderStatus())) {
             assertThat(result.status()).isEqualTo("SUCCEEDED");
-            assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
+            assertThat(string("SELECT status FROM book_copies")).isEqualTo("SOLD");
             assertThat(count("payment_refunds")).isZero();
         } else {
             assertThat(result.orderStatus()).isEqualTo("CANCELLED");
             assertThat(result.status()).isEqualTo("REFUND_PENDING");
-            assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isTrue();
+            assertThat(string("SELECT status FROM book_copies")).isEqualTo("AVAILABLE");
             assertThat(count("payment_refunds")).isEqualTo(1);
         }
     }
@@ -297,7 +297,7 @@ class PaymentIntegrationTest {
 
         assertThat(result.paymentStatus()).isEqualTo("SUCCEEDED");
         assertThat(result.orderStatus()).isEqualTo("PAID");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("SOLD");
         verify(stripe, never()).expire(any());
         // A later webhook and another page visit reuse the confirmed payment.
         payments.apply(session(id, "cs_first", true), null);
@@ -326,7 +326,7 @@ class PaymentIntegrationTest {
                 .thenReturn(session(id, "cs_first", true));
         long orderId = paymentRepository.get(id).orderId();
         assertThat(payments.status(1L, orderId).orderStatus()).isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies", Boolean.class)).isFalse();
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("SOLD");
         jdbc.update("UPDATE payment_attempts SET next_status_refresh_at = now() - INTERVAL '1 second'");
         assertThat(payments.status(1L, orderId).orderStatus()).isEqualTo("PAID");
         assertThat(count("orders")).isEqualTo(1);
@@ -531,7 +531,7 @@ class PaymentIntegrationTest {
         assertThat(result.paymentStatus()).isEqualTo("EXPIRED");
         assertThat(result.books()).hasSize(1);
         assertThat(result.books().getFirst().bookTitle()).isEqualTo("Dune");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+        assertThat(string("SELECT status FROM book_copies WHERE copy_id = 1")).isEqualTo("AVAILABLE");
         assertThatThrownBy(() -> payments.cancel(1L, orderId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Only pending orders can be cancelled");
@@ -559,7 +559,7 @@ class PaymentIntegrationTest {
         var repeated = bookReturns.confirm(orderId, 2, request);
         assertThat(repeated.books().getFirst().returnId()).isEqualTo(first.books().getFirst().returnId());
         assertThat(count("book_returns")).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+        assertThat(string("SELECT status FROM book_copies WHERE copy_id = 1")).isEqualTo("AVAILABLE");
         assertThat(jdbc.queryForObject("SELECT return_time IS NOT NULL FROM order_books WHERE book_id = 1", Boolean.class)).isTrue();
         assertThat(string("SELECT order_status FROM orders")).isEqualTo("PAID");
         assertThat(string("SELECT status FROM orders")).isEqualTo("SUCCEEDED");
@@ -602,7 +602,7 @@ class PaymentIntegrationTest {
         bookReturns.confirm(orderId, 2, request);
         checkout.reserve(1L, cart("20.00"), "second-checkout-123");
         bookReturns.confirm(orderId, 2, request);
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isFalse();
+        assertThat(string("SELECT status FROM book_copies WHERE copy_id = 1")).isEqualTo("SOLD");
         assertThat(count("book_returns")).isEqualTo(1);
     }
 
@@ -620,10 +620,10 @@ class PaymentIntegrationTest {
                 new BookReturnRequest(List.of(1L, 2L), new BigDecimal("30.00"))))
                 .hasMessageContaining("Only borrowed books");
         assertThat(count("book_returns")).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM book_copies WHERE available = false", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM book_copies WHERE status <> 'AVAILABLE'", Long.class)).isEqualTo(2);
         var result = bookReturns.confirm(orderId, 2, new BookReturnRequest(List.of(1L), new BigDecimal("15.00")));
         assertThat(result.totalRefundAmount()).isEqualByComparingTo("15.00");
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 2", Boolean.class)).isFalse();
+        assertThat(string("SELECT status FROM book_copies WHERE copy_id = 2")).isEqualTo("SOLD");
     }
 
     @Test void fullyConsumedDepositRecordsZeroRefundWithoutProviderWork() {
@@ -633,7 +633,7 @@ class PaymentIntegrationTest {
         var result = bookReturns.confirm(orderId, 2, new BookReturnRequest(List.of(1L), BigDecimal.ZERO));
         assertThat(result.books().getFirst().refundStatus()).isEqualTo("NO_REFUND");
         assertThat(returnRepository.claimRefunds()).isEmpty();
-        assertThat(jdbc.queryForObject("SELECT available FROM book_copies WHERE copy_id = 1", Boolean.class)).isTrue();
+        assertThat(string("SELECT status FROM book_copies WHERE copy_id = 1")).isEqualTo("AVAILABLE");
     }
 
 }

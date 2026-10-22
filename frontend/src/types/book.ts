@@ -64,12 +64,15 @@ export interface PageResponse<T> {
   hasMore?: boolean;
 }
 
+export type BookCopyStatus = "AVAILABLE" | "REMOVED" | "SOLD" | "RENTED";
+
 export interface UpdateCopiesPayload {
   copyIds: number[];
   isNew?: boolean;
   buyPrice?: number | null;
   rentPrice?: number | null;
   canBorrow?: boolean;
+  status?: "AVAILABLE" | "REMOVED";
 }
 
 export interface BatchDeleteCopiesPayload {
@@ -84,7 +87,7 @@ export interface AdminCopyResponse {
   isNew: boolean;
   buyPrice: number | null;
   rentPrice: number | null;
-  available: boolean;
+  status: BookCopyStatus;
   uploadedByEmail: string;
 }
 

@@ -69,6 +69,9 @@ export default function BookCopiesPage() {
   const [addAmount, setAddAmount] = useState<number>(1);
 
   // Batch Update Form State
+  const [updateStatus, setUpdateStatus] = useState<
+    "keep" | "AVAILABLE" | "REMOVED"
+  >("keep");
   const [updateCondition, setUpdateCondition] = useState<
     "keep" | "new" | "used"
   >("keep");
@@ -134,36 +137,39 @@ export default function BookCopiesPage() {
     };
   }, [editionId, page, copyIdFilter, refreshTrigger, book]);
 
-  // Available copies on current page that can be selected
-  const availableCopiesOnPage = useMemo(
-    () => copies.filter((c) => c.available),
+  // Copies on current page that can be selected (AVAILABLE or REMOVED)
+  const isCopySelectable = (c: AdminCopyResponse) =>
+    c.status === "AVAILABLE" || c.status === "REMOVED";
+
+  const selectableCopiesOnPage = useMemo(
+    () => copies.filter(isCopySelectable),
     [copies],
   );
 
   const isAllSelected =
-    availableCopiesOnPage.length > 0 &&
-    availableCopiesOnPage.every((c) => selectedIds.includes(c.id));
+    selectableCopiesOnPage.length > 0 &&
+    selectableCopiesOnPage.every((c) => selectedIds.includes(c.id));
 
   const isSomeSelected =
-    availableCopiesOnPage.some((c) => selectedIds.includes(c.id)) &&
+    selectableCopiesOnPage.some((c) => selectedIds.includes(c.id)) &&
     !isAllSelected;
 
   const handleSelectAll = () => {
     if (isAllSelected) {
       // Unselect current page's copies
       setSelectedIds((prev) =>
-        prev.filter((id) => !availableCopiesOnPage.some((c) => c.id === id)),
+        prev.filter((id) => !selectableCopiesOnPage.some((c) => c.id === id)),
       );
     } else {
-      // Add all available on current page
+      // Add all selectable on current page
       const currentIds = new Set(selectedIds);
-      availableCopiesOnPage.forEach((c) => currentIds.add(c.id));
+      selectableCopiesOnPage.forEach((c) => currentIds.add(c.id));
       setSelectedIds(Array.from(currentIds));
     }
   };
 
-  const handleToggleRow = (copyId: number, available: boolean) => {
-    if (!available) return;
+  const handleToggleRow = (copyId: number, selectable: boolean) => {
+    if (!selectable) return;
     setSelectedIds((prev) =>
       prev.includes(copyId)
         ? prev.filter((id) => id !== copyId)
@@ -243,6 +249,10 @@ export default function BookCopiesPage() {
       copyIds: selectedIds,
     };
 
+    if (updateStatus !== "keep") {
+      payload.status = updateStatus;
+    }
+
     if (updateCondition !== "keep") {
       payload.isNew = updateCondition === "new";
     }
@@ -277,6 +287,7 @@ export default function BookCopiesPage() {
       setShowUpdateModal(false);
       setSelectedIds([]);
       // Reset update fields
+      setUpdateStatus("keep");
       setUpdateCondition("keep");
       setUpdateBuyPrice("");
       setUpdateBorrowing("keep");
@@ -609,12 +620,13 @@ export default function BookCopiesPage() {
                 <tbody className="divide-y divide-openbook-line/50">
                   {copies.map((copy) => {
                     const isSelected = selectedIds.includes(copy.id);
+                    const selectable = isCopySelectable(copy);
                     return (
                       <tr
                         key={copy.id}
-                        onClick={() => handleToggleRow(copy.id, copy.available)}
+                        onClick={() => handleToggleRow(copy.id, selectable)}
                         className={`transition-colors ${
-                          copy.available
+                          selectable
                             ? isSelected
                               ? "bg-openbook-50/80 cursor-pointer"
                               : "hover:bg-openbook-50/40 cursor-pointer"
@@ -629,12 +641,12 @@ export default function BookCopiesPage() {
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            disabled={!copy.available}
+                            disabled={!selectable}
                             onChange={() =>
-                              handleToggleRow(copy.id, copy.available)
+                              handleToggleRow(copy.id, selectable)
                             }
                             title={
-                              !copy.available
+                              !selectable
                                 ? "Sold or rented copies cannot be selected"
                                 : ""
                             }
@@ -680,14 +692,25 @@ export default function BookCopiesPage() {
 
                         {/* Status */}
                         <td className="px-3 py-3.5 text-center">
-                          {copy.available ? (
+                          {copy.status === "AVAILABLE" ? (
                             <span className="chip bg-emerald-50 border border-emerald-200 text-emerald-800 gap-1">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                               Available
                             </span>
+                          ) : copy.status === "REMOVED" ? (
+                            <span className="chip bg-red-50 border border-red-200 text-red-700 gap-1">
+                              <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                              Removed
+                            </span>
+                          ) : copy.status === "RENTED" ? (
+                            <span className="chip bg-sky-50 border border-sky-200 text-sky-800 gap-1">
+                              <span className="h-1.5 w-1.5 rounded-full bg-sky-600" />
+                              Rented
+                            </span>
                           ) : (
                             <span className="chip bg-paper-100 border border-openbook-line text-openbook-600 gap-1">
-                              Sold / Rented
+                              <span className="h-1.5 w-1.5 rounded-full bg-openbook-400" />
+                              Sold
                             </span>
                           )}
                         </td>
@@ -892,6 +915,48 @@ export default function BookCopiesPage() {
             )}
 
             <form onSubmit={handleUpdateSubmit} className="space-y-4">
+              {/* Status */}
+              <div>
+                <label className="block text-xs font-semibold text-openbook-700 mb-1">
+                  Status
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUpdateStatus("keep")}
+                    className={`cursor-pointer rounded-xl border py-2 text-xs font-semibold transition ${
+                      updateStatus === "keep"
+                        ? "border-openbook-600 bg-openbook-50 text-openbook-900"
+                        : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"
+                    }`}
+                  >
+                    Keep Current
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUpdateStatus("AVAILABLE")}
+                    className={`cursor-pointer rounded-xl border py-2 text-xs font-semibold transition ${
+                      updateStatus === "AVAILABLE"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+                        : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"
+                    }`}
+                  >
+                    Available
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUpdateStatus("REMOVED")}
+                    className={`cursor-pointer rounded-xl border py-2 text-xs font-semibold transition ${
+                      updateStatus === "REMOVED"
+                        ? "border-red-500 bg-red-50 text-red-800"
+                        : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"
+                    }`}
+                  >
+                    Removed
+                  </button>
+                </div>
+              </div>
+
               {/* Condition */}
               <div>
                 <label className="block text-xs font-semibold text-openbook-700 mb-1">

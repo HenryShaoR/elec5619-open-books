@@ -239,7 +239,7 @@ public class PaymentRepository {
             (SELECT book_id FROM order_books WHERE order_id = ?) ORDER BY copy_id FOR UPDATE
             """, a.orderId());
         jdbc.update("""
-            UPDATE book_copies SET available = true WHERE copy_id IN
+            UPDATE book_copies SET status = 'AVAILABLE' WHERE copy_id IN
             (SELECT book_id FROM order_books WHERE order_id = ?)
             """, a.orderId());
         jdbc.update("UPDATE orders SET order_status = 'CANCELLED' WHERE order_id = ? AND order_status = 'PENDING'", a.orderId());

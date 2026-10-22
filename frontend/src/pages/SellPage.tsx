@@ -115,7 +115,7 @@ export default function SellPage() {
       await withdrawListing(id);
       setListings((current) =>
         current.map((listing) =>
-          listing.id === id ? { ...listing, available: false } : listing,
+          listing.id === id ? { ...listing, status: "REMOVED" } : listing,
         ),
       );
       setNotice("The listing is no longer visible in the store.");
@@ -289,7 +289,8 @@ export default function SellPage() {
               </h2>
             </div>
             <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
-              {listings.filter((item) => item.available).length} active
+              {listings.filter((item) => item.status === "AVAILABLE").length}{" "}
+              active
             </span>
           </div>
 
@@ -339,14 +340,24 @@ export default function SellPage() {
                     <div className="mt-2 flex items-center justify-between">
                       <span
                         className={`chip text-[10px] ${
-                          listing.available
+                          listing.status === "AVAILABLE"
                             ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : "bg-paper-100 text-openbook-500 border border-openbook-line"
+                            : listing.status === "REMOVED"
+                              ? "bg-red-50 text-red-700 border border-red-200"
+                              : listing.status === "RENTED"
+                                ? "bg-sky-50 text-sky-800 border border-sky-200"
+                                : "bg-paper-100 text-openbook-600 border border-openbook-line"
                         }`}
                       >
-                        {listing.available ? "Active" : "Inactive"}
+                        {listing.status === "AVAILABLE"
+                          ? "Available"
+                          : listing.status === "REMOVED"
+                            ? "Removed"
+                            : listing.status === "RENTED"
+                              ? "Rented"
+                              : "Sold"}
                       </span>
-                      {listing.available && (
+                      {listing.status === "AVAILABLE" && (
                         <button
                           type="button"
                           onClick={() => setConfirmId(listing.id)}

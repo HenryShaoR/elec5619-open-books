@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import elec5619_lab07_group02.bookStore.model.Author;
+import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 
 /** A catalogue entry as returned to the client. */
@@ -45,7 +46,7 @@ public record BookResponse(
 		if (edition.getCopies() != null) {
 			// Group by isNew, buyPrice, rentPrice, and whether it's uploaded by ADMIN
 			Map<String, Long> groupedCopies = edition.getCopies().stream()
-					.filter(c -> c.isAvailable())
+					.filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
 					.collect(Collectors.groupingBy(
 							c -> c.isNew() + "|" + c.getBuyPrice() + "|" + c.getRentPrice() + "|" + 
 								 (c.getUploadedBy() != null && c.getUploadedBy().getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN),

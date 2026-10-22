@@ -1,4 +1,5 @@
 import { send } from "./auth";
+import type { BookCopyStatus } from "../types/book";
 
 export interface SellCandidate {
   title: string;
@@ -22,7 +23,7 @@ export interface SellListing {
   coverImage: string | null;
   price: number;
   isNew: boolean;
-  available: boolean;
+  status: BookCopyStatus;
   createdAt: string;
 }
 

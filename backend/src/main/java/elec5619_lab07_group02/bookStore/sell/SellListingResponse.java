@@ -14,7 +14,7 @@ public record SellListingResponse(
 		String coverImage,
 		BigDecimal price,
 		boolean isNew,
-		boolean available,
+		String status,
 		Instant createdAt) {
 
 	public static SellListingResponse from(BookCopy copy) {
@@ -27,7 +27,7 @@ public record SellListingResponse(
 				copy.getEdition().getCoverImage(),
 				copy.getBuyPrice(),
 				copy.isNew(),
-				copy.isAvailable(),
+				copy.getStatus() != null ? copy.getStatus().name() : BookCopy.Status.AVAILABLE.name(),
 				copy.getCreatedAt());
 	}
 }

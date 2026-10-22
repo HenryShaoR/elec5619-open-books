@@ -132,7 +132,7 @@ class SellServiceTest {
 		assertThatThrownBy(() -> service.withdraw(7L, 20L))
 				.isInstanceOf(SellException.class)
 				.hasMessageContaining("your own listings");
-		assertThat(copy.isAvailable()).isTrue();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
 	}
 
 	@Test
@@ -142,7 +142,7 @@ class SellServiceTest {
 
 		service.withdraw(7L, 21L);
 
-		assertThat(copy.isAvailable()).isFalse();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.REMOVED);
 	}
 
 	private static BookEdition edition() {
