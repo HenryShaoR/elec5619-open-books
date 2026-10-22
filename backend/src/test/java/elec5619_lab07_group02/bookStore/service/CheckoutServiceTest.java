@@ -3,6 +3,7 @@ package elec5619_lab07_group02.bookStore.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,9 +28,15 @@ import elec5619_lab07_group02.bookStore.model.OrderBooks;
 import elec5619_lab07_group02.bookStore.model.OrderBooksId;
 import elec5619_lab07_group02.bookStore.model.Orders;
 import elec5619_lab07_group02.bookStore.model.User;
+import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.OrderDigitalItem;
+import elec5619_lab07_group02.bookStore.model.UserDigitalLicense;
 import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
+import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
+import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
 import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
+import elec5619_lab07_group02.bookStore.repository.UserDigitalLicenseRepository;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,25 +47,32 @@ class CheckoutServiceTest {
     @Mock private OrderBooksRepository books;
     @Mock private UserRepository users;
     @Mock private elec5619_lab07_group02.bookStore.repository.PaymentRepository paymentRepository;
+    @Mock private BookEditionRepository editions;
+    @Mock private OrderDigitalItemRepository orderDigitalItems;
+    @Mock private UserDigitalLicenseRepository userDigitalLicenses;
     @Captor private ArgumentCaptor<List<OrderBooks>> savedBooks;
+    @Captor private ArgumentCaptor<List<OrderDigitalItem>> savedDigitalItems;
 
     private CheckoutService service;
     private User buyer;
+    private BookEdition edition;
     private BookCopy first;
     private BookCopy second;
 
     @BeforeEach
     void setUp() {
-        service = new CheckoutService(copies, orders, books, users, paymentRepository, "http://localhost:5173", false);
+        service = new CheckoutService(copies, orders, books, users, paymentRepository, editions, orderDigitalItems, userDigitalLicenses, "http://localhost:5173", false);
         buyer = new User("reader@example.com", "hash", "salt", "reader");
-        BookEdition edition = new BookEdition("Dune");
+        edition = new BookEdition("Dune");
         ReflectionTestUtils.setField(edition, "id", 100L);
+        edition.setBookType("PAPERBACK");
         first = new BookCopy(edition, buyer, true, new BigDecimal("20.00"), new BigDecimal("5.00"));
         second = new BookCopy(edition, buyer, true, new BigDecimal("20.00"), new BigDecimal("5.00"));
         ReflectionTestUtils.setField(first, "id", 10L);
         ReflectionTestUtils.setField(second, "id", 11L);
-        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(buyer));
-        when(copies.findAvailableForUpdate(List.of(100L))).thenReturn(List.of(first, second));
+        lenient().when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(buyer));
+        lenient().when(copies.findAvailableForUpdate(List.of(100L))).thenReturn(List.of(first, second));
+        lenient().when(editions.findAllById(any())).thenReturn(List.of(edition));
     }
 
     @Test
@@ -158,5 +172,92 @@ class CheckoutServiceTest {
         verify(books, never()).saveAll(any());
         assertThat(first.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
         assertThat(second.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
+    }
+
+    @Test
+    void digitalEbookCheckoutCalculatesZeroShippingAndSavesDigitalLine() {
+        BookEdition ebookEdition = new BookEdition("Digital Fortress");
+        ReflectionTestUtils.setField(ebookEdition, "id", 200L);
+        ebookEdition.setBookType("EBOOK");
+        ebookEdition.setPrice(new BigDecimal("15.00"));
+
+        when(editions.findAllById(List.of(200L))).thenReturn(List.of(ebookEdition));
+        when(orders.saveAndFlush(any(Orders.class))).thenAnswer(invocation -> {
+            Orders order = invocation.getArgument(0);
+            ReflectionTestUtils.setField(order, "id", 60L);
+            return order;
+        });
+
+        service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(200L, false, 1, "buy", new BigDecimal("15.00"))
+        )), "ebook-key-1");
+
+        // Subtotal: 15.00 (1500 cents), Shipping: 0.00 (0 cents), Tax: 1.20 (120 cents), Total: 16.20 (1620 cents)
+        verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(60L), org.mockito.ArgumentMatchers.eq("ebook-key-1"),
+                any(), org.mockito.ArgumentMatchers.eq(1500L), org.mockito.ArgumentMatchers.eq(0L),
+                org.mockito.ArgumentMatchers.eq(120L), org.mockito.ArgumentMatchers.eq(false), any());
+
+        verify(orderDigitalItems).saveAll(savedDigitalItems.capture());
+        List<OrderDigitalItem> digitalSaved = savedDigitalItems.getValue();
+        assertThat(digitalSaved).hasSize(1);
+        assertThat(digitalSaved.get(0).getEdition().getId()).isEqualTo(200L);
+        assertThat(digitalSaved.get(0).getActualPrice()).isEqualByComparingTo("15.00");
+        verify(books, never()).saveAll(any());
+        verify(copies, never()).saveAll(any());
+    }
+
+    @Test
+    void digitalEbookDuplicatePurchaseIsBlockedWhenUserAlreadyOwnsLicense() {
+        BookEdition ebookEdition = new BookEdition("Digital Fortress");
+        ReflectionTestUtils.setField(ebookEdition, "id", 200L);
+        ebookEdition.setBookType("EBOOK");
+        ebookEdition.setPrice(new BigDecimal("15.00"));
+
+        when(editions.findAllById(List.of(200L))).thenReturn(List.of(ebookEdition));
+        when(userDigitalLicenses.existsByUserIdAndEditionIdAndStatus(1L, 200L, UserDigitalLicense.STATUS_ACTIVE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(200L, false, 1, "buy", new BigDecimal("15.00"))
+        )), "ebook-key-dup"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("You already own the eBook");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void digitalEbookCannotBeBorrowed() {
+        BookEdition ebookEdition = new BookEdition("Digital Fortress");
+        ReflectionTestUtils.setField(ebookEdition, "id", 200L);
+        ebookEdition.setBookType("EBOOK");
+        ebookEdition.setPrice(new BigDecimal("15.00"));
+
+        when(editions.findAllById(List.of(200L))).thenReturn(List.of(ebookEdition));
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(200L, false, 1, "borrow", new BigDecimal("15.00"))
+        )), "ebook-key-borrow"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("eBooks cannot be borrowed");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void digitalEbookCannotHaveQuantityGreaterThanOne() {
+        BookEdition ebookEdition = new BookEdition("Digital Fortress");
+        ReflectionTestUtils.setField(ebookEdition, "id", 200L);
+        ebookEdition.setBookType("EBOOK");
+        ebookEdition.setPrice(new BigDecimal("15.00"));
+
+        when(editions.findAllById(List.of(200L))).thenReturn(List.of(ebookEdition));
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(200L, false, 2, "buy", new BigDecimal("15.00"))
+        )), "ebook-key-qty"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("quantity of 1");
+
+        verify(orders, never()).saveAndFlush(any());
     }
 }

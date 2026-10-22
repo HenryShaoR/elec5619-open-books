@@ -120,14 +120,18 @@ export function OrderCard({
                       />
                     )}
 
-                    {book.transactionMode === "borrow" && (
+                    {book.transactionMode === "borrow" ? (
                       <span className="chip absolute top-2 left-2 bg-black/60 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
                         {returnStatusDisplay === "badge" &&
                         book.returnedQuantity === book.quantity
                           ? "Returned"
                           : "Borrow"}
                       </span>
-                    )}
+                    ) : !book.bookCopyId ? (
+                      <span className="chip absolute top-2 left-2 bg-emerald-700/80 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
+                        eBook
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-2.5">

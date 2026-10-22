@@ -84,7 +84,13 @@ export default function ShoppingCartPage() {
     (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
     0,
   );
-  const shipping = subtotal > 0 && subtotal < 50 ? 4.99 : 0;
+  const physicalSubtotal = cartBooks
+    .filter((item) => item.book.bookType?.toUpperCase() !== "EBOOK")
+    .reduce(
+      (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
+      0,
+    );
+  const shipping = physicalSubtotal > 0 && physicalSubtotal < 50 ? 4.99 : 0;
   const tax = Math.round(subtotal * 0.08 * 100) / 100;
   const total = subtotal + shipping + tax;
 
@@ -186,6 +192,7 @@ export default function ShoppingCartPage() {
                 const priceInfo = getBookPriceInfo(book);
                 const itemPrice = getCartItemPrice(item, book);
                 const isBorrow = selection?.mode === "borrow";
+                const isEbook = book.bookType?.toUpperCase() === "EBOOK";
 
                 return (
                   <article
@@ -234,19 +241,23 @@ export default function ShoppingCartPage() {
                       </p>
                       {selection && (
                         <p className="mt-2 text-xs font-semibold text-openbook-700">
-                          {isBorrow ? "Borrow" : "Buy"} ·{" "}
-                          {selection.isNew ? "Brand New" : "Pre-Owned"}
+                          {isEbook
+                            ? "Digital eBook · Buy"
+                            : `${isBorrow ? "Borrow" : "Buy"} · ${
+                                selection.isNew ? "Brand New" : "Pre-Owned"
+                              }`}
                         </p>
                       )}
                       <div className="mt-3 flex items-center gap-2">
                         <p className="font-serif text-lg font-bold text-openbook-900 tabular-nums">
                           {currency.format(itemPrice)}
                         </p>
-                        {(selection ? !selection.isNew : priceInfo.isUsed) && (
-                          <span className="chip bg-gold-100 text-gold-600 uppercase text-[10px]">
-                            Pre-Owned
-                          </span>
-                        )}
+                        {!isEbook &&
+                          (selection ? !selection.isNew : priceInfo.isUsed) && (
+                            <span className="chip bg-gold-100 text-gold-600 uppercase text-[10px]">
+                              Pre-Owned
+                            </span>
+                          )}
                       </div>
                       {isBorrow && (
                         <p className="mt-2 text-xs text-openbook-600">
@@ -282,13 +293,17 @@ export default function ShoppingCartPage() {
                       <div className="flex items-center justify-between gap-5 sm:flex-col sm:items-end sm:justify-start">
                         <QuantitySelector
                           quantity={quantity}
-                          setQuantity={(q) => updateQuantity(id, q)}
+                          setQuantity={(q) =>
+                            updateQuantity(id, isEbook ? 1 : q)
+                          }
                           maxQuantity={
-                            book.availableCopies?.find(
-                              (c) =>
-                                c.isNew === selection?.isNew &&
-                                c.buyPrice === priceInfo.price,
-                            )?.amount
+                            isEbook
+                              ? 1
+                              : book.availableCopies?.find(
+                                  (c) =>
+                                    c.isNew === selection?.isNew &&
+                                    c.buyPrice === priceInfo.price,
+                                )?.amount
                           }
                         />
 

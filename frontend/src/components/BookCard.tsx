@@ -94,22 +94,20 @@ export function BookCard({
                 </p>
               </div>
             </div>
-            {book.bookType?.toUpperCase() !== "EBOOK" && (
-              <button
-                type="button"
-                disabled={!canAdd}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (!canAdd) return;
-                  add(String(book.id), selection);
-                }}
-                aria-label={`Add ${book.title} to cart`}
-                className="btn btn-secondary px-2.5 py-1 text-xs font-semibold text-openbook-700 hover:border-openbook-600 hover:bg-openbook-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                + Cart
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!canAdd}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!canAdd) return;
+                add(String(book.id), selection);
+              }}
+              aria-label={`Add ${book.title} to cart`}
+              className="btn btn-secondary px-2.5 py-1 text-xs font-semibold text-openbook-700 hover:border-openbook-600 hover:bg-openbook-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              + Cart
+            </button>
           </div>
         )}
       </div>

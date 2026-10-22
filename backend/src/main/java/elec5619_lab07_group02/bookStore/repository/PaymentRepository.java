@@ -72,7 +72,16 @@ public class PaymentRepository {
             JOIN book_copies c ON c.copy_id = ob.book_id
             JOIN book_edition e ON e.edition_id = c.edition_id
             WHERE ob.order_id = ?
-            ORDER BY ob.book_id
+            UNION ALL
+            SELECT e.title, COALESCE(e.isbn13, '') AS isbn13, o.created_time, odi.actual_price,
+                   o.order_status, 'buy' AS transaction_mode,
+                   NULL AS rent_price,
+                   NULL AS copy_id, NULL AS return_time, e.edition_id, e.cover_image
+            FROM order_digital_items odi
+            JOIN orders o ON o.order_id = odi.order_id
+            JOIN book_edition e ON e.edition_id = odi.edition_id
+            WHERE odi.order_id = ?
+            ORDER BY edition_id
             """, (rs, row) -> new PurchaseHistoryResponse(
                     rs.getString("title"),
                     rs.getString("isbn13"),
@@ -81,11 +90,11 @@ public class PaymentRepository {
                     rs.getString("order_status"),
                     rs.getString("transaction_mode"),
                     rs.getBigDecimal("rent_price"),
-                    rs.getLong("copy_id"),
+                    rs.getObject("copy_id", Long.class),
                     rs.getTimestamp("return_time") != null ? rs.getTimestamp("return_time").toInstant() : null,
                     rs.getObject("edition_id", Long.class),
                     rs.getString("cover_image")
-            ), orderId);
+            ), orderId, orderId);
     }
 
     public CheckoutResponse legacyOrder(long orderId, long buyerId) {
@@ -229,6 +238,14 @@ public class PaymentRepository {
         jdbc.update(
                 "UPDATE orders SET order_status = 'PAID', status = 'SUCCEEDED' WHERE order_id = ?",
                 a.orderId());
+        jdbc.update("""
+                INSERT INTO user_digital_licenses (user_id, edition_id, order_id, format, status, granted_at)
+                SELECT o.user_id, odi.edition_id, odi.order_id, odi.format, 'ACTIVE', now()
+                FROM order_digital_items odi
+                JOIN orders o ON o.order_id = odi.order_id
+                WHERE odi.order_id = ?
+                ON CONFLICT (user_id, edition_id) DO UPDATE SET status = 'ACTIVE', order_id = EXCLUDED.order_id, granted_at = now()
+                """, a.orderId());
     }
 
     public void cancelAndRelease(Attempt a) {
@@ -242,6 +259,7 @@ public class PaymentRepository {
             (SELECT book_id FROM order_books WHERE order_id = ?)
             """, a.orderId());
         jdbc.update("UPDATE orders SET order_status = 'CANCELLED' WHERE order_id = ? AND order_status = 'PENDING'", a.orderId());
+        jdbc.update("UPDATE user_digital_licenses SET status = 'REVOKED' WHERE order_id = ?", a.orderId());
         state(a.id(), "EXPIRED");
     }
 
@@ -329,6 +347,10 @@ public class PaymentRepository {
                 UPDATE orders SET status = 'REFUNDED' WHERE payment_id = ? AND status = 'REFUND_PENDING'
                 AND EXISTS (SELECT 1 FROM payment_attempts WHERE id = ? AND session_id = ?)
                 """, r.attemptId().toString(), r.attemptId(), r.sessionId());
+            jdbc.update("""
+                UPDATE user_digital_licenses SET status = 'REVOKED'
+                WHERE order_id = (SELECT order_id FROM payment_attempts WHERE id = ?)
+                """, r.attemptId());
         }
     }
 

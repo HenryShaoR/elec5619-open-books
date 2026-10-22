@@ -9,7 +9,7 @@ import {
   deleteComment,
   type BookResponse,
 } from "../api/books";
-import { matchesSelection } from "../utils/cart";
+import { matchesSelection, getDefaultCartSelection } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 import type { CartSelection } from "../context/cartContext";
 import { useCart } from "../hooks/useCart";
@@ -17,6 +17,7 @@ import { useAuth } from "../hooks/useAuth";
 import { BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
+import { checkEbookEntitlement } from "../api/ebooks";
 import {
   Star,
   SquarePen,
@@ -25,7 +26,7 @@ import {
   BookX,
   MessageSquare,
   ArrowRight,
-  Info,
+  CheckCircle,
 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton.tsx";
@@ -170,8 +171,23 @@ function BookDetails({ book }: { book: BookResponse }) {
   );
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [isOwned, setIsOwned] = useState(false);
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (book.bookType?.toUpperCase() === "EBOOK" && user) {
+      checkEbookEntitlement(book.id).then((res) => {
+        if (active) setIsOwned(res.owned);
+      });
+    } else {
+      setIsOwned(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, [book.id, book.bookType, user]);
 
   useEffect(() => {
     if (!book.comments) {
@@ -545,21 +561,61 @@ function BookDetails({ book }: { book: BookResponse }) {
                 )}
               </div>
               {book.bookType?.toUpperCase() === "EBOOK" ? (
-                <div className="mt-5 flex gap-3 rounded-xl border border-openbook-line bg-openbook-50 p-4 text-sm text-openbook-800">
-                  <Info
-                    aria-hidden="true"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-openbook-500"
-                  />
-                  <div>
-                    {book.price != null && (
-                      <p>Buy: ${Number(book.price).toFixed(2)}</p>
-                    )}
-                    <p className="mt-2">
-                      eBook checkout and access will be available after the
-                      order module is connected.
-                    </p>
+                isOwned ? (
+                  <div className="mt-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+                    <CheckCircle
+                      aria-hidden="true"
+                      className="h-5 w-5 shrink-0 text-emerald-600"
+                    />
+                    <div>
+                      <p className="font-semibold text-sm">
+                        You already own this eBook
+                      </p>
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        Purchased digital edition.
+                      </p>
+                    </div>
+                    <span className="ml-auto chip bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold text-xs">
+                      Owned
+                    </span>
                   </div>
-                </div>
+                ) : (
+                  <div className="mt-5 flex flex-wrap items-center gap-4">
+                    {items.some((item) => String(item.bookId) === String(book.id)) ? (
+                      <div className="flex items-center gap-3">
+                        <span className="chip bg-paper-100 text-openbook-800 border border-openbook-line">
+                          1 in cart (eBook)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cartItem = items.find(
+                              (item) => String(item.bookId) === String(book.id),
+                            );
+                            if (cartItem) remove(cartItem.id);
+                          }}
+                          className="text-xs font-semibold text-red-600 hover:text-red-700 underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const selection = getDefaultCartSelection(book);
+                          if (selection) add(String(book.id), selection);
+                        }}
+                        disabled={book.price == null}
+                        className="btn btn-primary px-6 py-2.5 text-sm font-semibold"
+                      >
+                        {book.price == null
+                          ? "Unavailable"
+                          : "Add to shopping cart"}
+                      </button>
+                    )}
+                  </div>
+                )
               ) : (
                 <div className="mt-5 flex flex-wrap items-center gap-4">
                   <QuantitySelector
