@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
-import ePub, { Book, Rendition, type NavItem } from "epubjs";
+import ePub, {
+  Book,
+  Rendition,
+  type NavItem,
+  type Location,
+  type Contents,
+} from "epubjs";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -20,6 +26,7 @@ import {
   getEbookProgress,
   saveEbookProgress,
 } from "../api/ebooks";
+import { ApiError } from "../api/auth";
 import { useAuth } from "../hooks/useAuth";
 
 type ThemeMode = "light" | "sepia" | "dark";
@@ -40,7 +47,8 @@ const THEME_STYLES: Record<
     pageBg: "bg-paper-50",
     readerBg: "#ffffff",
     textColor: "#18181b",
-    toolbarBg: "bg-white/95 backdrop-blur-md text-openbook-900 border-openbook-line",
+    toolbarBg:
+      "bg-white/95 backdrop-blur-md text-openbook-900 border-openbook-line",
     border: "border-openbook-line",
     buttonHover: "hover:bg-paper-100",
     chipBg: "bg-paper-100 text-openbook-800",
@@ -49,7 +57,8 @@ const THEME_STYLES: Record<
     pageBg: "bg-[#f4ebd0]",
     readerBg: "#fbf0d9",
     textColor: "#433422",
-    toolbarBg: "bg-[#f4ebd0]/95 backdrop-blur-md text-[#433422] border-[#e6d0a7]",
+    toolbarBg:
+      "bg-[#f4ebd0]/95 backdrop-blur-md text-[#433422] border-[#e6d0a7]",
     border: "border-[#e6d0a7]",
     buttonHover: "hover:bg-[#ebd9b2]",
     chipBg: "bg-[#ebd9b2] text-[#433422]",
@@ -76,9 +85,10 @@ export default function EbookReaderPage() {
   const [bookMeta, setBookMeta] = useState<BookResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMsg, setLoadingMsg] = useState("Loading eBook content…");
-  const [error, setError] = useState<{ status: number; message: string } | null>(
-    null,
-  );
+  const [error, setError] = useState<{
+    status: number;
+    message: string;
+  } | null>(null);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem("ebook_theme");
@@ -105,6 +115,7 @@ export default function EbookReaderPage() {
 
   const themeRef = useRef<ThemeMode>(theme);
   const fontSizeRef = useRef<number>(fontSize);
+  const tocRef = useRef<NavItem[]>(toc);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -113,6 +124,10 @@ export default function EbookReaderPage() {
   useEffect(() => {
     fontSizeRef.current = fontSize;
   }, [fontSize]);
+
+  useEffect(() => {
+    tocRef.current = toc;
+  }, [toc]);
 
   const applyThemeToContents = useCallback(
     (targetTheme: ThemeMode, targetFontSize: number) => {
@@ -140,12 +155,14 @@ export default function EbookReaderPage() {
       }[targetTheme];
 
       const contentsList = renditionRef.current.getContents();
-      contentsList.forEach((contents: any) => {
+      contentsList.forEach((contents: Contents) => {
         if (!contents || !contents.document) return;
         const doc = contents.document;
 
         // Clean up any lingering default epubjs theme style tags that conflict with cascade
-        const oldEpubStyles = doc.querySelectorAll("[id^='epubjs-inserted-css']");
+        const oldEpubStyles = doc.querySelectorAll(
+          "[id^='epubjs-inserted-css']",
+        );
         oldEpubStyles.forEach((el: Element) => el.remove());
 
         // Single controlled style element for active theme
@@ -299,7 +316,7 @@ export default function EbookReaderPage() {
         applyThemeToContents(themeRef.current, fontSizeRef.current);
 
         // Relocation tracker
-        rendition.on("relocated", (loc: any) => {
+        rendition.on("relocated", (loc: Location) => {
           if (!loc || !loc.start) return;
           const cfi = loc.start.cfi;
           latestCfiRef.current = cfi;
@@ -307,7 +324,9 @@ export default function EbookReaderPage() {
 
           // Update chapter title if TOC matches
           if (loc.start.href) {
-            const found = toc.find((item) => loc.start.href.includes(item.href));
+            const found = tocRef.current.find((item) =>
+              loc.start.href.includes(item.href),
+            );
             if (found) setCurrentChapter(found.label.trim());
           }
 
@@ -335,15 +354,29 @@ export default function EbookReaderPage() {
         if (active) {
           setLoading(false);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!active) return;
         setLoading(false);
-        setError({
-          status: err?.status || 500,
-          message:
-            err?.message ||
-            "Unable to load this eBook. Please check your network and try again.",
-        });
+        let status = 500;
+        let message =
+          "Unable to load this eBook. Please check your network and try again.";
+
+        if (err instanceof ApiError) {
+          status = err.status || 500;
+          message = err.message || message;
+        } else if (err instanceof Error) {
+          message = err.message || message;
+        } else if (typeof err === "object" && err !== null) {
+          const errObj = err as { status?: unknown; message?: unknown };
+          if (typeof errObj.status === "number") {
+            status = errObj.status;
+          }
+          if (typeof errObj.message === "string") {
+            message = errObj.message;
+          }
+        }
+
+        setError({ status, message });
       }
     }
 
@@ -640,7 +673,9 @@ export default function EbookReaderPage() {
             <div className="flex h-14 items-center justify-between border-b px-5">
               <div className="flex items-center gap-2">
                 <BookOpen className="h-4 w-4" />
-                <h2 className="font-serif text-sm font-bold">Table of Contents</h2>
+                <h2 className="font-serif text-sm font-bold">
+                  Table of Contents
+                </h2>
               </div>
               <button
                 type="button"
@@ -677,9 +712,7 @@ export default function EbookReaderPage() {
       <footer
         className={`flex h-8 shrink-0 items-center justify-between border-t px-6 text-[11px] font-medium opacity-80 ${currentStyle.toolbarBg}`}
       >
-        <span className="truncate">
-          Use ← and → arrow keys to flip pages
-        </span>
+        <span className="truncate">Use ← and → arrow keys to flip pages</span>
         {progressPercent !== null && (
           <span className="tabular-nums font-semibold">
             {progressPercent}% read

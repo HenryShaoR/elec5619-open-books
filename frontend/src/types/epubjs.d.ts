@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 declare module "epubjs" {
   export interface NavItem {
     id: string;
@@ -5,6 +6,13 @@ declare module "epubjs" {
     label: string;
     subitems?: NavItem[];
     parent?: string;
+  }
+
+  export interface Contents {
+    document: Document;
+    content?: HTMLElement;
+    window?: Window;
+    [key: string]: any;
   }
 
   export interface Navigation {
@@ -72,11 +80,13 @@ declare module "epubjs" {
       layout: Hook;
       [key: string]: any;
     };
-    getContents(): any[];
+    getContents(): Contents[];
     display(target?: string): Promise<void>;
     prev(): Promise<void>;
     next(): Promise<void>;
     destroy(): void;
+    on(event: "relocated", listener: (location: Location) => void): void;
+    on(event: "keyup", listener: (event: KeyboardEvent) => void): void;
     on(event: string, listener: (...args: any[]) => void): void;
     off(event: string, listener: (...args: any[]) => void): void;
     currentLocation(): Location;
@@ -96,7 +106,10 @@ declare module "epubjs" {
       percentageFromCfi(cfi: string): number;
       cfiFromPercentage(percentage: number): string;
     };
-    renderTo(element: HTMLElement | string, options?: RenditionOptions): Rendition;
+    renderTo(
+      element: HTMLElement | string,
+      options?: RenditionOptions,
+    ): Rendition;
     destroy(): void;
   }
 

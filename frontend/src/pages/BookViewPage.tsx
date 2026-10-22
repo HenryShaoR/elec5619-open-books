@@ -26,7 +26,6 @@ import {
   BookX,
   MessageSquare,
   ArrowRight,
-  CheckCircle,
   User,
 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";

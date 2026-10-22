@@ -102,10 +102,16 @@ export async function fetchEbookContent(
       throw new ApiError(401, "Please sign in to read this eBook.");
     }
     if (response.status === 403) {
-      throw new ApiError(403, "You do not own an active license for this eBook.");
+      throw new ApiError(
+        403,
+        "You do not own an active license for this eBook.",
+      );
     }
     if (response.status === 404) {
-      throw new ApiError(404, "This eBook file is currently unavailable in storage.");
+      throw new ApiError(
+        404,
+        "This eBook file is currently unavailable in storage.",
+      );
     }
     throw new ApiError(response.status, "Failed to load eBook content.");
   }

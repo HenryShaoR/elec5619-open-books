@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookCard, AddToCartBtn, ReadEbookBtn } from "../components/BookCard.tsx";
+import {
+  BookCard,
+  AddToCartBtn,
+  ReadEbookBtn,
+} from "../components/BookCard.tsx";
 import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
@@ -152,7 +156,13 @@ export default function BrowsePage() {
               <BookCard
                 key={book.id}
                 book={book}
-                actionBtn={book.bookType === "EBOOK" && book.hasOrdered ? <ReadEbookBtn editionId={book.id} title={book.title} /> :<AddToCartBtn book={book} />}
+                actionBtn={
+                  book.bookType === "EBOOK" && book.hasOrdered ? (
+                    <ReadEbookBtn editionId={book.id} title={book.title} />
+                  ) : (
+                    <AddToCartBtn book={book} />
+                  )
+                }
                 badgeSlot={
                   <>
                     {book.bookType && (
