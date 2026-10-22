@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import {
@@ -10,7 +10,7 @@ import {
   type BookPayload,
 } from "../../api/admin";
 import { ApiError } from "../../api/auth";
-import { BookOpen, Check, Lock, Search, Trash, X } from "lucide-react";
+import { BookOpen, Check, Lock, Plus, Search, Trash, X } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
 import { lookupEbookIsbn, uploadEbook } from "../../api/ebooks";
 import { BackButton } from "../../components/BackButton.tsx";
@@ -238,7 +238,7 @@ export default function AddBookPage() {
     }
   }
 
-  function handleContinueAdding() {
+  const handleContinueAdding = useCallback(() => {
     setShowSuccessModal(false);
     if (isEditMode) {
       navigate("/admin/books/add");
@@ -252,7 +252,7 @@ export default function AddBookPage() {
     setFormError("");
     setDetectedFormat("UNKNOWN");
     setFormatUnknown(false);
-  }
+  }, [isEditMode, navigate]);
 
   function handleBackToConsole() {
     setShowSuccessModal(false);
@@ -268,7 +268,46 @@ export default function AddBookPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showSuccessModal]);
+  }, [showSuccessModal, handleContinueAdding]);
+
+  const handleStartManualEntry = (rawQuery?: string) => {
+    const query = (rawQuery ?? searchQuery).trim();
+    const cleanQuery = query.replace(/[^0-9Xx]/g, "");
+    const isbn13Val = cleanQuery.length === 13 ? cleanQuery : "";
+    const isbn10Val = cleanQuery.length === 10 ? cleanQuery : "";
+
+    const manualCandidate: BookCandidate = {
+      title: "",
+      authors: [],
+      isbn13: isbn13Val,
+      isbn10: isbn10Val,
+      pageNumber: null,
+      description: "",
+      coverImage: "",
+      publishYear: null,
+      publisher: null,
+      provider: "Manual Entry",
+    };
+
+    setSelectedCandidate(manualCandidate);
+    setDetectedFormat("UNKNOWN");
+    setFormatUnknown(true);
+    setForm({
+      ...EMPTY_FORM,
+      isbn13: isbn13Val,
+      isbn10: isbn10Val,
+      bookType: "PAPERBACK",
+    });
+    setSearchError("");
+    setFormError("");
+
+    setTimeout(() => {
+      const formElement = document.getElementById("book-details-form");
+      if (formElement) {
+        formElement.scrollIntoView({ behavior: "smooth" });
+      }
+    }, 50);
+  };
 
   function addCopyRow() {
     setForm((prev) => ({
@@ -312,7 +351,24 @@ export default function AddBookPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!selectedCandidate) {
-      setFormError("Please select a book from the search results above first.");
+      setFormError("Please select a book candidate or enter details manually.");
+      return;
+    }
+
+    if (!form.title.trim()) {
+      setFormError("Please enter a book title.");
+      return;
+    }
+
+    const cleanIsbn13 = form.isbn13.replace(/[^0-9]/g, "");
+    const cleanIsbn10 = form.isbn10.replace(/[^0-9Xx]/g, "");
+
+    if (form.isbn13.trim() && cleanIsbn13.length !== 13) {
+      setFormError("ISBN-13 must be 13 digits (or leave blank).");
+      return;
+    }
+    if (form.isbn10.trim() && cleanIsbn10.length !== 10) {
+      setFormError("ISBN-10 must be 10 characters (or leave blank).");
       return;
     }
 
@@ -424,6 +480,7 @@ export default function AddBookPage() {
   }
 
   const isLocalDb = selectedCandidate?.provider === "Local Database";
+  const isManualEntry = selectedCandidate?.provider === "Manual Entry";
 
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
@@ -533,7 +590,27 @@ export default function AddBookPage() {
           </form>
 
           {searchError && (
-            <p className="mt-3 text-sm text-openbook-badge">{searchError}</p>
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">
+                    {searchError}
+                  </p>
+                  <p className="mt-1 text-xs text-amber-700">
+                    This ISBN was not found in our catalogue or Open Library. As
+                    an admin, you can manually enter all book fields.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleStartManualEntry(searchQuery)}
+                  className="btn btn-primary text-xs px-4 py-2 shrink-0 self-start sm:self-auto cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Enter Details Manually</span>
+                </button>
+              </div>
+            </div>
           )}
           {formatUnknown && candidates.length > 0 && (
             <p className="mt-3 text-sm text-amber-800">
@@ -635,7 +712,7 @@ export default function AddBookPage() {
 
                       {isFromLocal && detectedFormat === "EBOOK" ? (
                         <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
-                          Existing eBook (No physical copies)
+                          Existing eBook
                         </div>
                       ) : (
                         <button
@@ -660,6 +737,16 @@ export default function AddBookPage() {
                   );
                 })}
               </div>
+
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => handleStartManualEntry(searchQuery)}
+                  className="text-xs text-openbook-600 hover:text-openbook-900 underline cursor-pointer"
+                >
+                  Can't find the right edition? Enter details manually
+                </button>
+              </div>
             </div>
           )}
         </section>
@@ -671,13 +758,32 @@ export default function AddBookPage() {
           {/* Form Column */}
           <div className="surface-card p-6 shadow-card lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-openbook-line pb-4">
-              <div>
+              <div className="flex items-center gap-2">
                 <span className="chip bg-openbook-100 text-openbook-800 uppercase tracking-wider">
                   {isEditMode
                     ? "Step 1: Edit Book Metadata"
-                    : "Step 2: Detail Confirmation"}
+                    : isManualEntry
+                      ? "Step 2: Manual Book Entry"
+                      : "Step 2: Detail Confirmation"}
                 </span>
+                {isManualEntry && (
+                  <span className="chip bg-amber-100 text-amber-800 uppercase tracking-wider text-[11px] font-bold">
+                    Manual Entry
+                  </span>
+                )}
               </div>
+              {isManualEntry && !isEditMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCandidate(null);
+                    setForm(EMPTY_FORM);
+                  }}
+                  className="text-xs font-semibold text-openbook-500 hover:text-openbook-800 cursor-pointer"
+                >
+                  Cancel Manual Entry
+                </button>
+              )}
             </div>
 
             {!selectedCandidate ? (
@@ -690,13 +796,29 @@ export default function AddBookPage() {
                   Select a Book Candidate Above
                 </h3>
                 <p className="mt-1.5 max-w-md text-sm text-openbook-600">
-                  Select a book from the retrieved search results above to
-                  confirm and edit its metadata before adding it to the store.
+                  Select a book from the retrieved search results above, or
+                  enter all book details manually if the ISBN is not found.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => handleStartManualEntry(searchQuery)}
+                  className="btn btn-secondary mt-4 text-xs px-4 py-2 cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Enter Details Manually</span>
+                </button>
               </div>
             ) : (
               /* Book Details Form with Editable Metadata for Admins */
               <div>
+                {isManualEntry && (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900">
+                    <span className="font-bold">Manual Entry:</span> Enter all
+                    book details and choose the format below. For physical
+                    books, configure condition and copy quantities in Step 3;
+                    for eBooks, upload the EPUB file.
+                  </div>
+                )}
                 {formError && (
                   <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-openbook-badge">
                     {formError}
@@ -806,9 +928,11 @@ export default function AddBookPage() {
                     label="Format / Book Type"
                     locked={detectedFormat !== "UNKNOWN"}
                     hint={
-                      detectedFormat === "UNKNOWN"
-                        ? "Not specified by Open Library"
-                        : "Specified format locked"
+                      isManualEntry
+                        ? "Select format"
+                        : detectedFormat === "UNKNOWN"
+                          ? "Not specified by Open Library"
+                          : "Specified format locked"
                     }
                   >
                     {detectedFormat !== "UNKNOWN" ? (
@@ -1195,10 +1319,14 @@ export default function AddBookPage() {
                     {isEbook ? "EBOOK" : form.bookType || "BOOK"}
                   </span>
                   <h4 className="mt-2 font-sans text-base font-bold text-openbook-900 line-clamp-2">
-                    {form.title || "Select a book to preview"}
+                    {form.title ||
+                      (isManualEntry
+                        ? "Untitled Book"
+                        : "Select a book to preview")}
                   </h4>
                   <p className="mt-1 text-xs text-openbook-600 line-clamp-1">
-                    {form.authorNames || "Author(s)"}
+                    {form.authorNames ||
+                      (isManualEntry ? "Unknown Author" : "Author(s)")}
                   </p>
 
                   <div className="mt-3 flex items-center justify-center gap-2">
