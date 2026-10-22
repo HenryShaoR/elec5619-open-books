@@ -573,33 +573,12 @@ function BookDetails({ book }: { book: BookResponse }) {
               </div>
               {book.bookType?.toUpperCase() === "EBOOK" ? (
                 isOwned ? (
-                  <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle
-                        aria-hidden="true"
-                        className="h-5 w-5 shrink-0 text-emerald-600"
-                      />
-                      <div>
-                        <p className="font-semibold text-sm">
-                          You already own this eBook
-                        </p>
-                        <p className="text-xs text-emerald-700 mt-0.5">
-                          Purchased digital edition.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 self-end sm:self-auto">
-                      <span className="chip bg-emerald-100 text-emerald-800 border border-emerald-300 font-semibold text-xs">
-                        Owned
-                      </span>
-                      <Link
-                        to={`/read/${book.id}`}
-                        className="btn btn-primary px-4 py-2 text-xs font-semibold"
-                      >
-                        Read eBook
-                      </Link>
-                    </div>
-                  </div>
+                  <Link
+                    to={`/read/${book.id}`}
+                    className="btn btn-primary mt-5 px-4 py-2 text-md font-semibold"
+                  >
+                    Read eBook
+                  </Link>
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4">
                     {items.some(
