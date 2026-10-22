@@ -119,12 +119,12 @@ class DigitalBookControllerTest {
         when(licenseRepo.existsByUserIdAndEditionIdAndStatus(10L, 101L, UserDigitalLicense.STATUS_ACTIVE))
                 .thenReturn(false);
 
-        ResponseEntity<byte[]> response = controller.getEbookContent(101L, request);
+        ResponseEntity<Void> response = controller.getEbookContent(101L, request);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
-    void getEbookContentStreamsBytesWhenAuthorized() {
+    void getEbookContentRedirectsToPresignedUrlWhenAuthorized() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
 
@@ -136,15 +136,15 @@ class DigitalBookControllerTest {
         edition.setUrl("ebooks/test.epub");
         when(editionRepo.findById(101L)).thenReturn(Optional.of(edition));
 
-        byte[] sampleEpub = "fake-epub-bytes".getBytes();
-        when(s3StorageService.getObject("ebooks/test.epub"))
-                .thenReturn(Optional.of(new S3StorageService.StoredObject(sampleEpub, "application/epub+zip")));
+        when(s3StorageService.generatePresignedGetUrl("ebooks/test.epub", java.time.Duration.ofMinutes(15), "book.epub"))
+                .thenReturn(Optional.of("https://s3.example.com/ebooks/test.epub?sig=xyz"));
 
-        ResponseEntity<byte[]> response = controller.getEbookContent(101L, request);
+        ResponseEntity<Void> response = controller.getEbookContent(101L, request);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().getContentType().toString()).isEqualTo("application/epub+zip");
-        assertThat(response.getBody()).isEqualTo(sampleEpub);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+        assertThat(response.getHeaders().getLocation())
+                .isEqualTo(java.net.URI.create("https://s3.example.com/ebooks/test.epub?sig=xyz"));
+        assertThat(response.getHeaders().getCacheControl()).contains("private");
     }
 
     @Test

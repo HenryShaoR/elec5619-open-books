@@ -53,52 +53,65 @@ class BookAdminDigitalServiceTest {
 
     private static DigitalBookUploadRequest metadata() {
         return new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, 120,
-                "Description", "", "2024", "Publisher", new BigDecimal("12.00"));
+                "Description", "", "2024", "Publisher", new BigDecimal("12.00"), "ebooks/test.epub");
+    }
+
+    @Test
+    void createPresignedUploadReturnsUrl() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.generatePresignedPutUrl(anyString(), anyString(), any(java.time.Duration.class)))
+                .thenReturn(java.util.Optional.of("https://s3.example.com/upload-target"));
+
+        var req = new elec5619_lab07_group02.bookStore.dto.request.PresignedUploadRequest(
+                elec5619_lab07_group02.bookStore.model.DigitalAssetType.EBOOK, "book.epub", "application/epub+zip");
+        var res = service.createPresignedUpload(req, null);
+
+        assertThat(res.uploadUrl()).isEqualTo("https://s3.example.com/upload-target");
+        assertThat(res.storageKey()).startsWith("ebooks/").endsWith(".epub");
     }
 
     @Test
     void rejectsPaperIsbnBeforeUploading() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("ebooks/test.epub")).thenReturn(true);
         when(formats.classifyIsbn(ISBN)).thenReturn("PAPER");
-        assertThatThrownBy(() -> service.addDigital(metadata(), null, null))
+        assertThatThrownBy(() -> service.addDigital(metadata(), null))
                 .isInstanceOf(BookAdminException.class).hasMessageContaining("paper book");
-        verify(storage, never()).uploadPrivateBytes(anyString(), any(), anyString());
     }
 
     @Test
-    void rejectsMalformedEpubBeforeUploading() {
-        when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
+    void rejectsMissingOrUnuploadedStorageKey() {
         when(storage.isConfigured()).thenReturn(true);
-        var file = new MockMultipartFile("epub", "book.epub", "application/epub+zip", new byte[]{1, 2, 3});
-        assertThatThrownBy(() -> service.addDigital(metadata(), file, null))
-                .isInstanceOf(BookAdminException.class).hasMessageContaining("valid EPUB");
-        verify(storage, never()).uploadPrivateBytes(anyString(), any(), anyString());
+        when(storage.doesObjectExist("ebooks/test.epub")).thenReturn(false);
+        assertThatThrownBy(() -> service.addDigital(metadata(), null))
+                .isInstanceOf(BookAdminException.class).hasMessageContaining("not found in storage");
     }
 
     @Test
     void requiresBuyPriceBeforeUploading() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("ebooks/test.epub")).thenReturn(true);
         when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
         var noPrice = new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, 120,
-                "Description", "", "2024", "Publisher", null);
-        assertThatThrownBy(() -> service.addDigital(noPrice, null, null))
+                "Description", "", "2024", "Publisher", null, "ebooks/test.epub");
+        assertThatThrownBy(() -> service.addDigital(noPrice, null))
                 .isInstanceOf(BookAdminException.class).hasMessageContaining("buy price");
-        verify(storage, never()).uploadPrivateBytes(anyString(), any(), anyString());
     }
 
     @Test
-    void storesDigitalPricesAndPrivateKeyOnOrdinaryEdition() throws Exception {
-        when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
+    void storesDigitalPricesAndPrivateKeyOnOrdinaryEdition() {
         when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("ebooks/test.epub")).thenReturn(true);
+        when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
         when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(call -> call.getArgument(0));
         when(authors.resolveAuthors(List.of())).thenReturn(Set.of());
-        var file = new MockMultipartFile("epub", "book.epub", "application/epub+zip", epub());
 
         TransactionSynchronizationManager.initSynchronization();
         try {
-            BookEdition saved = service.addDigital(metadata(), file, null);
+            BookEdition saved = service.addDigital(metadata(), null);
             assertThat(saved.getBookType()).isEqualTo("EBOOK");
-            assertThat(saved.getUrl()).startsWith("ebooks/").endsWith(".epub");
+            assertThat(saved.getUrl()).isEqualTo("ebooks/test.epub");
             assertThat(saved.getPrice()).isEqualByComparingTo("12.00");
-            verify(storage).uploadPrivateBytes(anyString(), any(), anyString());
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }

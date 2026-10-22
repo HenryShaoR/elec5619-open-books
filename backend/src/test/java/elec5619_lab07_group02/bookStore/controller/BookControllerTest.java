@@ -26,24 +26,24 @@ class BookControllerTest {
 	}
 
 	@Test
-	void getCoverImageReturnsStreamingBytesWhenFound() {
-		byte[] mockBytes = new byte[] { 1, 2, 3, 4 };
-		when(s3StorageService.getObject("test.jpg"))
-				.thenReturn(Optional.of(new S3StorageService.StoredObject(mockBytes, "image/jpeg")));
+	void getCoverImageRedirectsToPresignedUrlWhenFound() {
+		when(s3StorageService.generatePresignedGetUrl("covers/test.jpg", java.time.Duration.ofHours(1), null))
+				.thenReturn(Optional.of("https://s3.example.com/open-book/covers/test.jpg?sig=123"));
 
-		ResponseEntity<byte[]> response = controller.getCoverImage("test.jpg");
+		ResponseEntity<Void> response = controller.getCoverImage("test.jpg");
 
-		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-		assertThat(response.getHeaders().getContentType().toString()).isEqualTo("image/jpeg");
-		assertThat(response.getHeaders().getCacheControl()).isEqualTo("public, max-age=86400");
-		assertThat(response.getBody()).isEqualTo(mockBytes);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+		assertThat(response.getHeaders().getLocation())
+				.isEqualTo(java.net.URI.create("https://s3.example.com/open-book/covers/test.jpg?sig=123"));
+		assertThat(response.getHeaders().getCacheControl()).isEqualTo("public, max-age=3600");
 	}
 
 	@Test
 	void getCoverImageReturnsNotFoundWhenAbsent() {
-		when(s3StorageService.getObject("missing.jpg")).thenReturn(Optional.empty());
+		when(s3StorageService.generatePresignedGetUrl("covers/missing.jpg", java.time.Duration.ofHours(1), null))
+				.thenReturn(Optional.empty());
 
-		ResponseEntity<byte[]> response = controller.getCoverImage("missing.jpg");
+		ResponseEntity<Void> response = controller.getCoverImage("missing.jpg");
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 	}

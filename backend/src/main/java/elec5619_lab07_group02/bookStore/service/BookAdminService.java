@@ -21,15 +21,19 @@ import org.springframework.web.multipart.MultipartFile;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
 import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
+import elec5619_lab07_group02.bookStore.dto.request.PresignedUploadRequest;
 import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
+import elec5619_lab07_group02.bookStore.dto.response.PresignedUploadResponse;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.DigitalAssetType;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
+import java.time.Duration;
 
 /**
  * The catalogue half of the admin console: what books exist on the platform.
@@ -79,9 +83,56 @@ public class BookAdminService {
 		return formats.classifyIsbn(isbn);
 	}
 
-	/** Adds an EPUB as an ordinary edition with book_type=EBOOK and a private url key. */
+	/** Generates a presigned PUT URL and object key for direct client-to-S3 digital asset uploads. */
+	public PresignedUploadResponse createPresignedUpload(PresignedUploadRequest request, User adminUser) {
+		if (request == null || request.assetType() == null) {
+			throw BookAdminException.invalidDigitalBook("Asset type is required.");
+		}
+		if (!s3StorageService.isConfigured()) {
+			throw BookAdminException.storageUnavailable();
+		}
+
+		DigitalAssetType assetType = request.assetType();
+		String extension = assetType.getDefaultExtension();
+		if (request.filename() != null && request.filename().lastIndexOf('.') != -1) {
+			String ext = request.filename().substring(request.filename().lastIndexOf('.')).toLowerCase(Locale.ROOT);
+			if (ext.equals(".epub") || ext.equals(".mp3") || ext.equals(".m4b") || ext.equals(".jpg") || ext.equals(".jpeg") || ext.equals(".png")) {
+				extension = ext;
+			}
+		}
+
+		String key = assetType.getPrefix() + UUID.randomUUID() + extension;
+		String contentType = (request.contentType() != null && !request.contentType().isBlank())
+				? request.contentType()
+				: assetType.getDefaultContentType();
+
+		Duration duration = Duration.ofMinutes(15);
+		String uploadUrl = s3StorageService.generatePresignedPutUrl(key, contentType, duration)
+				.orElseThrow(BookAdminException::storageUnavailable);
+
+		return new PresignedUploadResponse(uploadUrl, key, duration.toSeconds());
+	}
+
+	/** Adds a digital asset (e.g. EPUB) as an ordinary edition with book_type=EBOOK and a private S3 url key. */
 	@Transactional
-	public BookEdition addDigital(DigitalBookUploadRequest metadata, MultipartFile epub, User adminUser) {
+	public BookEdition addDigital(DigitalBookUploadRequest metadata, User adminUser) {
+		if (metadata == null) {
+			throw BookAdminException.invalidDigitalBook("Metadata is required.");
+		}
+		if (metadata.storageKey() == null || metadata.storageKey().isBlank()) {
+			throw BookAdminException.invalidDigitalBook("Storage key is required. Upload the file to S3 first.");
+		}
+		String key = metadata.storageKey().trim();
+		if (!key.startsWith("ebooks/") && !key.startsWith("audiobooks/")) {
+			throw BookAdminException.invalidDigitalBook("Invalid storage key prefix.");
+		}
+		if (!s3StorageService.isConfigured()) {
+			throw BookAdminException.storageUnavailable();
+		}
+		if (!s3StorageService.doesObjectExist(key)) {
+			throw BookAdminException.invalidDigitalBook("The uploaded digital book file was not found in storage.");
+		}
+
 		String isbn = BookProviderClient.cleanIsbn(metadata.isbn13());
 		if (!BookProviderClient.isValidIsbn13(isbn)) {
 			throw BookAdminException.invalidDigitalBook("A valid ISBN-13 is required for an eBook.");
@@ -93,33 +144,17 @@ public class BookAdminService {
 		if (metadata.buyPrice() == null) {
 			throw BookAdminException.invalidDigitalBook("Enter a buy price for the eBook.");
 		}
-		if (epub == null || epub.isEmpty() || epub.getSize() > 25L * 1024 * 1024
-				|| epub.getOriginalFilename() == null
-				|| !epub.getOriginalFilename().toLowerCase(Locale.ROOT).endsWith(".epub")) {
-			throw BookAdminException.invalidDigitalBook("Upload an EPUB file no larger than 25 MB.");
-		}
-		if (!s3StorageService.isConfigured()) throw BookAdminException.storageUnavailable();
 
-		byte[] bytes;
-		try {
-			bytes = epub.getBytes();
-		} catch (IOException error) {
-			throw BookAdminException.invalidDigitalBook("Could not read the EPUB file.");
-		}
-		if (!EpubValidator.isEpub(bytes)) {
-			throw BookAdminException.invalidDigitalBook("The uploaded file is not a valid EPUB archive.");
-		}
-		String key = "ebooks/" + UUID.randomUUID() + ".epub";
-		s3StorageService.uploadPrivateBytes(key, bytes, "application/epub+zip");
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 			@Override
 			public void afterCompletion(int status) {
 				if (status != STATUS_COMMITTED) {
 					try { s3StorageService.deletePrivateObject(key); }
-					catch (RuntimeException cleanupFailure) { log.warn("Could not remove EPUB after rollback", cleanupFailure); }
+					catch (RuntimeException cleanupFailure) { log.warn("Could not remove digital asset after rollback", cleanupFailure); }
 				}
 			}
 		});
+
 		BookRequest request = new BookRequest(metadata.title(), metadata.authors(), isbn,
 				metadata.buyPrice(), "EBOOK", metadata.pageNumber(),
 				metadata.description(), metadata.coverImage(), metadata.publishYear(),

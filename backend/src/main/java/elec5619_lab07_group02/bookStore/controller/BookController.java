@@ -1,6 +1,10 @@
 package elec5619_lab07_group02.bookStore.controller;
 
+import java.net.URI;
+import java.time.Duration;
+
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,12 +27,12 @@ public class BookController {
 	}
 
 	@GetMapping("/covers/{filename:.+}")
-	public ResponseEntity<byte[]> getCoverImage(@PathVariable String filename) {
-		return s3StorageService.getObject(filename)
-				.map(obj -> ResponseEntity.ok()
-						.header(HttpHeaders.CONTENT_TYPE, obj.contentType())
-						.header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
-						.body(obj.bytes()))
+	public ResponseEntity<Void> getCoverImage(@PathVariable String filename) {
+		return s3StorageService.generatePresignedGetUrl("covers/" + filename, Duration.ofHours(1), null)
+				.map(url -> ResponseEntity.status(HttpStatus.FOUND)
+						.location(URI.create(url))
+						.header(HttpHeaders.CACHE_CONTROL, "public, max-age=3600")
+						.<Void>build())
 				.orElseGet(() -> ResponseEntity.notFound().build());
 	}
 }
