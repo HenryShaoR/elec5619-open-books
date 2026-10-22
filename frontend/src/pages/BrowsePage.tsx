@@ -105,7 +105,7 @@ export default function BrowsePage() {
             {query ? `Search results for "${query}"` : "Explore the Collection"}
           </h1>
           <p className="mt-1.5 text-sm text-openbook-600">
-            Browse second-hand books, bestsellers, and digital eBooks.
+            Browse pre-owned books, bestsellers, and digital eBooks.
           </p>
         </div>
         <div className="flex items-center gap-2">

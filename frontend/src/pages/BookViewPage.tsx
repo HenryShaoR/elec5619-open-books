@@ -526,7 +526,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                 </p>
                 {isUsed && (
                   <span className="chip bg-gold-100 uppercase text-gold-600">
-                    Used
+                    Pre-Owned
                   </span>
                 )}
                 {book.bookType?.toUpperCase() !== "EBOOK" && (

@@ -108,7 +108,7 @@ export function BookCard({
                 </p>
                 {priceInfo.isUsed && (
                   <span className="chip bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
-                    Used
+                    Pre-Owned
                   </span>
                 )}
               </div>

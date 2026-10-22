@@ -23,11 +23,11 @@ public class SellException extends RuntimeException {
 	}
 
 	public static SellException ebookIsbn() {
-		return new SellException(HttpStatus.BAD_REQUEST, "This ISBN is an eBook; only second-hand physical books can be listed for resale.");
+		return new SellException(HttpStatus.BAD_REQUEST, "This ISBN is an eBook; only pre-owned physical books can be listed for resale.");
 	}
 
 	public static SellException newBookNotAllowed() {
-		return new SellException(HttpStatus.BAD_REQUEST, "Only second-hand books can be listed for sale.");
+		return new SellException(HttpStatus.BAD_REQUEST, "Only pre-owned books can be listed for sale.");
 	}
 
 	public static SellException listingNotFound() {

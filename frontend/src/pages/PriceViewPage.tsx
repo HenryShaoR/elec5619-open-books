@@ -137,7 +137,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
             >
               <option value="all">All conditions</option>
               <option value="new">Brand New</option>
-              <option value="used">Used / Pre-Owned</option>
+              <option value="used">Pre-Owned</option>
             </select>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
@@ -247,7 +247,7 @@ function EditionPrices({ id }: { id: string | undefined }) {
                     <span
                       className={`chip ${group.isNew ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-gold-100 text-gold-600"}`}
                     >
-                      {group.isNew ? "New" : "Used"}
+                      {group.isNew ? "Brand New" : "Pre-Owned"}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-center font-semibold tabular-nums text-openbook-900">

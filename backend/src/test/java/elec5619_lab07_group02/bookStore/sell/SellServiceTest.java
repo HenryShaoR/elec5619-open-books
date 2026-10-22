@@ -54,7 +54,7 @@ class SellServiceTest {
 		assertThatThrownBy(() -> service.publish(7L,
 				new SellCreateRequest("9780441172719", new BigDecimal("19.95"), true)))
 				.isInstanceOf(SellException.class)
-				.hasMessageContaining("second-hand");
+				.hasMessageContaining("pre-owned");
 		verify(bookAdminService, never()).lookupCandidateByIsbn(any());
 		verify(listings, never()).saveAndFlush(any(BookCopy.class));
 	}

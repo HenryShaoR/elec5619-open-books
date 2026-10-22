@@ -133,7 +133,7 @@ export default function SellPage() {
         <div className="surface-card p-12 shadow-pop">
           <BookOpen className="mx-auto h-12 w-12 text-openbook-600" />
           <h1 className="mt-5 font-serif text-3xl font-bold text-openbook-900">
-            Sell a second-hand book
+            Sell a pre-owned book
           </h1>
           <p className="mt-3 text-sm text-openbook-600">
             Sign in to list your books and manage active listings.
@@ -152,7 +152,7 @@ export default function SellPage() {
         <BackButton />
         <p className="eyebrow mt-4">Sell on OpenBooks</p>
         <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-openbook-900">
-          List a Second-Hand Book
+          List a Pre-Owned Book
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-openbook-600">
           Look up your copy by ISBN, set your asking price, and publish it

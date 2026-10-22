@@ -804,7 +804,7 @@ export default function AddBookPage() {
                                 className="w-full rounded-md border border-openbook-line bg-white px-3 py-1.5 text-sm text-center focus:border-openbook-500 focus:outline-hidden"
                               >
                                 <option value="true">Brand New</option>
-                                <option value="false">Used</option>
+                                <option value="false">Pre-Owned</option>
                               </select>
                             </div>
                             <div className="w-24 text-center">
