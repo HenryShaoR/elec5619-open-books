@@ -67,4 +67,31 @@ public abstract class BookProviderClient {
 	public static boolean isValidIsbn13(String cleaned) {
 		return cleaned != null && cleaned.matches("^[0-9]{13}$");
 	}
+
+	/**
+	 * Converts an ISBN-10 to an ISBN-13 by prepending "978" and recalculating the checksum digit.
+	 * If the input is already a valid ISBN-13, returns it. If invalid, returns null.
+	 */
+	public static String isbn10ToIsbn13(String rawIsbn10) {
+		String cleaned = cleanIsbn(rawIsbn10);
+		if (cleaned == null) {
+			return null;
+		}
+		if (isValidIsbn13(cleaned)) {
+			return cleaned;
+		}
+		if (!isValidIsbn10(cleaned)) {
+			return null;
+		}
+		String core = "978" + cleaned.substring(0, 9);
+		int sum = 0;
+		for (int i = 0; i < 12; i++) {
+			int digit = Character.digit(core.charAt(i), 10);
+			sum += (i % 2 == 0) ? digit : digit * 3;
+		}
+		int remainder = sum % 10;
+		int checksum = (remainder == 0) ? 0 : 10 - remainder;
+		return core + checksum;
+	}
 }
+

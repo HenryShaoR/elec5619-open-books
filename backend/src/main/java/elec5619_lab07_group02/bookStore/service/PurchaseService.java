@@ -51,7 +51,6 @@ public class PurchaseService {
                         .stream()
                         .map(orderBook -> new PurchaseHistoryResponse(
                                 orderBook.getBookCopy().getEdition().getTitle(),
-                                orderBook.getBookCopy().getEdition().getIsbn10(),
                                 orderBook.getBookCopy().getEdition().getIsbn13(),
                                 order.getCreatedTime(),
                                 orderBook.getActualPrice(),

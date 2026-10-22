@@ -14,14 +14,14 @@ import elec5619_lab07_group02.bookStore.model.BookCopy;
 
 public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 	@org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT c FROM BookCopy c WHERE c.edition.id IN :editionIds AND c.available = true ORDER BY c.id")
+	@Query("SELECT c FROM BookCopy c WHERE c.edition.id IN :editionIds AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE ORDER BY c.id")
 	List<BookCopy> findAvailableForUpdate(@Param("editionIds") List<Long> editionIds);
 
 	@Query("SELECT c FROM BookCopy c JOIN FETCH c.edition JOIN FETCH c.uploadedBy")
 	List<BookCopy> findAllWithDetails(Sort sort);
 
-	List<BookCopy> findByEditionIdAndIsNewAndAvailableTrue(
-        Long editionId, boolean isNew);
+	List<BookCopy> findByEditionIdAndIsNewAndStatus(
+        Long editionId, boolean isNew, BookCopy.Status status);
 
 	@Query(
 		value = "SELECT c FROM BookCopy c JOIN FETCH c.edition JOIN FETCH c.uploadedBy WHERE c.edition.id = :editionId AND (:copyId IS NULL OR c.id = :copyId)",

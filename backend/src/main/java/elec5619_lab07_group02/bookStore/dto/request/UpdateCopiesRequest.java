@@ -17,6 +17,11 @@ public record UpdateCopiesRequest(
 		@DecimalMin(value = "0.0", message = "Rent price cannot be negative")
 		@Digits(integer = 8, fraction = 2)
 		BigDecimal rentPrice,
-		Boolean canBorrow
-) {}
+		Boolean canBorrow,
+		String status
+) {
+	public UpdateCopiesRequest(List<Long> copyIds, Boolean isNew, BigDecimal buyPrice, BigDecimal rentPrice, Boolean canBorrow) {
+		this(copyIds, isNew, buyPrice, rentPrice, canBorrow, null);
+	}
+}
 

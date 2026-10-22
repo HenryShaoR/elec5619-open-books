@@ -33,7 +33,6 @@ export interface BookResponse {
   title: string;
   authors: string[];
   isbn13: string | null;
-  isbn10: string | null;
   price: number | null;
   bookType: string | null;
   pageNumber: number | null;
@@ -64,12 +63,15 @@ export interface PageResponse<T> {
   hasMore?: boolean;
 }
 
+export type BookCopyStatus = "AVAILABLE" | "REMOVED" | "SOLD" | "RENTED";
+
 export interface UpdateCopiesPayload {
   copyIds: number[];
   isNew?: boolean;
   buyPrice?: number | null;
   rentPrice?: number | null;
   canBorrow?: boolean;
+  status?: "AVAILABLE" | "REMOVED";
 }
 
 export interface BatchDeleteCopiesPayload {
@@ -84,7 +86,7 @@ export interface AdminCopyResponse {
   isNew: boolean;
   buyPrice: number | null;
   rentPrice: number | null;
-  available: boolean;
+  status: BookCopyStatus;
   uploadedByEmail: string;
 }
 
@@ -100,7 +102,6 @@ export interface BookPayload {
   title: string;
   authors: string[];
   isbn13: string;
-  isbn10: string;
   price: number | null;
   bookType: string;
   pageNumber: number | null;
@@ -115,7 +116,6 @@ export interface BookCandidate {
   title: string;
   authors: string[];
   isbn13: string | null;
-  isbn10: string | null;
   pageNumber: number | null;
   description: string | null;
   coverImage: string | null;

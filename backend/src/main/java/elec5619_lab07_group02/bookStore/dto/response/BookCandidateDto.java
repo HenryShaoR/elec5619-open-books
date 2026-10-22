@@ -10,7 +10,6 @@ public record BookCandidateDto(
 		String title,
 		List<String> authors,
 		String isbn13,
-		String isbn10,
 		Integer pageNumber,
 		String description,
 		String coverImage,

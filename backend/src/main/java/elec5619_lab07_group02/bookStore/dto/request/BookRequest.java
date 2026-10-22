@@ -28,9 +28,6 @@ public record BookRequest(
 		@Pattern(regexp = "^$|^[\\d-]{13,17}$|^\\d{13}$", message = "An ISBN-13 is 13 digits")
 		String isbn13,
 
-		@Pattern(regexp = "^$|^[\\dXx-]{10,14}$|^[\\dXx]{10}$", message = "An ISBN-10 is 10 characters")
-		String isbn10,
-
 		@DecimalMin(value = "0.0", message = "Price cannot be negative")
 		@Digits(integer = 8, fraction = 2)
 		BigDecimal price,

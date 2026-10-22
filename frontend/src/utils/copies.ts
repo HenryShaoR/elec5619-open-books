@@ -40,7 +40,7 @@ export function groupAvailableCopies(
 }
 
 /**
- * Groups identical physical copies by uploader, title, ISBN, condition, price, and availability.
+ * Groups identical physical copies by uploader, title, ISBN, condition, price, and status.
  * This aggregates multiple single-copy records into an inventory count with all copy IDs preserved.
  */
 export function groupCopies(copies: AdminCopyResponse[]): GroupedCopy[] {
@@ -57,7 +57,7 @@ export function groupCopies(copies: AdminCopyResponse[]): GroupedCopy[] {
       copy.isNew,
       copy.buyPrice ?? "null",
       copy.rentPrice ?? "null",
-      copy.available,
+      copy.status,
     ].join("|");
 
     if (!groups[key]) {

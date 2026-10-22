@@ -5,7 +5,15 @@ import { listBooks, removeBook } from "../../api/admin";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { AdminTableShell } from "../../components/admin/AdminTableShell";
 import { Pagination } from "../../components/Pagination";
-import { BookOpen, ChevronRight, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  BookOpen,
+  ChevronRight,
+  Plus,
+  Search,
+  SquarePen,
+  Trash2,
+  X,
+} from "lucide-react";
 
 const PAGE_SIZE = 50;
 
@@ -171,8 +179,8 @@ export function BooksPanel() {
               <th className="w-40 whitespace-nowrap px-3 py-3 text-center font-semibold">
                 ISBN-13
               </th>
-              <th className="w-16 whitespace-nowrap px-3 py-3 text-center font-semibold">
-                Delete
+              <th className="w-24 whitespace-nowrap px-3 py-3 text-center font-semibold">
+                Actions
               </th>
             </tr>
           </thead>
@@ -251,15 +259,28 @@ export function BooksPanel() {
                         className="whitespace-nowrap px-3 py-3.5 text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setBookToDelete(book)}
-                          title="Delete book"
-                          aria-label="Delete book"
-                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(`/admin/books/add?edit=${book.id}`)
+                            }
+                            title="Edit book metadata"
+                            aria-label="Edit book metadata"
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-openbook-100 hover:text-openbook-700 focus-visible:text-openbook-700"
+                          >
+                            <SquarePen className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBookToDelete(book)}
+                            title="Delete book"
+                            aria-label="Delete book"
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-openbook-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

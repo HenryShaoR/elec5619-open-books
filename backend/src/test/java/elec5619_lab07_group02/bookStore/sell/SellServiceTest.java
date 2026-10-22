@@ -54,7 +54,7 @@ class SellServiceTest {
 		assertThatThrownBy(() -> service.publish(7L,
 				new SellCreateRequest("9780441172719", new BigDecimal("19.95"), true)))
 				.isInstanceOf(SellException.class)
-				.hasMessageContaining("second-hand");
+				.hasMessageContaining("pre-owned");
 		verify(bookAdminService, never()).lookupCandidateByIsbn(any());
 		verify(listings, never()).saveAndFlush(any(BookCopy.class));
 	}
@@ -132,7 +132,7 @@ class SellServiceTest {
 		assertThatThrownBy(() -> service.withdraw(7L, 20L))
 				.isInstanceOf(SellException.class)
 				.hasMessageContaining("your own listings");
-		assertThat(copy.isAvailable()).isTrue();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
 	}
 
 	@Test
@@ -142,7 +142,7 @@ class SellServiceTest {
 
 		service.withdraw(7L, 21L);
 
-		assertThat(copy.isAvailable()).isFalse();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.REMOVED);
 	}
 
 	private static BookEdition edition() {
@@ -154,7 +154,7 @@ class SellServiceTest {
 
 	private static BookCandidateDto candidate() {
 		return new BookCandidateDto("Dune", List.of("Frank Herbert"),
-				"9780441172719", "0441172717", 896, null, null,
+				"9780441172719", 896, null, null,
 				"1965", "Chilton", "OpenLibrary");
 	}
 }

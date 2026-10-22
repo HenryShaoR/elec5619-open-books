@@ -158,6 +158,9 @@ public class OpenLibraryProvider extends BookProviderClient {
 				}
 			}
 		}
+		if (isbn13 == null && isbn10 != null) {
+			isbn13 = isbn10ToIsbn13(isbn10);
+		}
 
 		Integer pageNumber = edition.number_of_pages();
 		if (pageNumber != null && pageNumber <= 0) {
@@ -167,6 +170,8 @@ public class OpenLibraryProvider extends BookProviderClient {
 		String coverImage = null;
 		if (edition.covers() != null && !edition.covers().isEmpty()) {
 			coverImage = COVER_BASE_URL + "/id/" + edition.covers().get(0) + "-L.jpg";
+		} else if (cleanQuery != null && isValidIsbn10(cleanQuery)) {
+			coverImage = COVER_BASE_URL + "/isbn/" + cleanQuery + "-L.jpg";
 		} else if (isbn13 != null) {
 			coverImage = COVER_BASE_URL + "/isbn/" + isbn13 + "-L.jpg";
 		} else if (isbn10 != null) {
@@ -191,7 +196,6 @@ public class OpenLibraryProvider extends BookProviderClient {
 				title,
 				authorNames,
 				isbn13,
-				isbn10,
 				pageNumber,
 				null, // description
 				coverImage,

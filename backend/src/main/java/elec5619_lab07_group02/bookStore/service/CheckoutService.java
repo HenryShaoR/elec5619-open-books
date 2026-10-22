@@ -58,7 +58,7 @@ public class CheckoutService {
         var selectedIds = new HashSet<Long>();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (var item : request.items()) {
-            var valid = candidates.stream().filter(BookCopy::isAvailable)
+            var valid = candidates.stream().filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
                     .filter(c -> c.getEdition().getId().equals(item.editionId()) && c.isNew() == item.isNew())
                     .filter(c -> !selectedIds.contains(c.getId()))
                     .filter(c -> !"borrow".equals(item.mode()) || c.getRentPrice() != null)
@@ -88,7 +88,8 @@ public class CheckoutService {
             var line = new OrderBooks(order, selected.get(i), prices.get(i));
             line.setTransactionMode(modes.get(i));
             if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
-            lines.add(line); selected.get(i).setAvailable(false);
+            lines.add(line);
+            selected.get(i).setStatus("borrow".equals(modes.get(i)) ? BookCopy.Status.RENTED : BookCopy.Status.SOLD);
         }
         books.saveAll(lines);
         copies.saveAll(selected);

@@ -60,7 +60,6 @@ public class SellService {
 					candidate.title(),
 					candidate.authors(),
 					candidate.isbn13() == null ? "" : candidate.isbn13(),
-					candidate.isbn10() == null ? "" : candidate.isbn10(),
 					request.price(),
 					"PHYSICAL",
 					candidate.pageNumber(),
@@ -88,7 +87,10 @@ public class SellService {
 		if (!copy.getUploadedBy().getId().equals(sellerId)) {
 			throw SellException.notOwner();
 		}
-		copy.setAvailable(false);
+		if (copy.getStatus() == BookCopy.Status.SOLD || copy.getStatus() == BookCopy.Status.RENTED) {
+			throw SellException.listingUnavailable();
+		}
+		copy.setStatus(BookCopy.Status.REMOVED);
 	}
 
 	private BookCandidateDto findCandidate(String isbn) {
@@ -110,6 +112,9 @@ public class SellService {
 		String isbn = BookProviderClient.cleanIsbn(rawIsbn);
 		if (!BookProviderClient.isValidIsbn10(isbn) && !BookProviderClient.isValidIsbn13(isbn)) {
 			throw SellException.invalidIsbn();
+		}
+		if (BookProviderClient.isValidIsbn10(isbn)) {
+			return BookProviderClient.isbn10ToIsbn13(isbn);
 		}
 		return isbn;
 	}

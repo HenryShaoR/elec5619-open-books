@@ -23,7 +23,6 @@ export interface EbookUploadPayload {
   title: string;
   authors: string[];
   isbn13: string;
-  isbn10: string;
   pageNumber: number | null;
   description: string;
   coverImage: string;

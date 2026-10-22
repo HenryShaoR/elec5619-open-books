@@ -38,7 +38,7 @@ class SellOrderPortTest {
 		when(listings.lockById(12L)).thenReturn(Optional.of(copy));
 
 		assertThat(port.claim(12L).copyId()).isEqualTo(12L);
-		assertThat(copy.isAvailable()).isFalse();
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.SOLD);
 		assertThatThrownBy(() -> port.claim(12L))
 				.isInstanceOf(SellException.class)
 				.hasMessageContaining("no longer available");

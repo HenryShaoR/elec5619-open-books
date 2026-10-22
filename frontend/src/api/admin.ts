@@ -51,6 +51,13 @@ export function addBook(book: BookPayload): Promise<BookResponse> {
   return post<BookResponse>("/api/admin/books", book);
 }
 
+export function updateBook(
+  id: number,
+  book: BookPayload,
+): Promise<BookResponse> {
+  return send<BookResponse>("PUT", `/api/admin/books/${id}`, book);
+}
+
 export function removeBook(id: number): Promise<void> {
   return send<void>("DELETE", `/api/admin/books/${id}`);
 }

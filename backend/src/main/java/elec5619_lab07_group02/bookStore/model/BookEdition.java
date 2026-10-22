@@ -39,9 +39,6 @@ public class BookEdition {
 	@Column(name = "edition_id")
 	private Long id;
 
-	@Column(length = 10)
-	private String isbn10;
-
 	@Column(length = 13)
 	private String isbn13;
 
@@ -110,14 +107,6 @@ public class BookEdition {
 
 	public Long getId() {
 		return id;
-	}
-
-	public String getIsbn10() {
-		return isbn10;
-	}
-
-	public void setIsbn10(String isbn10) {
-		this.isbn10 = isbn10;
 	}
 
 	public String getIsbn13() {

@@ -1,10 +1,10 @@
 import { send } from "./auth";
+import type { BookCopyStatus } from "../types/book";
 
 export interface SellCandidate {
   title: string;
   authors: string[];
   isbn13: string | null;
-  isbn10: string | null;
   pageNumber: number | null;
   description: string | null;
   coverImage: string | null;
@@ -18,11 +18,10 @@ export interface SellListing {
   editionId: number;
   title: string;
   isbn13: string | null;
-  isbn10: string | null;
   coverImage: string | null;
   price: number;
   isNew: boolean;
-  available: boolean;
+  status: BookCopyStatus;
   createdAt: string;
 }
 

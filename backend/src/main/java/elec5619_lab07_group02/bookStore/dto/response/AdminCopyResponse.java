@@ -12,7 +12,7 @@ public record AdminCopyResponse(
 		boolean isNew,
 		BigDecimal buyPrice,
 		BigDecimal rentPrice,
-		boolean available,
+		String status,
 		String uploadedByEmail) {
 
 	public static AdminCopyResponse from(BookCopy copy) {
@@ -24,7 +24,7 @@ public record AdminCopyResponse(
 				copy.isNew(),
 				copy.getBuyPrice(),
 				copy.getRentPrice(),
-				copy.isAvailable(),
+				copy.getStatus() != null ? copy.getStatus().name() : BookCopy.Status.AVAILABLE.name(),
 				copy.getUploadedBy().getEmail());
 	}
 }

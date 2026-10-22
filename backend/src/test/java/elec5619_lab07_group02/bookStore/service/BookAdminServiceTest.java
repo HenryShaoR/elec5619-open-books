@@ -71,7 +71,7 @@ class BookAdminServiceTest {
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
-		return new BookRequest(title, List.of(authorNames), isbn13, "", new BigDecimal("19.99"),
+		return new BookRequest(title, List.of(authorNames), isbn13, new BigDecimal("19.99"),
 				"PAPERBACK", 320, "A book.", "", "", "", java.util.List.of());
 	}
 
@@ -161,6 +161,54 @@ class BookAdminServiceTest {
 	}
 
 	@Test
+	void updatesBookMetadata() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(authors.findByNameIgnoringCase("Percival Everett")).thenReturn(Optional.empty());
+		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of("Percival Everett"), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "https://img.jpg", "2024", "Doubleday", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getPrice()).isEqualTo(new BigDecimal("29.99"));
+		assertThat(updated.getPageNumber()).isEqualTo(400);
+		assertThat(updated.getDescription()).isEqualTo("Updated description");
+		verify(editions).saveAndFlush(edition);
+	}
+
+	@Test
+	void updateThrowsWhenIsbnConflictsWithAnotherEdition() {
+		BookEdition edition = new BookEdition("Original Title");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.existsByIsbn13AndIdNot("9780593135204", 1L)).thenReturn(true);
+
+		BookRequest req = new BookRequest("Updated Title", List.of("Author"), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "", "", "", "", List.of());
+
+		assertThatThrownBy(() -> service.update(1L, req))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("already in the catalogue");
+	}
+
+	@Test
+	void updateThrowsWhenAdminAttemptsToModifyIsbn() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+
+		BookRequest req = new BookRequest("Updated Title", List.of("Author"), "9780441172719",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "", "", "", "", List.of());
+
+		assertThatThrownBy(() -> service.update(1L, req))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("ISBN cannot be modified");
+	}
+
+	@Test
 	void removesABook() {
 		BookEdition edition = new BookEdition("James");
 		when(editions.findById(5L)).thenReturn(Optional.of(edition));
@@ -213,7 +261,7 @@ class BookAdminServiceTest {
 		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
 		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
 				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
-						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						"Dune", List.of("Frank Herbert"), "9780441172719",
 						null, null, null, null, null, "OpenLibrary");
 		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(book));
 
@@ -228,7 +276,7 @@ class BookAdminServiceTest {
 	void searchCandidatesQueriesProviderDirectlyForTitleQuery() {
 		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto book =
 				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
-						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						"Dune", List.of("Frank Herbert"), "9780441172719",
 						null, null, null, null, null, "OpenLibrary");
 		when(provider.search("Dune", 10)).thenReturn(List.of(book));
 
@@ -250,7 +298,7 @@ class BookAdminServiceTest {
 		when(s3StorageService.uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204"))
 				.thenReturn("/api/books/covers/9780593135204.jpg");
 
-		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg", "", "", java.util.List.of());
 
 		BookEdition saved = service.add(req);
@@ -319,7 +367,7 @@ class BookAdminServiceTest {
 		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.of(admin));
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 3);
-		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
 
 		BookEdition saved = service.add(req);
@@ -345,7 +393,7 @@ class BookAdminServiceTest {
 		ReflectionTestUtils.setField(specificAdmin, "role", User.Role.ADMIN);
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
-		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
 
 		BookEdition saved = service.add(req, specificAdmin);
@@ -363,7 +411,7 @@ class BookAdminServiceTest {
 		when(users.findFirstByRole(User.Role.ADMIN)).thenReturn(Optional.empty());
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
-		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "", "", "", List.of(copyReq));
 
 		assertThatThrownBy(() -> service.add(req))
@@ -420,7 +468,7 @@ class BookAdminServiceTest {
 		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
 		elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto candidate =
 				new elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto(
-						"Dune", List.of("Frank Herbert"), "9780441172719", null,
+						"Dune", List.of("Frank Herbert"), "9780441172719",
 						null, null, null, null, null, "OpenLibrary");
 		when(provider.findByIsbn("9780441172719")).thenReturn(Optional.of(candidate));
 
@@ -451,7 +499,6 @@ class BookAdminServiceTest {
 				"Custom Book",
 				List.of("Author One"),
 				"", // no ISBN
-				"",
 				new BigDecimal("15.00"),
 				"PAPERBACK",
 				200,
@@ -481,7 +528,6 @@ class BookAdminServiceTest {
 				"Custom Book",
 				List.of("Author One"),
 				"", // no ISBN
-				"",
 				new BigDecimal("15.00"),
 				"PAPERBACK",
 				200,
@@ -506,7 +552,6 @@ class BookAdminServiceTest {
 				"Book Without Author",
 				List.of(),
 				"9780123456789",
-				"",
 				new BigDecimal("10.00"),
 				"PAPERBACK",
 				150,
@@ -553,7 +598,7 @@ class BookAdminServiceTest {
 		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
 
 		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
-		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204", "",
+		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "EBOOK", 320, "Retelling", "", "", "", List.of(copyReq));
 
 		assertThatThrownBy(() -> service.add(req))

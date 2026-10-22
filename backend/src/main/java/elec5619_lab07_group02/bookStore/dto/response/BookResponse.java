@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import elec5619_lab07_group02.bookStore.model.Author;
+import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 
 /** A catalogue entry as returned to the client. */
@@ -16,7 +17,6 @@ public record BookResponse(
 		String title,
 		List<String> authors,
 		String isbn13,
-		String isbn10,
 		BigDecimal price,
 		String bookType,
 		Integer pageNumber,
@@ -31,7 +31,7 @@ public record BookResponse(
 		List<BookResponse> recommendations) {
 
 	public BookResponse withRecommendations(List<BookResponse> newRecommendations) {
-		return new BookResponse(id, title, authors, isbn13, isbn10, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations);
 	}
 
 	public static BookResponse from(BookEdition edition) {
@@ -45,7 +45,7 @@ public record BookResponse(
 		if (edition.getCopies() != null) {
 			// Group by isNew, buyPrice, rentPrice, and whether it's uploaded by ADMIN
 			Map<String, Long> groupedCopies = edition.getCopies().stream()
-					.filter(c -> c.isAvailable())
+					.filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
 					.collect(Collectors.groupingBy(
 							c -> c.isNew() + "|" + c.getBuyPrice() + "|" + c.getRentPrice() + "|" + 
 								 (c.getUploadedBy() != null && c.getUploadedBy().getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN),
@@ -67,7 +67,6 @@ public record BookResponse(
 				edition.getTitle(),
 				edition.getAuthors().stream().map(Author::getName).toList(),
 				edition.getIsbn13(),
-				edition.getIsbn10(),
 				edition.getPrice(),
 				edition.getBookType(),
 				edition.getPageNumber(),

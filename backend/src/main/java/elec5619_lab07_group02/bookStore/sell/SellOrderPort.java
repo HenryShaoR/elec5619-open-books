@@ -24,12 +24,12 @@ public class SellOrderPort {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public SellOrderQuote claim(long copyId) {
 		BookCopy copy = available(listings.lockById(copyId).orElseThrow(SellException::listingNotFound));
-		copy.setAvailable(false);
+		copy.setStatus(BookCopy.Status.SOLD);
 		return toQuote(copy);
 	}
 
 	private static BookCopy available(BookCopy copy) {
-		if (!copy.isAvailable()) {
+		if (copy.getStatus() != BookCopy.Status.AVAILABLE) {
 			throw SellException.listingUnavailable();
 		}
 		return copy;

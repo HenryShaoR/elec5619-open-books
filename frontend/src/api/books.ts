@@ -21,7 +21,6 @@ const BOOK_CARD_FIELDS = `
   title
   authors
   isbn13
-  isbn10
   price
   bookType
   pageNumber

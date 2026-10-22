@@ -52,7 +52,7 @@ class BookAdminDigitalServiceTest {
     }
 
     private static DigitalBookUploadRequest metadata() {
-        return new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, "", 120,
+        return new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, 120,
                 "Description", "", "2024", "Publisher", new BigDecimal("12.00"));
     }
 
@@ -77,7 +77,7 @@ class BookAdminDigitalServiceTest {
     @Test
     void requiresBuyPriceBeforeUploading() {
         when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
-        var noPrice = new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, "", 120,
+        var noPrice = new DigitalBookUploadRequest("Digital Book", List.of(), ISBN, 120,
                 "Description", "", "2024", "Publisher", null);
         assertThatThrownBy(() -> service.addDigital(noPrice, null, null))
                 .isInstanceOf(BookAdminException.class).hasMessageContaining("buy price");

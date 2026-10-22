@@ -29,7 +29,6 @@ type Book {
     title: String!
     authors: [String!]!
     isbn13: String
-    isbn10: String
     price: Float
     bookType: String
     pageNumber: Int

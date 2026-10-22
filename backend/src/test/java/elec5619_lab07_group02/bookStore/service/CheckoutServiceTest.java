@@ -90,10 +90,11 @@ class CheckoutServiceTest {
         assertThat(items).extracting(OrderBooks::getTransactionMode).containsExactly("buy", "borrow");
         assertThat(items.get(0).getBorrowRentPrice()).isNull();
         assertThat(items.get(1).getBorrowRentPrice()).isEqualByComparingTo("5.00");
+        assertThat(items.get(0).getBookCopy().getStatus()).isEqualTo(BookCopy.Status.SOLD);
+        assertThat(items.get(1).getBookCopy().getStatus()).isEqualTo(BookCopy.Status.RENTED);
         assertThat(items).allSatisfy(item -> {
             assertThat(item.getDueTime()).isNull();
             assertThat(item.getReturnTime()).isNull();
-            assertThat(item.getBookCopy().isAvailable()).isFalse();
         });
 
         first.setBuyPrice(new BigDecimal("30.00"));
@@ -115,8 +116,8 @@ class CheckoutServiceTest {
 
         verify(orders, never()).saveAndFlush(any());
         verify(books, never()).saveAll(any());
-        assertThat(first.isAvailable()).isTrue();
-        assertThat(second.isAvailable()).isTrue();
+        assertThat(first.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
+        assertThat(second.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
     }
 
     @Test
@@ -155,7 +156,7 @@ class CheckoutServiceTest {
 
         verify(orders, never()).saveAndFlush(any());
         verify(books, never()).saveAll(any());
-        assertThat(first.isAvailable()).isTrue();
-        assertThat(second.isAvailable()).isTrue();
+        assertThat(first.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
+        assertThat(second.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
     }
 }

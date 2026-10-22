@@ -8,6 +8,8 @@ import org.hibernate.generator.EventType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -23,6 +25,13 @@ import jakarta.persistence.Table;
 @Table(name = "book_copies")
 public class BookCopy {
 
+	public enum Status {
+		AVAILABLE,
+		REMOVED,
+		SOLD,
+		RENTED
+	}
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "copy_id")
@@ -36,8 +45,9 @@ public class BookCopy {
 	@JoinColumn(name = "uploaded_by", nullable = false)
 	private User uploadedBy;
 
-	@Column(name = "available", nullable = false)
-	private boolean available = true;
+	@Enumerated(EnumType.STRING)
+	@Column(name = "status", nullable = false, length = 20)
+	private Status status = Status.AVAILABLE;
 
 	@Column(name = "buy_price", precision = 10, scale = 2)
 	private BigDecimal buyPrice;
@@ -84,12 +94,12 @@ public class BookCopy {
 		this.uploadedBy = uploadedBy;
 	}
 
-	public boolean isAvailable() {
-		return available;
+	public Status getStatus() {
+		return status;
 	}
 
-	public void setAvailable(boolean available) {
-		this.available = available;
+	public void setStatus(Status status) {
+		this.status = status;
 	}
 
 	public BigDecimal getBuyPrice() {

@@ -32,7 +32,8 @@ public class BookCopyService {
 
 	@Transactional(readOnly = true)
 	public List<AdminCopyResponse> listCopies() {
-		return copies.findAllWithDetails(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
+		return copies.findAllWithDetails(Sort.by(Sort.Direction.DESC, "createdAt"))
+				.stream()
 				.map(AdminCopyResponse::from)
 				.toList();
 	}
@@ -50,8 +51,18 @@ public class BookCopyService {
 		}
 		List<BookCopy> toUpdate = copies.findByIdInAndEditionId(request.copyIds(), editionId);
 		for (BookCopy copy : toUpdate) {
-			if (!copy.isAvailable()) {
-				throw BookAdminException.badRequest("Cannot update copy #" + copy.getId() + " because it is not available (already sold or rented).");
+			BookCopy.Status currentStatus = copy.getStatus() != null ? copy.getStatus() : BookCopy.Status.AVAILABLE;
+			if (currentStatus == BookCopy.Status.SOLD || currentStatus == BookCopy.Status.RENTED) {
+				throw BookAdminException.badRequest("Cannot update copy #" + copy.getId() + " because it is currently " + currentStatus.name().toLowerCase() + ".");
+			}
+			if (request.status() != null && !request.status().isBlank()) {
+				if ("AVAILABLE".equalsIgnoreCase(request.status())) {
+					copy.setStatus(BookCopy.Status.AVAILABLE);
+				} else if ("REMOVED".equalsIgnoreCase(request.status())) {
+					copy.setStatus(BookCopy.Status.REMOVED);
+				} else {
+					throw BookAdminException.badRequest("Status can only be toggled between AVAILABLE and REMOVED.");
+				}
 			}
 			if (request.isNew() != null) {
 				copy.setNew(request.isNew());
@@ -76,8 +87,9 @@ public class BookCopyService {
 		}
 		List<BookCopy> toDelete = copies.findByIdInAndEditionId(copyIds, editionId);
 		for (BookCopy copy : toDelete) {
-			if (!copy.isAvailable()) {
-				throw BookAdminException.badRequest("Cannot delete copy #" + copy.getId() + " because it is not available (already sold or rented).");
+			BookCopy.Status currentStatus = copy.getStatus() != null ? copy.getStatus() : BookCopy.Status.AVAILABLE;
+			if (currentStatus == BookCopy.Status.SOLD || currentStatus == BookCopy.Status.RENTED) {
+				throw BookAdminException.badRequest("Cannot delete copy #" + copy.getId() + " because it is currently " + currentStatus.name().toLowerCase() + ".");
 			}
 		}
 		copies.deleteAll(toDelete);

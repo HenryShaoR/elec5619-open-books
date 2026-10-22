@@ -526,7 +526,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                 </p>
                 {isUsed && (
                   <span className="chip bg-gold-100 uppercase text-gold-600">
-                    Used
+                    Pre-Owned
                   </span>
                 )}
                 {book.bookType?.toUpperCase() !== "EBOOK" && (
@@ -621,7 +621,6 @@ function BookDetails({ book }: { book: BookResponse }) {
               className="surface-card grid gap-x-8 divide-y divide-openbook-line/70 px-5 py-1 text-sm text-openbook-900 sm:text-base"
             >
               <BookDetailsRow attr="ISBN" value={book.isbn13} />
-              <BookDetailsRow attr="ISBN-10" value={book.isbn10} />
               <BookDetailsRow attr="Format" value={book.bookType} />
               <BookDetailsRow attr="Number of Pages" value={book.pageNumber} />
               <BookDetailsRow attr="Publisher" value={book.publisher} />

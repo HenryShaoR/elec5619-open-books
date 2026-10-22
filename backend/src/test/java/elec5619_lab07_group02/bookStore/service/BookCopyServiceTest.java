@@ -107,19 +107,40 @@ class BookCopyServiceTest {
 	}
 
 	@Test
-	void updateCopiesThrowsWhenCopyIsUnavailable() {
+	void updateCopiesThrowsWhenCopyIsSold() {
 		BookEdition edition = new BookEdition("Dune");
 		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
 		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
 		ReflectionTestUtils.setField(copy, "id", 100L);
-		copy.setAvailable(false);
+		copy.setStatus(BookCopy.Status.SOLD);
 
 		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
 
 		UpdateCopiesRequest req = new UpdateCopiesRequest(List.of(100L), true, new BigDecimal("25.00"), null, null);
 		assertThatThrownBy(() -> service.updateCopies(10L, req))
 				.isInstanceOf(BookAdminException.class)
-				.hasMessageContaining("not available");
+				.hasMessageContaining("sold");
+	}
+
+	@Test
+	void updateCopiesAllowsTogglingBetweenAvailableAndRemoved() {
+		BookEdition edition = new BookEdition("Dune");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
+		ReflectionTestUtils.setField(copy, "id", 100L);
+		copy.setStatus(BookCopy.Status.AVAILABLE);
+
+		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
+
+		// Toggle to REMOVED
+		UpdateCopiesRequest removeReq = new UpdateCopiesRequest(List.of(100L), null, null, null, null, "REMOVED");
+		service.updateCopies(10L, removeReq);
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.REMOVED);
+
+		// Toggle back to AVAILABLE
+		UpdateCopiesRequest availReq = new UpdateCopiesRequest(List.of(100L), null, null, null, null, "AVAILABLE");
+		service.updateCopies(10L, availReq);
+		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.AVAILABLE);
 	}
 
 	@Test
@@ -137,18 +158,18 @@ class BookCopyServiceTest {
 	}
 
 	@Test
-	void batchDeleteCopiesThrowsWhenCopyUnavailable() {
+	void batchDeleteCopiesThrowsWhenCopyIsSold() {
 		BookEdition edition = new BookEdition("Dune");
 		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
 		BookCopy copy = new BookCopy(edition, admin, false, new BigDecimal("15.00"), null);
 		ReflectionTestUtils.setField(copy, "id", 100L);
-		copy.setAvailable(false);
+		copy.setStatus(BookCopy.Status.SOLD);
 
 		when(copies.findByIdInAndEditionId(List.of(100L), 10L)).thenReturn(List.of(copy));
 
 		assertThatThrownBy(() -> service.batchDeleteCopies(10L, List.of(100L)))
 				.isInstanceOf(BookAdminException.class)
-				.hasMessageContaining("not available");
+				.hasMessageContaining("sold");
 	}
 
 	@Test

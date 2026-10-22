@@ -16,7 +16,7 @@ public interface SellListingRepository extends JpaRepository<BookCopy, Long> {
 	@Query("select c from BookCopy c join fetch c.edition where c.uploadedBy.id = :sellerId order by c.createdAt desc, c.id desc")
 	List<BookCopy> findMine(@Param("sellerId") Long sellerId);
 
-	@Query("select c from BookCopy c join fetch c.edition where c.edition.id = :editionId and c.available = true order by c.buyPrice, c.id")
+	@Query("select c from BookCopy c join fetch c.edition where c.edition.id = :editionId and c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE order by c.buyPrice, c.id")
 	List<BookCopy> findAvailableByEditionId(@Param("editionId") Long editionId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -89,7 +89,7 @@ class BookResponseTest {
 				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, null, true, new BigDecimal("15.00"), null);
 		elec5619_lab07_group02.bookStore.model.BookCopy unavailableCopy =
 				new elec5619_lab07_group02.bookStore.model.BookCopy(edition, admin, true, new BigDecimal("30.00"), new BigDecimal("5.00"));
-		unavailableCopy.setAvailable(false);
+		unavailableCopy.setStatus(elec5619_lab07_group02.bookStore.model.BookCopy.Status.REMOVED);
 
 		edition.setCopies(java.util.List.of(c1, c2, c3, c4, unavailableCopy));
 
