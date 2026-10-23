@@ -16,6 +16,10 @@ class BookFormatServiceTest {
         assertThat(BookFormatService.classifyFormat("Paperback")).isEqualTo("PAPER");
         assertThat(BookFormatService.classifyFormat("Hardcover")).isEqualTo("PAPER");
         assertThat(BookFormatService.classifyFormat("eBook")).isEqualTo("EBOOK");
+        assertThat(BookFormatService.classifyFormat("Audiobook")).isEqualTo("AUDIOBOOK");
+        assertThat(BookFormatService.classifyFormat("Audio CD")).isEqualTo("AUDIOBOOK");
+        assertThat(BookFormatService.classifyFormat("Sound Recording")).isEqualTo("AUDIOBOOK");
+        assertThat(BookFormatService.classifyFormat("Audio Cassette")).isEqualTo("AUDIOBOOK");
         assertThat(BookFormatService.classifyFormat(null)).isEqualTo("UNKNOWN");
     }
 

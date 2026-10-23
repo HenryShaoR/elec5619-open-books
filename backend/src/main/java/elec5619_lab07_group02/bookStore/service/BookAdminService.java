@@ -113,7 +113,7 @@ public class BookAdminService {
 		return new PresignedUploadResponse(uploadUrl, key, duration.toSeconds());
 	}
 
-	/** Adds a digital asset (e.g. EPUB) as an ordinary edition with book_type=EBOOK and a private S3 url key. */
+	/** Adds a digital asset (e.g. EPUB or Audiobook MP3/M4A/M4B) as an ordinary edition with book_type=EBOOK or AUDIOBOOK and a private S3 url key. */
 	@Transactional
 	public BookEdition addDigital(DigitalBookUploadRequest metadata, User adminUser) {
 		if (metadata == null) {
@@ -126,6 +126,9 @@ public class BookAdminService {
 		if (!key.startsWith("ebooks/") && !key.startsWith("audiobooks/")) {
 			throw BookAdminException.invalidDigitalBook("Invalid storage key prefix.");
 		}
+		boolean isAudio = key.startsWith("audiobooks/");
+		String derivedBookType = isAudio ? "AUDIOBOOK" : "EBOOK";
+
 		if (!s3StorageService.isConfigured()) {
 			throw BookAdminException.storageUnavailable();
 		}
@@ -135,14 +138,21 @@ public class BookAdminService {
 
 		String isbn = BookProviderClient.cleanIsbn(metadata.isbn13());
 		if (!BookProviderClient.isValidIsbn13(isbn)) {
-			throw BookAdminException.invalidDigitalBook("A valid ISBN-13 is required for an eBook.");
+			throw BookAdminException.invalidDigitalBook("A valid ISBN-13 is required for a digital edition.");
 		}
-		if ("PAPER".equals(formats.classifyIsbn(isbn))) {
+		String classified = formats.classifyIsbn(isbn);
+		if ("PAPER".equals(classified)) {
 			throw BookAdminException.invalidDigitalBook("This ISBN is a paper book. Select Paper Book on the Add Book page.");
+		}
+		if (isAudio && "EBOOK".equals(classified)) {
+			throw BookAdminException.invalidDigitalBook("This ISBN is an eBook. Select eBook on the Add Book page.");
+		}
+		if (!isAudio && "AUDIOBOOK".equals(classified)) {
+			throw BookAdminException.invalidDigitalBook("This ISBN is an audiobook. Select Audiobook on the Add Book page.");
 		}
 		if (editions.existsByIsbn13(isbn)) throw BookAdminException.isbnAlreadyListed();
 		if (metadata.buyPrice() == null) {
-			throw BookAdminException.invalidDigitalBook("Enter a buy price for the eBook.");
+			throw BookAdminException.invalidDigitalBook("Enter a buy price for the " + (isAudio ? "audiobook." : "eBook."));
 		}
 
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -156,7 +166,7 @@ public class BookAdminService {
 		});
 
 		BookRequest request = new BookRequest(metadata.title(), metadata.authors(), isbn,
-				metadata.buyPrice(), "EBOOK", metadata.pageNumber(),
+				metadata.buyPrice(), derivedBookType, metadata.pageNumber(),
 				metadata.description(), metadata.coverImage(), metadata.publishYear(),
 				metadata.publisher(), List.of());
 		BookEdition edition = add(request, adminUser);
@@ -279,12 +289,10 @@ public class BookAdminService {
 		BookEdition edition;
 
 		if (isbn13 != null && editions.existsByIsbn13(isbn13)) {
-			if ("EBOOK".equalsIgnoreCase(request.bookType())) throw BookAdminException.isbnAlreadyListed();
+			if ("EBOOK".equalsIgnoreCase(request.bookType()) || "AUDIOBOOK".equalsIgnoreCase(request.bookType())) throw BookAdminException.isbnAlreadyListed();
 			// Instead of throwing an error, retrieve the existing edition
 			edition = editions.findByIsbn13(isbn13).orElseThrow();
-			if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-				throw BookAdminException.badRequest("eBooks do not have physical copies.");
-			}
+			validateNotDigital(edition);
 		} else {
 			String rawCover = blankToNull(request.coverImage());
 			String storedCover = rawCover;
@@ -334,9 +342,7 @@ public class BookAdminService {
 		}
 
 		if (request.copies() != null && !request.copies().isEmpty()) {
-			if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-				throw BookAdminException.badRequest("eBooks do not have physical copies.");
-			}
+			validateNotDigital(edition);
 			User uploader = adminUser;
 			if (uploader == null) {
 				uploader = users.findFirstByRole(User.Role.ADMIN)
@@ -445,13 +451,13 @@ public class BookAdminService {
 		} catch (DataIntegrityViolationException e) {
 			throw BookAdminException.stillHasCopies();
 		}
-		if ("EBOOK".equalsIgnoreCase(edition.getBookType()) && edition.getUrl() != null) {
+		if (("EBOOK".equalsIgnoreCase(edition.getBookType()) || "AUDIOBOOK".equalsIgnoreCase(edition.getBookType())) && edition.getUrl() != null) {
 			String key = edition.getUrl();
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {
 					try { s3StorageService.deletePrivateObject(key); }
-					catch (RuntimeException cleanupFailure) { log.warn("Could not remove EPUB after catalogue deletion", cleanupFailure); }
+					catch (RuntimeException cleanupFailure) { log.warn("Could not remove digital asset after catalogue deletion", cleanupFailure); }
 				}
 			});
 		}
@@ -463,9 +469,7 @@ public class BookAdminService {
 	public Page<AdminCopyResponse> listCopiesForEdition(Long editionId, Long copyIdFilter, Pageable pageable) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
-		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-			throw BookAdminException.badRequest("eBooks do not have physical copies.");
-		}
+		validateNotDigital(edition);
 		return bookCopyService.listCopiesForEdition(editionId, copyIdFilter, pageable);
 	}
 
@@ -473,9 +477,7 @@ public class BookAdminService {
 	public void addCopiesForEdition(Long editionId, User adminUser, List<CopyRequest> requests) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
-		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-			throw BookAdminException.badRequest("eBooks do not have physical copies.");
-		}
+		validateNotDigital(edition);
 		User uploader = adminUser;
 		if (uploader == null) {
 			uploader = users.findFirstByRole(User.Role.ADMIN)
@@ -489,9 +491,7 @@ public class BookAdminService {
 	public void updateCopies(Long editionId, UpdateCopiesRequest req) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
-		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-			throw BookAdminException.badRequest("eBooks do not have physical copies.");
-		}
+		validateNotDigital(edition);
 		bookCopyService.updateCopies(editionId, req);
 	}
 
@@ -499,10 +499,17 @@ public class BookAdminService {
 	public void batchDeleteCopies(Long editionId, List<Long> copyIds) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
+		validateNotDigital(edition);
+		bookCopyService.batchDeleteCopies(editionId, copyIds);
+	}
+
+	private static void validateNotDigital(BookEdition edition) {
+		if ("AUDIOBOOK".equalsIgnoreCase(edition.getBookType())) {
+			throw BookAdminException.badRequest("Audiobooks do not have physical copies.");
+		}
 		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
 			throw BookAdminException.badRequest("eBooks do not have physical copies.");
 		}
-		bookCopyService.batchDeleteCopies(editionId, copyIds);
 	}
 
 	@Transactional(readOnly = true)

@@ -117,6 +117,65 @@ class BookAdminDigitalServiceTest {
         }
     }
 
+    @Test
+    void createPresignedUploadForAudiobookReturnsUrl() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.generatePresignedPutUrl(anyString(), anyString(), any(java.time.Duration.class)))
+                .thenReturn(java.util.Optional.of("https://s3.example.com/upload-target"));
+
+        var req = new elec5619_lab07_group02.bookStore.dto.request.PresignedUploadRequest(
+                elec5619_lab07_group02.bookStore.model.DigitalAssetType.AUDIOBOOK, "narration.mp3", "audio/mpeg");
+        var res = service.createPresignedUpload(req, null);
+
+        assertThat(res.uploadUrl()).isEqualTo("https://s3.example.com/upload-target");
+        assertThat(res.storageKey()).startsWith("audiobooks/").endsWith(".mp3");
+    }
+
+    @Test
+    void storesAudiobookPricesAndPrivateKeyWithAudiobookType() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("audiobooks/test.mp3")).thenReturn(true);
+        when(formats.classifyIsbn(ISBN)).thenReturn("AUDIOBOOK");
+        when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(call -> call.getArgument(0));
+        when(authors.resolveAuthors(List.of())).thenReturn(Set.of());
+
+        var audioMeta = new DigitalBookUploadRequest("Audio Book", List.of(), ISBN, 360,
+                "Audiobook description", "", "2024", "Publisher", new BigDecimal("19.99"), "audiobooks/test.mp3");
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            BookEdition saved = service.addDigital(audioMeta, null);
+            assertThat(saved.getBookType()).isEqualTo("AUDIOBOOK");
+            assertThat(saved.getUrl()).isEqualTo("audiobooks/test.mp3");
+            assertThat(saved.getPrice()).isEqualByComparingTo("19.99");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void rejectsEbookIsbnForAudiobookUpload() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("audiobooks/test.mp3")).thenReturn(true);
+        when(formats.classifyIsbn(ISBN)).thenReturn("EBOOK");
+
+        var audioMeta = new DigitalBookUploadRequest("Audio Book", List.of(), ISBN, 360,
+                "Description", "", "2024", "Publisher", new BigDecimal("19.99"), "audiobooks/test.mp3");
+
+        assertThatThrownBy(() -> service.addDigital(audioMeta, null))
+                .isInstanceOf(BookAdminException.class).hasMessageContaining("This ISBN is an eBook");
+    }
+
+    @Test
+    void rejectsAudiobookIsbnForEbookUpload() {
+        when(storage.isConfigured()).thenReturn(true);
+        when(storage.doesObjectExist("ebooks/test.epub")).thenReturn(true);
+        when(formats.classifyIsbn(ISBN)).thenReturn("AUDIOBOOK");
+
+        assertThatThrownBy(() -> service.addDigital(metadata(), null))
+                .isInstanceOf(BookAdminException.class).hasMessageContaining("This ISBN is an audiobook");
+    }
+
     private static byte[] epub() throws Exception {
         byte[] mime = "application/epub+zip".getBytes(StandardCharsets.US_ASCII);
         CRC32 crc = new CRC32();

@@ -104,9 +104,18 @@ public class BookAdminController {
 		if ("EBOOK".equalsIgnoreCase(book.bookType())) {
 			throw BookAdminException.invalidDigitalBook("Select eBook and attach an EPUB on the Add Book page.");
 		}
+		if ("AUDIOBOOK".equalsIgnoreCase(book.bookType())) {
+			throw BookAdminException.invalidDigitalBook("Select Audiobook and attach an audio file on the Add Book page.");
+		}
 		String isbn = BookProviderClient.cleanIsbn(book.isbn13());
-		if (BookProviderClient.isValidIsbn13(isbn) && "EBOOK".equals(bookAdminService.classifyIsbn(isbn))) {
-			throw BookAdminException.invalidDigitalBook("This ISBN is an eBook. Select eBook on the Add Book page.");
+		if (BookProviderClient.isValidIsbn13(isbn)) {
+			String classified = bookAdminService.classifyIsbn(isbn);
+			if ("EBOOK".equals(classified)) {
+				throw BookAdminException.invalidDigitalBook("This ISBN is an eBook. Select eBook on the Add Book page.");
+			}
+			if ("AUDIOBOOK".equals(classified)) {
+				throw BookAdminException.invalidDigitalBook("This ISBN is an audiobook. Select Audiobook on the Add Book page.");
+			}
 		}
 
 		return ResponseEntity.status(HttpStatus.CREATED)

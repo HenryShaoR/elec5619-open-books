@@ -36,10 +36,10 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 		return findByIsbn13WithAuthors(target);
 	}
 
-	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)")
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)")
 	java.util.List<BookEdition> findAvailable(Sort sort);
 
-	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE ((e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE ((e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
 	java.util.List<BookEdition> searchAvailable(@Param("search") String search, Sort sort);
 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors")
@@ -53,13 +53,13 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 
 	@Query(
 		value = "SELECT e FROM BookEdition e WHERE " +
-				"((e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) " +
+				"((e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) " +
 				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
-				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))",
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'audiobook' AND UPPER(e.bookType) = 'AUDIOBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) NOT IN ('EBOOK', 'AUDIOBOOK'))))",
 		countQuery = "SELECT count(e) FROM BookEdition e WHERE " +
-				"((e.bookType = 'EBOOK' AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) " +
+				"((e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) " +
 				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
-				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))"
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'audiobook' AND UPPER(e.bookType) = 'AUDIOBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) NOT IN ('EBOOK', 'AUDIOBOOK'))))"
 	)
 	Page<BookEdition> findAvailablePaginated(
 			@Param("search") String search,
@@ -71,11 +71,11 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 		value = "SELECT e FROM BookEdition e WHERE " +
 				"EXISTS (SELECT 1 FROM UserBookshelf b WHERE b.id.userId = :userId AND b.id.editionId = e.id) " +
 				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
-				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))",
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'audiobook' AND UPPER(e.bookType) = 'AUDIOBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) NOT IN ('EBOOK', 'AUDIOBOOK'))))",
 		countQuery = "SELECT count(e) FROM BookEdition e WHERE " +
 				"EXISTS (SELECT 1 FROM UserBookshelf b WHERE b.id.userId = :userId AND b.id.editionId = e.id) " +
 				"AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))) " +
-				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) <> 'EBOOK')))"
+				"AND (:format IS NULL OR :format = '' OR :format = 'all' OR (:format = 'ebook' AND UPPER(e.bookType) = 'EBOOK') OR (:format = 'audiobook' AND UPPER(e.bookType) = 'AUDIOBOOK') OR (:format = 'paper' AND (e.bookType IS NULL OR UPPER(e.bookType) NOT IN ('EBOOK', 'AUDIOBOOK'))))"
 	)
 	Page<BookEdition> findBookshelfPaginated(
 			@Param("userId") Long userId,

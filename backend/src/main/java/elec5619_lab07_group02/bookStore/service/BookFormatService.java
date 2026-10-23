@@ -28,7 +28,11 @@ public class BookFormatService {
     public String classifyIsbn(String isbn) {
         var local = editions.findByIsbnAny(isbn);
         if (local.isPresent()) {
-            return "EBOOK".equalsIgnoreCase(local.get().getBookType()) ? "EBOOK" : "PAPER";
+            String localType = local.get().getBookType();
+            if ("AUDIOBOOK".equalsIgnoreCase(localType)) {
+                return "AUDIOBOOK";
+            }
+            return "EBOOK".equalsIgnoreCase(localType) ? "EBOOK" : "PAPER";
         }
         try {
             EditionFormat edition = openLibrary.get().uri("/isbn/" + isbn + ".json")
@@ -42,6 +46,8 @@ public class BookFormatService {
     public static String classifyFormat(String physicalFormat) {
         if (physicalFormat == null) return "UNKNOWN";
         String value = physicalFormat.toLowerCase(Locale.ROOT);
+        if (value.contains("audio") || value.contains("sound") || value.contains("spoken")
+                || value.contains("mp3") || value.contains("cd") || value.contains("cassette")) return "AUDIOBOOK";
         if (value.contains("ebook") || value.contains("e-book") || value.contains("electronic")
                 || value.contains("digital") || value.contains("epub") || value.contains("kindle")) return "EBOOK";
         if (value.contains("paper") || value.contains("hardcover") || value.contains("hardback")

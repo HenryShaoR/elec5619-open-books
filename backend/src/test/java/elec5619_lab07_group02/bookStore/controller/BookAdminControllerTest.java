@@ -1,6 +1,7 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -138,6 +139,35 @@ class BookAdminControllerTest {
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		assertThat(response.getBody()).isNotNull();
 		assertThat(response.getBody().title()).isEqualTo("Dune");
+	}
+
+	@Test
+	void addRejectsAudiobookBookType() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+
+		BookRequest bookReq = new BookRequest("Dune", List.of("Frank Herbert"), "9780441172719",
+				new BigDecimal("20.00"), "AUDIOBOOK", 896, "Sci-Fi", "", "", "", List.of());
+
+		assertThatThrownBy(() -> controller.add(bookReq, request))
+				.isInstanceOf(elec5619_lab07_group02.bookStore.exception.BookAdminException.class)
+				.hasMessageContaining("Select Audiobook and attach an audio file");
+	}
+
+	@Test
+	void addRejectsAudiobookClassifiedIsbn() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+		when(bookAdminService.classifyIsbn("9780441172719")).thenReturn("AUDIOBOOK");
+
+		BookRequest bookReq = new BookRequest("Dune", List.of("Frank Herbert"), "9780441172719",
+				new BigDecimal("20.00"), "PAPERBACK", 896, "Sci-Fi", "", "", "", List.of());
+
+		assertThatThrownBy(() -> controller.add(bookReq, request))
+				.isInstanceOf(elec5619_lab07_group02.bookStore.exception.BookAdminException.class)
+				.hasMessageContaining("This ISBN is an audiobook");
 	}
 
 	@Test
