@@ -12,7 +12,6 @@ import org.springframework.web.client.RestClient;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -20,7 +19,6 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -157,18 +155,6 @@ public class S3StorageService {
 	}
 
 	/**
-	 * Checks if an object exists in S3 and contains valid image data (> 200 bytes).
-	 */
-	public boolean hasValidCover(String key) {
-		if (!isConfigured() || key == null || key.isBlank()) {
-			return false;
-		}
-		return getObject(key)
-				.map(obj -> obj.bytes() != null && obj.bytes().length > 200)
-				.orElse(false);
-	}
-
-	/**
 	 * Uploads byte content directly to S3 under the specified key.
 	 */
 	public String uploadBytes(String key, byte[] content, String contentType) {
@@ -288,34 +274,4 @@ public class S3StorageService {
 			return Optional.empty();
 		}
 	}
-
-	/**
-	 * Retrieves object bytes and content type from S3 for streaming proxying.
-	 */
-	public Optional<StoredObject> getObject(String key) {
-		if (!isConfigured() || key == null || key.isBlank()) {
-			return Optional.empty();
-		}
-
-		String targetKey = (key.startsWith("covers/") || key.startsWith("ebooks/")) ? key : "covers/" + key;
-		try {
-			GetObjectRequest request = GetObjectRequest.builder()
-					.bucket(bucketName)
-					.key(targetKey)
-					.build();
-
-			ResponseBytes<GetObjectResponse> responseBytes = s3Client.getObjectAsBytes(request);
-			String contentType = responseBytes.response().contentType();
-			if (contentType == null || contentType.isBlank()) {
-				contentType = "image/jpeg";
-			}
-
-			return Optional.of(new StoredObject(responseBytes.asByteArray(), contentType));
-		} catch (Exception e) {
-			log.warn("Failed to fetch object from S3 for key '{}': {}", key, e.getMessage());
-			return Optional.empty();
-		}
-	}
-
-	public record StoredObject(byte[] bytes, String contentType) {}
 }
