@@ -86,4 +86,32 @@ class BookServiceTest {
 		assertThat(page.getContent()).containsExactly(book);
 		verify(editions).findBookshelfPaginated(eq(42L), any(), eq("all"), any());
 	}
+
+	@Test
+	void listPaginatedPassesAudiobookFormatToFindAvailablePaginated() {
+		BookEdition book = new BookEdition("Audiobook Title");
+		book.setBookType("AUDIOBOOK");
+		when(editions.findAvailablePaginated(any(), eq("audiobook"), any()))
+				.thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(book)));
+
+		org.springframework.data.domain.Page<BookEdition> page =
+				bookService.listPaginated(null, "audiobook", "newest", 0, 10);
+
+		assertThat(page.getContent()).containsExactly(book);
+		verify(editions).findAvailablePaginated(any(), eq("audiobook"), any());
+	}
+
+	@Test
+	void listPaginatedOrderedOnlyPassesAudiobookFormat() {
+		BookEdition book = new BookEdition("Owned Audiobook");
+		book.setBookType("AUDIOBOOK");
+		when(editions.findBookshelfPaginated(eq(42L), any(), eq("audiobook"), any()))
+				.thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(book)));
+
+		org.springframework.data.domain.Page<BookEdition> page =
+				bookService.listPaginated(null, "audiobook", "newest", true, 42L, 0, 10);
+
+		assertThat(page.getContent()).containsExactly(book);
+		verify(editions).findBookshelfPaginated(eq(42L), any(), eq("audiobook"), any());
+	}
 }

@@ -1,8 +1,9 @@
 import { SORT_OPTIONS } from "../data/sortOptions";
 import type { SortKey } from "../types/book";
 import { ChevronDownIcon } from "lucide-react";
+import { BookFormats, type FormatFilterKey } from "../models/BookFormat";
 
-export type BookTypeFilter = "all" | "paper" | "ebook";
+export type BookTypeFilter = FormatFilterKey;
 
 interface FilterBarProps {
   bookType: BookTypeFilter;
@@ -17,11 +18,7 @@ export function FilterBar({
   sort,
   onSortChange,
 }: FilterBarProps) {
-  const options: { value: BookTypeFilter; label: string }[] = [
-    { value: "all", label: "All books" },
-    { value: "paper", label: "Paper books" },
-    { value: "ebook", label: "eBooks" },
-  ];
+  const options = BookFormats.getFilterOptions();
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">

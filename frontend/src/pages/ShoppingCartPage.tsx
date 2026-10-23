@@ -13,6 +13,7 @@ import { getCartItemPrice } from "../utils/cart";
 import { ShoppingBag } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton";
+import { BookFormats } from "../models/BookFormat";
 
 const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -85,7 +86,7 @@ export default function ShoppingCartPage() {
     0,
   );
   const physicalSubtotal = cartBooks
-    .filter((item) => item.book.bookType?.toUpperCase() !== "EBOOK")
+    .filter((item) => !BookFormats.isDigital(item.book.bookType))
     .reduce(
       (total, item) =>
         total + getCartItemPrice(item, item.book) * item.quantity,
@@ -193,7 +194,8 @@ export default function ShoppingCartPage() {
                 const priceInfo = getBookPriceInfo(book);
                 const itemPrice = getCartItemPrice(item, book);
                 const isBorrow = selection?.mode === "borrow";
-                const isEbook = book.bookType?.toUpperCase() === "EBOOK";
+                const format = BookFormats.from(book.bookType);
+                const isDigital = format.isDigital;
 
                 return (
                   <article
@@ -242,8 +244,8 @@ export default function ShoppingCartPage() {
                       </p>
                       {selection && (
                         <p className="mt-2 text-xs font-semibold text-openbook-700">
-                          {isEbook
-                            ? "Digital eBook · Buy"
+                          {isDigital
+                            ? `Digital ${format.label} · Buy`
                             : `${isBorrow ? "Borrow" : "Buy"} · ${
                                 selection.isNew ? "Brand New" : "Pre-Owned"
                               }`}
@@ -253,7 +255,7 @@ export default function ShoppingCartPage() {
                         <p className="font-serif text-lg font-bold text-openbook-900 tabular-nums">
                           {currency.format(itemPrice)}
                         </p>
-                        {!isEbook &&
+                        {!isDigital &&
                           (selection ? !selection.isNew : priceInfo.isUsed) && (
                             <span className="chip bg-gold-100 text-gold-600 uppercase text-[10px]">
                               Pre-Owned
@@ -298,10 +300,10 @@ export default function ShoppingCartPage() {
                             if (q <= 0) {
                               return remove(id);
                             }
-                            updateQuantity(id, isEbook ? 1 : q);
+                            updateQuantity(id, isDigital ? 1 : q);
                           }}
                           maxQuantity={
-                            isEbook
+                            isDigital
                               ? 1
                               : book.availableCopies?.find(
                                   (c) =>

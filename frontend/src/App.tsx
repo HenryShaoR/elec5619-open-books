@@ -14,6 +14,7 @@ import BookshelfPage from "./pages/BookshelfPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
 import EbookReaderPage from "./pages/EbookReaderPage";
+import AudiobookPlayerPage from "./pages/AudiobookPlayerPage";
 import MainLayout from "./components/layouts/MainLayout";
 import AuthLayout from "./components/layouts/AuthLayout";
 import AdminLayout from "./components/layouts/AdminLayout";
@@ -34,6 +35,7 @@ export default function App() {
       </Route>
 
       <Route path="/read/:id" element={<EbookReaderPage />} />
+      <Route path="/audiobook/listen/:id" element={<AudiobookPlayerPage />} />
 
       <Route element={<AuthLayout />}>
         <Route path="/signin" element={<SignInPage />} />

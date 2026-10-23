@@ -5,6 +5,7 @@ import { getDefaultCartSelection, remainingStock } from "../utils/cart.ts";
 import { useCart } from "../hooks/useCart.ts";
 import { getBookPriceInfo, type PriceableBook } from "../utils/pricing.ts";
 import type { BookResponse } from "../types/book.ts";
+import { BookFormats } from "../models/BookFormat.ts";
 
 export function AddToCartBtn({ book }: { book: BookCardItem }) {
   const { add, items } = useCart();
@@ -35,14 +36,17 @@ export function AddToCartBtn({ book }: { book: BookCardItem }) {
   );
 }
 
-export function ReadEbookBtn({
+export function ConsumeDigitalBookBtn({
   editionId,
+  bookType,
   title,
 }: {
   editionId: string | number;
+  bookType?: string | null;
   title?: string;
 }) {
   const navigate = useNavigate();
+  const format = BookFormats.from(bookType);
 
   return (
     <button
@@ -50,13 +54,35 @@ export function ReadEbookBtn({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        navigate(`/read/${editionId}`);
+        navigate(format.getConsumptionRoute(editionId));
       }}
-      aria-label={title ? `Read ${title}` : "Read eBook"}
-      className="btn btn-primary px-2.5 py-1 text-xs font-semibold"
+      aria-label={
+        title ? `${format.consumptionVerb} ${title}` : format.ownedButtonText
+      }
+      className={`btn px-2.5 py-1 text-xs font-semibold ${
+        format.key === "AUDIOBOOK"
+          ? "bg-purple-700 hover:bg-purple-800 text-white shadow-xs"
+          : "btn-primary"
+      }`}
     >
-      Read
+      {format.consumptionVerb}
     </button>
+  );
+}
+
+export function ReadEbookBtn({
+  editionId,
+  title,
+}: {
+  editionId: string | number;
+  title?: string;
+}) {
+  return (
+    <ConsumeDigitalBookBtn
+      editionId={editionId}
+      bookType="EBOOK"
+      title={title}
+    />
   );
 }
 

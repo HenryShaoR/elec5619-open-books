@@ -18,6 +18,7 @@ import { BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { checkDigitalBookEntitlement } from "../api/digitalBooks.ts";
+import { BookFormats } from "../models/BookFormat.ts";
 import {
   Star,
   SquarePen,
@@ -138,6 +139,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   const navigate = useNavigate();
   const { add, updateQuantity, remove, items } = useCart();
   const { user } = useAuth();
+  const bookFormat = BookFormats.from(book.bookType);
 
   const [activeTab, setActiveTab] = useState<"description" | "details">(
     "description",
@@ -179,7 +181,7 @@ function BookDetails({ book }: { book: BookResponse }) {
 
   useEffect(() => {
     let active = true;
-    if (book.bookType?.toUpperCase() === "EBOOK" && user) {
+    if (bookFormat.isDigital && user) {
       checkDigitalBookEntitlement(book.id).then((res) => {
         if (active) setIsOwned(res.owned);
       });
@@ -191,7 +193,7 @@ function BookDetails({ book }: { book: BookResponse }) {
     return () => {
       active = false;
     };
-  }, [book.id, book.bookType, user]);
+  }, [book.id, bookFormat.isDigital, user]);
 
   useEffect(() => {
     if (!book.comments) {
@@ -493,7 +495,7 @@ function BookDetails({ book }: { book: BookResponse }) {
         {/* Book Jacket / Cover */}
         <div className="self-start justify-self-center w-full max-w-80">
           {book.coverImage ? (
-            <div className="group overflow-hidden rounded-2xl border border-openbook-line bg-paper-100 shadow-pop">
+            <div className="group relative overflow-hidden rounded-2xl border border-openbook-line bg-paper-100 shadow-pop">
               <img
                 src={book.coverImage}
                 alt={`${book.title} book cover`}
@@ -502,6 +504,13 @@ function BookDetails({ book }: { book: BookResponse }) {
                   (e.currentTarget as HTMLElement).style.display = "none";
                 }}
               />
+              {book.bookType && (
+                <span
+                  className={`chip absolute top-3 left-3 tracking-wider uppercase text-[10px] ${bookFormat.badgeClass}`}
+                >
+                  {bookFormat.label}
+                </span>
+              )}
             </div>
           ) : (
             <div className="relative flex aspect-[2/3] w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-openbook-700 via-openbook-800 to-openbook-950 p-8 text-white shadow-pop">
@@ -510,8 +519,10 @@ function BookDetails({ book }: { book: BookResponse }) {
                 className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 to-transparent"
               />
               {book.bookType && (
-                <span className="mb-3 self-start rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase text-openbook-100 backdrop-blur-sm">
-                  {book.bookType}
+                <span
+                  className={`mb-3 self-start rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-sm ${bookFormat.badgeClass}`}
+                >
+                  {bookFormat.label}
                 </span>
               )}
               <p className="font-serif text-2xl font-bold leading-tight text-white">
@@ -525,7 +536,7 @@ function BookDetails({ book }: { book: BookResponse }) {
         {/* Book Info */}
         <div className="flex flex-col h-full">
           <div>
-            {book.bookType && <p className="eyebrow">{book.bookType}</p>}
+            {book.bookType && <p className="eyebrow">{bookFormat.label}</p>}
             <h1 className="mt-2 font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-openbook-900 leading-tight text-balance">
               {book.title}
             </h1>
@@ -555,7 +566,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                     Pre-Owned
                   </span>
                 )}
-                {book.bookType?.toUpperCase() !== "EBOOK" && (
+                {!bookFormat.isDigital && (
                   <Link
                     to={`/gallery/view/${book.id}/prices`}
                     className="group ml-auto inline-flex items-center gap-1 text-sm font-semibold text-openbook-600 transition-colors hover:text-openbook-800"
@@ -570,13 +581,17 @@ function BookDetails({ book }: { book: BookResponse }) {
                   </Link>
                 )}
               </div>
-              {book.bookType?.toUpperCase() === "EBOOK" ? (
+              {bookFormat.isDigital ? (
                 isOwned ? (
                   <Link
-                    to={`/read/${book.id}`}
-                    className="btn btn-primary mt-5 px-4 py-2 text-md font-semibold"
+                    to={bookFormat.getConsumptionRoute(book.id)}
+                    className={`btn mt-5 px-4 py-2 text-md font-semibold ${
+                      bookFormat.key === "AUDIOBOOK"
+                        ? "bg-purple-700 hover:bg-purple-800 text-white shadow-xs"
+                        : "btn-primary"
+                    }`}
                   >
-                    Read eBook
+                    {bookFormat.ownedButtonText}
                   </Link>
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -585,7 +600,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                     ) ? (
                       <div className="flex items-center gap-3">
                         <span className="chip bg-paper-100 text-openbook-800 border border-openbook-line">
-                          1 in cart (eBook)
+                          1 in cart ({bookFormat.label})
                         </span>
                         <button
                           type="button"
@@ -678,8 +693,11 @@ function BookDetails({ book }: { book: BookResponse }) {
               className="surface-card grid gap-x-8 divide-y divide-openbook-line/70 px-5 py-1 text-sm text-openbook-900 sm:text-base"
             >
               <BookDetailsRow attr="ISBN" value={book.isbn13} />
-              <BookDetailsRow attr="Format" value={book.bookType} />
-              <BookDetailsRow attr="Number of Pages" value={book.pageNumber} />
+              <BookDetailsRow attr="Format" value={bookFormat.label} />
+              <BookDetailsRow
+                attr={bookFormat.lengthLabel}
+                value={bookFormat.formatLength(book.pageNumber)}
+              />
               <BookDetailsRow attr="Publisher" value={book.publisher} />
               <BookDetailsRow
                 attr="Publication Date"

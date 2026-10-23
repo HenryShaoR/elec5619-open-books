@@ -125,6 +125,21 @@ class BookGraphQLControllerTest {
 	}
 
 	@Test
+	void booksPageWithAudiobookFormatQueriesAudiobooks() {
+		BookEdition edition = new BookEdition("Atomic Habits");
+		edition.setBookType("AUDIOBOOK");
+		edition.setPrice(new BigDecimal("29.99"));
+		when(bookService.listPaginated(eq(null), eq("audiobook"), eq("newest"), eq(0), eq(25)))
+				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+
+		PageResponse<BookResponse> response = controller.booksPage(null, "audiobook", "newest", 0, 25);
+
+		assertThat(response.content()).hasSize(1);
+		assertThat(response.content().get(0).title()).isEqualTo("Atomic Habits");
+		assertThat(response.content().get(0).bookType()).isEqualTo("AUDIOBOOK");
+	}
+
+	@Test
 	void commentsReturnsCommentsForBook() {
 		BookResponse book = new BookResponse(
 				10L, "Sample Book", List.of("Author"), null, null, null, null, null,

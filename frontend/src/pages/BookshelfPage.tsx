@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BookMarked } from "lucide-react";
-import { BookCard, ReadEbookBtn } from "../components/BookCard";
+import { BookCard, ConsumeDigitalBookBtn } from "../components/BookCard";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { BackButton } from "../components/BackButton";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import { useAuth } from "../hooks/useAuth";
+import { BookFormats } from "../models/BookFormat";
 
 export default function BookshelfPage() {
   const { user } = useAuth();
@@ -143,8 +144,12 @@ export default function BookshelfPage() {
                 key={book.id}
                 book={book}
                 actionBtn={
-                  book.bookType?.toUpperCase() === "EBOOK" ? (
-                    <ReadEbookBtn editionId={book.id} title={book.title} />
+                  BookFormats.isDigital(book.bookType) ? (
+                    <ConsumeDigitalBookBtn
+                      editionId={book.id}
+                      bookType={book.bookType}
+                      title={book.title}
+                    />
                   ) : null
                 }
               />

@@ -2,13 +2,14 @@ import type { CartItem, CartSelection } from "../context/cartContext";
 import type { BookResponse } from "../types/book";
 import { getBookPriceInfo } from "./pricing";
 import { groupAvailableCopies } from "./copies";
+import { BookFormats } from "../models/BookFormat";
 
 export function getDefaultCartSelection(
   book: Pick<BookResponse, "price" | "availableCopies"> & {
     bookType?: string | null;
   },
 ): CartSelection | undefined {
-  if (book.bookType?.toUpperCase() === "EBOOK") {
+  if (BookFormats.isDigital(book.bookType)) {
     return book.price != null
       ? {
           isNew: false,

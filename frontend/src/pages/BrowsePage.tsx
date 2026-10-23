@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   BookCard,
   AddToCartBtn,
-  ReadEbookBtn,
+  ConsumeDigitalBookBtn,
 } from "../components/BookCard.tsx";
 import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
@@ -11,15 +11,15 @@ import { Pagination } from "../components/Pagination";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import type { SortKey } from "../types/book";
 import { getBookPriceInfo } from "../utils/pricing.ts";
+import { BookFormats } from "../models/BookFormat.ts";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const requestedFormat = searchParams.get("format");
-  const format: BookTypeFilter =
-    requestedFormat === "paper" || requestedFormat === "ebook"
-      ? requestedFormat
-      : "all";
+  const format: BookTypeFilter = BookFormats.isValidFilter(requestedFormat)
+    ? requestedFormat
+    : "all";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
@@ -110,7 +110,7 @@ export default function BrowsePage() {
             {query ? `Search results for "${query}"` : "Explore the Collection"}
           </h1>
           <p className="mt-1.5 text-sm text-openbook-600">
-            Browse pre-owned books, bestsellers, and digital eBooks.
+            Browse pre-owned books, bestsellers, digital eBooks, and audiobooks.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -152,33 +152,42 @@ export default function BrowsePage() {
       ) : (
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {books.map((book) => (
-              <BookCard
-                key={book.id}
-                book={book}
-                actionBtn={
-                  book.bookType === "EBOOK" && book.hasOrdered ? (
-                    <ReadEbookBtn editionId={book.id} title={book.title} />
-                  ) : (
-                    <AddToCartBtn book={book} />
-                  )
-                }
-                badgeSlot={
-                  <>
-                    {book.bookType && (
-                      <span className="chip absolute top-2.5 left-2.5 bg-black/50 text-white backdrop-blur-xs tracking-wider uppercase text-[10px]">
-                        {book.bookType}
-                      </span>
-                    )}
-                    {getBookPriceInfo(book).isUsed && (
-                      <span className="chip absolute top-2.5 right-2.5 bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
-                        Pre-Owned
-                      </span>
-                    )}
-                  </>
-                }
-              />
-            ))}
+            {books.map((book) => {
+              const bookFormat = BookFormats.from(book.bookType);
+              return (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  actionBtn={
+                    bookFormat.isDigital && book.hasOrdered ? (
+                      <ConsumeDigitalBookBtn
+                        editionId={book.id}
+                        bookType={book.bookType}
+                        title={book.title}
+                      />
+                    ) : (
+                      <AddToCartBtn book={book} />
+                    )
+                  }
+                  badgeSlot={
+                    <>
+                      {book.bookType && (
+                        <span
+                          className={`chip absolute top-2.5 left-2.5 tracking-wider uppercase text-[10px] ${bookFormat.badgeClass}`}
+                        >
+                          {bookFormat.label}
+                        </span>
+                      )}
+                      {getBookPriceInfo(book).isUsed && (
+                        <span className="chip absolute top-2.5 right-2.5 bg-gold-100 text-gold-600 uppercase tracking-wide text-[10px]">
+                          Pre-Owned
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              );
+            })}
           </div>
 
           <Pagination
