@@ -9,7 +9,11 @@ interface TabSelectorProps {
   setValue: (value: string) => void;
 }
 
-export default function TabSelector({ options, value, setValue }: TabSelectorProps) {
+export default function TabSelector({
+  options,
+  value,
+  setValue,
+}: TabSelectorProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-openbook-line bg-paper-100/70 p-1 shadow-inset-line">
@@ -21,10 +25,11 @@ export default function TabSelector({ options, value, setValue }: TabSelectorPro
               type="button"
               aria-pressed={active}
               onClick={() => setValue(option.value)}
-              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${active
-                ? "bg-openbook-600 text-white shadow-xs"
-                : "text-openbook-700 hover:bg-white/80 hover:text-openbook-900"
-                }`}
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                active
+                  ? "bg-openbook-600 text-white shadow-xs"
+                  : "text-openbook-700 hover:bg-white/80 hover:text-openbook-900"
+              }`}
             >
               {option.label}
             </button>
@@ -32,5 +37,5 @@ export default function TabSelector({ options, value, setValue }: TabSelectorPro
         })}
       </div>
     </div>
-  )
+  );
 }

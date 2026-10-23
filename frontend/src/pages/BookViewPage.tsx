@@ -22,7 +22,6 @@ import { BookFormats } from "../models/BookFormat.ts";
 import {
   Star,
   SquarePen,
-  ChevronDown,
   Trash2,
   BookX,
   MessageSquare,
@@ -31,6 +30,7 @@ import {
 } from "lucide-react";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton.tsx";
+import DropDownList from "../components/DropDownList.tsx";
 
 const RATING_LABELS: Record<number, string> = {
   1: "1 - Terrible",
@@ -136,6 +136,7 @@ function BookDetailsSkeleton() {
 }
 
 function BookDetails({ book }: { book: BookResponse }) {
+  type SortOption = "recent" | "highest" | "lowest";
   const navigate = useNavigate();
   const { add, updateQuantity, remove, items } = useCart();
   const { user } = useAuth();
@@ -169,9 +170,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   const [commentRating, setCommentRating] = useState(5);
   const [submitting, setSubmitting] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
-  const [sortBy, setSortBy] = useState<"recent" | "highest" | "lowest">(
-    "recent",
-  );
+  const [sortBy, setSortBy] = useState<SortOption>("recent");
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [isOwned, setIsOwned] = useState(false);
@@ -265,8 +264,8 @@ function BookDetails({ book }: { book: BookResponse }) {
     return () => observer.disconnect();
   }, [hasMoreComments, loadingMore, loadingComments, loadMoreComments]);
 
-  const handleSortChange = async (newSort: "recent" | "highest" | "lowest") => {
-    setSortBy(newSort);
+  const handleSortChange = async (newSort: string) => {
+    setSortBy(newSort as SortOption);
     setLoadingComments(true);
     try {
       const data = await fetchBookComments(
@@ -499,7 +498,7 @@ function BookDetails({ book }: { book: BookResponse }) {
               <img
                 src={book.coverImage}
                 alt={`${book.title} book cover`}
-                className="aspect-[2/3] w-full object-cover"
+                className="aspect-2/3 w-full object-cover"
                 onError={(e) => {
                   (e.currentTarget as HTMLElement).style.display = "none";
                 }}
@@ -513,7 +512,7 @@ function BookDetails({ book }: { book: BookResponse }) {
               )}
             </div>
           ) : (
-            <div className="relative flex aspect-[2/3] w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-openbook-700 via-openbook-800 to-openbook-950 p-8 text-white shadow-pop">
+            <div className="relative flex aspect-2/3 w-full flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-openbook-700 via-openbook-800 to-openbook-950 p-8 text-white shadow-pop">
               <div
                 aria-hidden="true"
                 className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 to-transparent"
@@ -762,7 +761,7 @@ function BookDetails({ book }: { book: BookResponse }) {
             </div>
 
             {/* Center: Rating Distribution bars */}
-            <div className="flex flex-col gap-1.5 min-w-[240px]">
+            <div className="flex flex-col gap-1.5 min-w-60">
               {[5, 4, 3, 2, 1].map((stars) => {
                 const count = ratingCounts[stars] || 0;
                 const pct = totalReviews > 0 ? (count / totalReviews) * 100 : 0;
@@ -780,7 +779,7 @@ function BookDetails({ book }: { book: BookResponse }) {
                     </div>
 
                     {/* Count */}
-                    <span className="text-openbook-500 text-[11px] tabular-nums min-w-[24px]">
+                    <span className="text-openbook-500 text-[11px] tabular-nums min-w-6">
                       ({count})
                     </span>
                   </div>
@@ -911,7 +910,7 @@ function BookDetails({ book }: { book: BookResponse }) {
 
         {/* Tab & Filter Bar */}
         <div className="mt-10 flex items-center justify-between border-b border-openbook-line">
-          <div className="flex items-center gap-2 border-b-2 border-openbook-600 pb-2.5 -mb-[1px]">
+          <div className="flex items-center gap-2 border-b-2 border-openbook-600 pb-2.5 -mb-px">
             <span className="text-base font-bold text-openbook-900">
               Reviews
             </span>
@@ -920,23 +919,16 @@ function BookDetails({ book }: { book: BookResponse }) {
             </span>
           </div>
           <div className="relative pb-2">
-            <div className="flex items-center gap-1 rounded-lg border border-openbook-line bg-white px-3 py-1.5 shadow-card transition-colors hover:border-openbook-300 focus-within:border-openbook-500">
-              <select
-                value={sortBy}
-                onChange={(e) =>
-                  handleSortChange(
-                    e.target.value as "recent" | "highest" | "lowest",
-                  )
-                }
-                aria-label="Sort reviews"
-                className="cursor-pointer bg-transparent text-xs font-medium text-openbook-800 focus:outline-none pr-4"
-              >
-                <option value="recent">Most Recent</option>
-                <option value="highest">Highest Rating</option>
-                <option value="lowest">Lowest Rating</option>
-              </select>
-              <ChevronDown className="pointer-events-none -ml-3 h-3.5 w-3.5 text-openbook-500" />
-            </div>
+            <DropDownList
+              srText="Sort Reviews"
+              options={[
+                { value: "recent", label: "Most Recent" },
+                { value: "highest", label: "Highest Rating" },
+                { value: "lowest", label: "Lowest Rating" },
+              ]}
+              value={sortBy}
+              setValue={handleSortChange}
+            />
           </div>
         </div>
 
@@ -1058,7 +1050,7 @@ function BookDetails({ book }: { book: BookResponse }) {
 
 function DistributionStars({ count }: { count: number }) {
   return (
-    <div className="flex items-center gap-0.5 w-[68px]">
+    <div className="flex items-center gap-0.5 w-17">
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}

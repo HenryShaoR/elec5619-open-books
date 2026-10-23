@@ -87,7 +87,8 @@ export default function BrowsePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleBookTypeChange = (bookType: FormatFilterKey) => {
+  const handleBookTypeChange = (bookType: string) => {
+    bookType = bookType as FormatFilterKey;
     const nextParams = new URLSearchParams(searchParams);
     if (bookType === "all") nextParams.delete("format");
     else nextParams.set("format", bookType);
@@ -95,8 +96,8 @@ export default function BrowsePage() {
     setSearchParams(nextParams);
   };
 
-  const handleSortChange = (newSort: SortKey) => {
-    setSort(newSort);
+  const handleSortChange = (newSort: string) => {
+    setSort(newSort as SortKey);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("page");
     setSearchParams(nextParams);

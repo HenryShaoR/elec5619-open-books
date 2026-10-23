@@ -12,7 +12,12 @@ interface DropDownListProps {
   setValue: (value: string) => void;
 }
 
-export default function DropDownList({ srText, options, value, setValue }: DropDownListProps) {
+export default function DropDownList({
+  srText,
+  options,
+  value,
+  setValue,
+}: DropDownListProps) {
   return (
     <label className="relative">
       {srText && <span className="sr-only">{srText}</span>}
@@ -29,5 +34,5 @@ export default function DropDownList({ srText, options, value, setValue }: DropD
       </select>
       <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 h-4 w-4 stroke-openbook-600" />
     </label>
-  )
+  );
 }
