@@ -108,31 +108,49 @@ export function getEbookContentUrl(editionId: number | string): string {
 export async function fetchEbookContent(
   editionId: number | string,
 ): Promise<ArrayBuffer> {
-  let response: Response;
+  let metaRes: Response;
   try {
-    response = await fetch(getEbookContentUrl(editionId), {
+    metaRes = await fetch(getEbookContentUrl(editionId), {
       credentials: "include",
     });
   } catch {
     throw new ApiError(0, "Can't reach the server. Is the backend running?");
   }
 
-  if (!response.ok) {
-    if (response.status === 401) {
+  if (!metaRes.ok) {
+    if (metaRes.status === 401) {
       throw new ApiError(401, "Please sign in to read this eBook.");
     }
-    if (response.status === 403) {
+    if (metaRes.status === 403) {
       throw new ApiError(
         403,
         "You do not own an active license for this eBook.",
       );
     }
-    if (response.status === 404) {
+    if (metaRes.status === 404) {
       throw new ApiError(
         404,
         "This eBook file is currently unavailable in storage.",
       );
     }
+    throw new ApiError(metaRes.status, "Failed to load eBook content.");
+  }
+
+  const meta = await metaRes.json().catch(() => null);
+  if (!meta?.url) {
+    throw new ApiError(500, "Failed to retrieve eBook download URL.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(meta.url, {
+      credentials: "omit",
+    });
+  } catch {
+    throw new ApiError(0, "Failed to download eBook file from cloud storage.");
+  }
+
+  if (!response.ok) {
     throw new ApiError(response.status, "Failed to load eBook content.");
   }
 
