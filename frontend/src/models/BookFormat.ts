@@ -86,8 +86,9 @@ export class AudiobookFormat extends BookFormat {
   readonly consumptionVerb = "Listen";
   readonly ownedButtonText = "Listen to Audiobook";
 
-  getConsumptionRoute(editionId: number | string): string {
-    return `/audiobook/listen/${editionId}`;
+  /** Audiobooks play in the global floating player, not on a page. */
+  getConsumptionRoute(): string {
+    return "";
   }
 
   override formatLength(value?: number | null): string {

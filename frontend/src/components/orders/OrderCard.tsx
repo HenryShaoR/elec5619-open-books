@@ -131,7 +131,7 @@ export function OrderCard({
 
               const action = renderBookAction ? (
                 renderBookAction(book)
-              ) : isDigital && book.editionId ? (
+              ) : isDigital && book.editionId && book.orderStatus === "PAID" ? (
                 <ConsumeDigitalBookBtn
                   editionId={book.editionId}
                   bookType={

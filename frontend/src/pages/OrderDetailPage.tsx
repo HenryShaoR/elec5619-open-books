@@ -272,33 +272,15 @@ export default function OrderDetailPage() {
                                   (!book.bookCopyId ? "EBOOK" : "PAPER"),
                               );
                               return (
-                                <>
-                                  <span
-                                    className={`chip text-[10px] font-semibold border ${
-                                      format.key === "AUDIOBOOK"
-                                        ? "bg-purple-50 text-purple-800 border-purple-200"
-                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                    }`}
-                                  >
-                                    {format.label}
-                                  </span>
-                                  {book.editionId && (
-                                    <Link
-                                      to={format.getConsumptionRoute(
-                                        book.editionId,
-                                      )}
-                                      className={`btn ml-1 px-2 py-0.5 text-[11px] font-semibold ${
-                                        format.key === "AUDIOBOOK"
-                                          ? "bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300"
-                                          : "btn-secondary text-openbook-700"
-                                      }`}
-                                    >
-                                      {format.key === "AUDIOBOOK"
-                                        ? "Listen"
-                                        : "Read eBook"}
-                                    </Link>
-                                  )}
-                                </>
+                                <span
+                                  className={`chip text-[10px] font-semibold border ${
+                                    format.key === "AUDIOBOOK"
+                                      ? "bg-purple-50 text-purple-800 border-purple-200"
+                                      : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                  }`}
+                                >
+                                  {format.label}
+                                </span>
                               );
                             })()}
                         </div>
@@ -329,7 +311,7 @@ export default function OrderDetailPage() {
                 </tbody>
               </table>
 
-              <div className="space-y-2 border-t border-openbook-line bg-paper-50/70 p-6 text-sm text-openbook-700">
+              <div className="space-y-2 border-t border-openbook-line bg-white/50 p-6 text-sm text-openbook-700">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
                   <span className="tabular-nums font-medium text-openbook-900">

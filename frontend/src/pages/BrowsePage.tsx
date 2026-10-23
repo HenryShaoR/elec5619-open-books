@@ -5,25 +5,27 @@ import {
   AddToCartBtn,
   ConsumeDigitalBookBtn,
 } from "../components/BookCard.tsx";
-import { FilterBar, type BookTypeFilter } from "../components/FilterBar";
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import type { SortKey } from "../types/book";
 import { getBookPriceInfo } from "../utils/pricing.ts";
-import { BookFormats } from "../models/BookFormat.ts";
+import { BookFormats, type FormatFilterKey } from "../models/BookFormat.ts";
+import TabSelector from "../components/TabSelector.tsx";
+import { SORT_OPTIONS } from "../data/sortOptions.ts";
+import DropDownList from "../components/DropDownList.tsx";
 
 export default function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const requestedFormat = searchParams.get("format");
-  const format: BookTypeFilter = BookFormats.isValidFilter(requestedFormat)
+  const format: FormatFilterKey = BookFormats.isValidFilter(requestedFormat)
     ? requestedFormat
     : "all";
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
-  const PAGE_SIZE = 25; // 25 books per page for backend pagination
+  const PAGE_SIZE = 24;
   const [sort, setSort] = useState<SortKey>("top-rated");
 
   const paramsKey = `${query}|${format}|${sort}|${parsedPage}`;
@@ -85,7 +87,7 @@ export default function BrowsePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleBookTypeChange = (bookType: BookTypeFilter) => {
+  const handleBookTypeChange = (bookType: FormatFilterKey) => {
     const nextParams = new URLSearchParams(searchParams);
     if (bookType === "all") nextParams.delete("format");
     else nextParams.set("format", bookType);
@@ -102,30 +104,20 @@ export default function BrowsePage() {
 
   return (
     <main className="mx-auto max-w-[1800px] px-6 py-8 sm:px-10 lg:px-16">
-      {/* Compact Editorial Header */}
-      <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between border-b border-openbook-line/80 pb-6">
-        <div>
-          <p className="eyebrow">Books</p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
-            {query ? `Search results for "${query}"` : "Explore the Collection"}
-          </h1>
-          <p className="mt-1.5 text-sm text-openbook-600">
-            Browse pre-owned books, bestsellers, digital eBooks, and audiobooks.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
-            {totalElements} {totalElements === 1 ? "book" : "books"}
-          </span>
-        </div>
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line/80 pb-6">
+        <TabSelector
+          options={BookFormats.getFilterOptions()}
+          value={format}
+          setValue={handleBookTypeChange}
+        />
 
-      <FilterBar
-        bookType={format}
-        onBookTypeChange={handleBookTypeChange}
-        sort={sort}
-        onSortChange={handleSortChange}
-      />
+        <DropDownList
+          srText="Sort By"
+          options={SORT_OPTIONS}
+          value={sort}
+          setValue={handleSortChange}
+        />
+      </div>
 
       {loading ? (
         <Loading fullPage message="Loading books…" />

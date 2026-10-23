@@ -9,6 +9,8 @@ import {
 import { Logo } from "../Logo";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
+import { useAudioPlayer } from "../../hooks/useAudioPlayer";
+import { AudioPlayerPill } from "../AudioPlayerPill";
 import { Search, ShoppingBag } from "lucide-react";
 
 function CartButton({ count }: { count: number }) {
@@ -41,6 +43,10 @@ export default function MainLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { close: closeAudioPlayer } = useAudioPlayer();
+
+  // Leaving MainLayout (ebook reader, auth pages, admin) stops the player.
+  useEffect(() => closeAudioPlayer, [closeAudioPlayer]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
@@ -240,6 +246,7 @@ export default function MainLayout() {
       <div className="w-full">
         <Outlet />
       </div>
+      <AudioPlayerPill />
     </div>
   );
 }

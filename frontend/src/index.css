@@ -185,4 +185,57 @@ select {
     border-radius: 0.5rem;
     background-color: var(--color-paper-200);
   }
+
+  /* Progressive Blur for Card and Image Overlays */
+  .progressive-blur-container {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+  }
+
+  .progressive-blur-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .progressive-blur-1 {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+  }
+
+  .progressive-blur-2 {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 95%);
+    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 35%, transparent 95%);
+  }
+
+  .progressive-blur-3 {
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    mask-image: linear-gradient(to top, #000 0%, #000 20%, transparent 90%);
+    -webkit-mask-image: linear-gradient(to top, #000 0%, #000 20%, transparent 90%);
+  }
+
+  .progressive-blur-scrim {
+    background: linear-gradient(
+      to top,
+      rgba(9, 21, 10, 0.96) 10%,
+      rgba(9, 21, 10, 0.88) 25%,
+      rgba(9, 21, 10, 0.55) 65%,
+      rgba(9, 21, 10, 0.18) 85%,
+      transparent 100%
+    );
+  }
+
+  .aspect-book {
+    aspect-ratio: 2 / 3;
+  }
 }
+

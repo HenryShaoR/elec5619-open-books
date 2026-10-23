@@ -15,45 +15,46 @@ import PersonalInfoPage from "./pages/PersonalInfoPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
 import EbookReaderPage from "./pages/EbookReaderPage";
-import AudiobookPlayerPage from "./pages/AudiobookPlayerPage";
+import { AudioPlayerProvider } from "./context/AudioPlayerProvider";
 import MainLayout from "./components/layouts/MainLayout";
 import AuthLayout from "./components/layouts/AuthLayout";
 import AdminLayout from "./components/layouts/AdminLayout";
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<MainLayout />}>
-        <Route path="/gallery" element={<BrowsePage />} />
-        <Route path="/gallery/view/:id" element={<BookViewPage />} />
-        <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
-        <Route path="/shopping-cart" element={<ShoppingCartPage />} />
-        <Route path="/order-detail" element={<OrderDetailPage />} />
-        <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
-        <Route path="/bookshelf" element={<BookshelfPage />} />
-        <Route path="/profile" element={<PersonalInfoPage />} />
-        <Route path="/sell" element={<SellPage />} />
-        <Route path="*" element={<Navigate to="/gallery" replace />} />
-      </Route>
+    <AudioPlayerProvider>
+      <Routes>
+        <Route element={<MainLayout />}>
+          <Route path="/gallery" element={<BrowsePage />} />
+          <Route path="/gallery/view/:id" element={<BookViewPage />} />
+          <Route path="/gallery/view/:id/prices" element={<PriceViewPage />} />
+          <Route path="/shopping-cart" element={<ShoppingCartPage />} />
+          <Route path="/order-detail" element={<OrderDetailPage />} />
+          <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
+          <Route path="/bookshelf" element={<BookshelfPage />} />
+          <Route path="/profile" element={<PersonalInfoPage />} />
+          <Route path="/sell" element={<SellPage />} />
+          <Route path="*" element={<Navigate to="/gallery" replace />} />
+        </Route>
 
-      <Route path="/read/:id" element={<EbookReaderPage />} />
-      <Route path="/audiobook/listen/:id" element={<AudiobookPlayerPage />} />
+        <Route path="/read/:id" element={<EbookReaderPage />} />
 
-      <Route element={<AuthLayout />}>
-        <Route path="/signin" element={<SignInPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      </Route>
+        <Route element={<AuthLayout />}>
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        </Route>
 
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<AdminPage />} />
-        <Route path="books/add" element={<AddBookPage />} />
-        <Route
-          path="books/add/ebook"
-          element={<Navigate to="/admin/books/add" replace />}
-        />
-        <Route path="books/:id/copies" element={<BookCopiesPage />} />
-      </Route>
-    </Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminPage />} />
+          <Route path="books/add" element={<AddBookPage />} />
+          <Route
+            path="books/add/ebook"
+            element={<Navigate to="/admin/books/add" replace />}
+          />
+          <Route path="books/:id/copies" element={<BookCopiesPage />} />
+        </Route>
+      </Routes>
+    </AudioPlayerProvider>
   );
 }

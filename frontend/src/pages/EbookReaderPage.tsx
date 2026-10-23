@@ -8,7 +8,6 @@ import ePub, {
   type Contents,
 } from "epubjs";
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -28,6 +27,7 @@ import {
 } from "../api/digitalBooks.ts";
 import { ApiError } from "../api/auth";
 import { useAuth } from "../hooks/useAuth";
+import { BackButton } from "../components/BackButton.tsx";
 
 type ThemeMode = "light" | "sepia" | "dark";
 
@@ -466,15 +466,7 @@ export default function EbookReaderPage() {
       >
         {/* Left Section: Back link & Chapter Drawer trigger */}
         <div className="flex items-center gap-3">
-          <Link
-            to={`/gallery/view/${id}`}
-            aria-label="Back to book details"
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${currentStyle.buttonHover}`}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Back</span>
-          </Link>
-
+          <BackButton />
           <div
             className={`h-4 w-px ${theme === "dark" ? "bg-zinc-800" : "bg-openbook-line"}`}
           />
