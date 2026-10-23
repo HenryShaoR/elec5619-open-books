@@ -204,30 +204,34 @@ export function BooksPanel() {
                 ))
               : books.map((book) => {
                   const isEbook = book.bookType === "EBOOK";
+                  const isAudiobook = book.bookType === "AUDIOBOOK";
+                  const isDigital = isEbook || isAudiobook;
                   return (
                     <tr
                       key={book.id}
                       onClick={
-                        isEbook
+                        isDigital
                           ? undefined
                           : () => navigate(`/admin/books/${book.id}/copies`)
                       }
                       className={
-                        isEbook
+                        isDigital
                           ? "transition-colors duration-150"
                           : "group cursor-pointer transition-colors duration-150 hover:bg-openbook-50/60"
                       }
                       title={
-                        isEbook
-                          ? "Digital eBook — No physical copies"
-                          : "Click to view and manage copies"
+                        isAudiobook
+                          ? "Digital Audiobook"
+                          : isEbook
+                            ? "Digital eBook"
+                            : "Click to view and manage copies"
                       }
                     >
                       <td className="px-5 py-3.5 text-left font-semibold leading-snug text-openbook-900">
                         <div className="flex items-center gap-2">
                           <span
                             className={
-                              isEbook
+                              isDigital
                                 ? ""
                                 : "transition-colors group-hover:text-openbook-700"
                             }
@@ -239,7 +243,12 @@ export function BooksPanel() {
                               eBook
                             </span>
                           )}
-                          {!isEbook && (
+                          {isAudiobook && (
+                            <span className="chip bg-purple-50 text-purple-800 ring-1 ring-purple-200/70">
+                              Audiobook
+                            </span>
+                          )}
+                          {!isDigital && (
                             <ChevronRight
                               className="h-4 w-4 shrink-0 text-openbook-400 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
                               aria-hidden

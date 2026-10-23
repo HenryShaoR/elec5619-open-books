@@ -25,7 +25,7 @@ import {
   fetchEbookContent,
   getEbookProgress,
   saveEbookProgress,
-} from "../api/ebooks";
+} from "../api/digitalBooks.ts";
 import { ApiError } from "../api/auth";
 import { useAuth } from "../hooks/useAuth";
 
@@ -259,7 +259,7 @@ export default function EbookReaderPage() {
       setLoadingMsg("Fetching book content from secure storage…");
 
       try {
-        const buffer = await fetchEbookContent(editionId);
+        const buffer = await fetchEbookContent(editionId, "eBook");
         if (!active) return;
 
         setLoadingMsg("Rendering eBook pages…");

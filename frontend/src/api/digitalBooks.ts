@@ -2,8 +2,19 @@ import { ApiError, send } from "./auth";
 import type { BookCandidate, BookResponse } from "../types/book";
 
 export interface EbookLookupResponse extends BookCandidate {
-  format: "PAPER" | "EBOOK" | "UNKNOWN";
+  format: "PAPER" | "EBOOK" | "AUDIOBOOK" | "UNKNOWN";
 }
+
+const digitalBooks = {
+  EBOOK: {
+    contentType: "application/epub+zip",
+    friendlyName: "eBook",
+  },
+  AUDIOBOOK: {
+    contentType: "audio/mpeg",
+    friendlyName: "Audiobook",
+  },
+};
 
 export async function lookupEbookIsbn(
   isbn: string,
@@ -19,7 +30,7 @@ export async function lookupEbookIsbn(
   return { ...candidate, format: classification.format };
 }
 
-export interface EbookUploadPayload {
+export interface digitalBookUploadPayload {
   title: string;
   authors: string[];
   isbn13: string;
@@ -37,18 +48,19 @@ export interface PresignedUploadResponse {
   expiresInSeconds: number;
 }
 
-export async function uploadEbook(
-  book: EbookUploadPayload,
-  epub: File,
+export async function uploadDigitalBook(
+  book: digitalBookUploadPayload,
+  content: File,
+  contentType: "EBOOK" | "AUDIOBOOK",
 ): Promise<BookResponse> {
   // Step 1: Request presigned upload URL from backend
   const presignRes = await send<PresignedUploadResponse>(
     "POST",
     "/api/admin/books/digital/upload-url",
     {
-      assetType: "EBOOK",
-      filename: epub.name,
-      contentType: epub.type || "application/epub+zip",
+      assetType: contentType,
+      filename: content.name,
+      contentType: content.type || digitalBooks[contentType].contentType,
     },
   );
 
@@ -58,18 +70,21 @@ export async function uploadEbook(
     uploadRes = await fetch(presignRes.uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": epub.type || "application/epub+zip",
+        "Content-Type": content.type || digitalBooks[contentType].contentType,
       },
-      body: epub,
+      body: content,
     });
   } catch {
-    throw new ApiError(0, "Failed to upload eBook to cloud storage.");
+    throw new ApiError(
+      0,
+      `Failed to upload ${digitalBooks[contentType].friendlyName} to cloud storage.`,
+    );
   }
 
   if (!uploadRes.ok) {
     throw new ApiError(
       uploadRes.status,
-      "Failed to upload eBook file to object storage.",
+      `Failed to upload ${digitalBooks[contentType].friendlyName} file to object storage.`,
     );
   }
 
@@ -80,7 +95,7 @@ export async function uploadEbook(
   });
 }
 
-export async function checkEbookEntitlement(
+export async function checkDigitalBookEntitlement(
   editionId: number,
 ): Promise<{ owned: boolean }> {
   try {
@@ -93,52 +108,41 @@ export async function checkEbookEntitlement(
   }
 }
 
-export async function getUserEbookEntitlements(): Promise<number[]> {
-  try {
-    return await send<number[]>("GET", "/api/ebooks/entitlements");
-  } catch {
-    return [];
-  }
-}
-
-export function getEbookContentUrl(editionId: number | string): string {
-  return `/api/ebooks/${editionId}/content`;
-}
-
 export async function fetchEbookContent(
   editionId: number | string,
+  bookType: "eBook" | "audiobook",
 ): Promise<ArrayBuffer> {
   let metaRes: Response;
   try {
-    metaRes = await fetch(getEbookContentUrl(editionId), {
+    metaRes = await fetch(`/api/ebooks/${editionId}/content`, {
       credentials: "include",
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Is the backend running?");
+    throw new ApiError(0, "Can't reach the server.");
   }
 
   if (!metaRes.ok) {
     if (metaRes.status === 401) {
-      throw new ApiError(401, "Please sign in to read this eBook.");
+      throw new ApiError(401, `Please sign in to read this ${bookType}.`);
     }
     if (metaRes.status === 403) {
       throw new ApiError(
         403,
-        "You do not own an active license for this eBook.",
+        `You do not own an active license for this ${bookType}.`,
       );
     }
     if (metaRes.status === 404) {
       throw new ApiError(
         404,
-        "This eBook file is currently unavailable in storage.",
+        `This ${bookType} file is currently unavailable in storage.`,
       );
     }
-    throw new ApiError(metaRes.status, "Failed to load eBook content.");
+    throw new ApiError(metaRes.status, `Failed to load ${bookType} content.`);
   }
 
   const meta = await metaRes.json().catch(() => null);
   if (!meta?.url) {
-    throw new ApiError(500, "Failed to retrieve eBook download URL.");
+    throw new ApiError(500, `Failed to retrieve ${bookType} URL.`);
   }
 
   let response: Response;
@@ -147,11 +151,14 @@ export async function fetchEbookContent(
       credentials: "omit",
     });
   } catch {
-    throw new ApiError(0, "Failed to download eBook file from cloud storage.");
+    throw new ApiError(
+      0,
+      `Failed to fetch ${bookType} file from cloud storage.`,
+    );
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, "Failed to load eBook content.");
+    throw new ApiError(response.status, `Failed to load ${bookType} content.`);
   }
 
   return response.arrayBuffer();

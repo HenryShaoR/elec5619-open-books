@@ -17,7 +17,7 @@ import { useAuth } from "../hooks/useAuth";
 import { BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
-import { checkEbookEntitlement } from "../api/ebooks";
+import { checkDigitalBookEntitlement } from "../api/digitalBooks.ts";
 import {
   Star,
   SquarePen,
@@ -180,7 +180,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   useEffect(() => {
     let active = true;
     if (book.bookType?.toUpperCase() === "EBOOK" && user) {
-      checkEbookEntitlement(book.id).then((res) => {
+      checkDigitalBookEntitlement(book.id).then((res) => {
         if (active) setIsOwned(res.owned);
       });
     } else {
