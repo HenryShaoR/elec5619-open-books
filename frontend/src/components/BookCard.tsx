@@ -171,7 +171,7 @@ export function BookCard({
         )}
         {minimal && actionBtn && (
           <div
-            className="mt-auto border-t border-openbook-line/60 pt-3"
+            className="flex justify-end"
             onClick={(e) => e.stopPropagation()}
           >
             {actionBtn}
