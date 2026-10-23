@@ -4,12 +4,19 @@ export type FieldErrors = Record<string, string>;
 export class ApiError extends Error {
   readonly status: number;
   readonly fields: FieldErrors;
+  readonly mfaTicket?: string;
 
-  constructor(status: number, message: string, fields: FieldErrors = {}) {
+  constructor(
+    status: number,
+    message: string,
+    fields: FieldErrors = {},
+    mfaTicket?: string,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.fields = fields;
+    this.mfaTicket = mfaTicket;
   }
 }
 
@@ -23,6 +30,30 @@ export interface RegisterPayload {
 export interface LoginPayload {
   email: string;
   password: string;
+  totpCode?: string;
+  recoveryKey?: string;
+}
+
+export interface MfaLoginPayload {
+  mfaTicket: string;
+  totpCode?: string;
+  recoveryKey?: string;
+}
+
+export interface TotpStatusResponse {
+  enabled: boolean;
+  updatedAt: string | null;
+}
+
+export interface TotpSetupResponse {
+  secret: string;
+  otpauthUrl: string;
+  recoveryKey: string;
+}
+
+export interface TotpDisablePayload {
+  recoveryKey?: string;
+  code?: string;
 }
 
 export interface UserResponse {
@@ -65,6 +96,7 @@ export async function send<T>(
       response.status,
       payload?.message ?? "Something went wrong. Please try again.",
       payload?.fields ?? {},
+      payload?.mfaTicket,
     );
   }
 
@@ -95,6 +127,11 @@ export function login(payload: LoginPayload): Promise<UserResponse> {
   return post<UserResponse>("/api/auth/login", payload);
 }
 
+/** Completes sign-in using an MFA ticket and 6-digit TOTP code or recovery key. */
+export function loginMfa(payload: MfaLoginPayload): Promise<UserResponse> {
+  return post<UserResponse>("/api/auth/login/mfa", payload);
+}
+
 /**
  * The account behind the session cookie.
  *
@@ -105,6 +142,8 @@ export function login(payload: LoginPayload): Promise<UserResponse> {
 export function me(): Promise<UserResponse> {
   return send<UserResponse>("GET", "/api/auth/me");
 }
+
+export const fetchMe = me;
 
 export interface ResetPasswordPayload {
   email: string;
@@ -130,4 +169,26 @@ export function resetPassword(payload: ResetPasswordPayload): Promise<void> {
 /** Ends the session server-side; the cookie comes back cleared. */
 export function logout(): Promise<void> {
   return post<void>("/api/auth/logout");
+}
+
+/** Fetches whether TOTP two-factor authentication is enabled for the current user. */
+export function getTotpStatus(): Promise<TotpStatusResponse> {
+  return send<TotpStatusResponse>("GET", "/api/auth/totp/status");
+}
+
+/** Generates a new TOTP secret, otpauth URL, and recovery key for the current user. */
+export function setupTotp(): Promise<TotpSetupResponse> {
+  return post<TotpSetupResponse>("/api/auth/totp/setup");
+}
+
+/** Verifies a 6-digit TOTP code and activates TOTP for the current user. */
+export function verifyTotp(code: string): Promise<TotpStatusResponse> {
+  return post<TotpStatusResponse>("/api/auth/totp/verify", { code });
+}
+
+/** Disables TOTP for the current user using either the recovery key or a current TOTP code. */
+export function disableTotp(
+  payload: TotpDisablePayload,
+): Promise<TotpStatusResponse> {
+  return post<TotpStatusResponse>("/api/auth/totp/disable", payload);
 }

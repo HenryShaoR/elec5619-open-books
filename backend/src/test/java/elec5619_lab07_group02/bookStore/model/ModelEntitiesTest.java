@@ -197,4 +197,40 @@ class ModelEntitiesTest {
 		assertThat(edition.getRating()).isEqualByComparingTo("4.5");
 		assertThat(edition.getRatingNumber()).isEqualTo(10);
 	}
+
+	@Test
+	void testUserTotpEntityMethods() {
+		User user = new User("alice@example.com", "hash123", "salt123", "alice");
+		UserTotp totp = new UserTotp(user, "SECRET123", "hashRecovery", "saltRecovery");
+		ReflectionTestUtils.setField(totp, "id", 42L);
+		Instant created = Instant.now();
+		ReflectionTestUtils.setField(totp, "createdAt", created);
+
+		assertThat(totp.getId()).isEqualTo(42L);
+		assertThat(totp.getUser()).isSameAs(user);
+		assertThat(totp.getSecret()).isEqualTo("SECRET123");
+		assertThat(totp.getRecoveryKeyHash()).isEqualTo("hashRecovery");
+		assertThat(totp.getRecoveryKeySalt()).isEqualTo("saltRecovery");
+		assertThat(totp.getLastVerifiedStep()).isEqualTo(0L);
+		assertThat(totp.isEnabled()).isFalse();
+		assertThat(totp.getCreatedAt()).isEqualTo(created);
+		assertThat(totp.getUpdatedAt()).isNotNull();
+
+		totp.enable(12345L);
+		assertThat(totp.isEnabled()).isTrue();
+		assertThat(totp.getLastVerifiedStep()).isEqualTo(12345L);
+
+		totp.disable();
+		assertThat(totp.isEnabled()).isFalse();
+
+		totp.updateSetup("NEWSECRET", "newHash", "newSalt");
+		assertThat(totp.getSecret()).isEqualTo("NEWSECRET");
+		assertThat(totp.getRecoveryKeyHash()).isEqualTo("newHash");
+		assertThat(totp.getRecoveryKeySalt()).isEqualTo("newSalt");
+		assertThat(totp.getLastVerifiedStep()).isEqualTo(0L);
+		assertThat(totp.isEnabled()).isFalse();
+
+		UserTotp empty = new UserTotp();
+		assertThat(empty.isEnabled()).isFalse();
+	}
 }

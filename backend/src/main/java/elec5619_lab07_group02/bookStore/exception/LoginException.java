@@ -6,14 +6,24 @@ import org.springframework.http.HttpStatus;
 public class LoginException extends RuntimeException {
 
 	private final HttpStatus status;
+	private final String mfaTicket;
 
-	private LoginException(HttpStatus status, String message) {
+	public LoginException(HttpStatus status, String message) {
+		this(status, message, null);
+	}
+
+	public LoginException(HttpStatus status, String message, String mfaTicket) {
 		super(message);
 		this.status = status;
+		this.mfaTicket = mfaTicket;
 	}
 
 	public HttpStatus getStatus() {
 		return status;
+	}
+
+	public String getMfaTicket() {
+		return mfaTicket;
 	}
 
 	/**
@@ -38,5 +48,32 @@ public class LoginException extends RuntimeException {
 	public static LoginException accountSuspended() {
 		return new LoginException(
 				HttpStatus.FORBIDDEN, "This account has been suspended. Please contact support.");
+	}
+
+	/** Password matched, but the account requires a TOTP code or recovery key to finish signing in. */
+	public static LoginException totpRequired(String mfaTicket) {
+		return new LoginException(
+				HttpStatus.PRECONDITION_REQUIRED, "Two-factor authentication code is required.", mfaTicket);
+	}
+
+	public static LoginException totpRequired() {
+		return totpRequired(null);
+	}
+
+	/** The 6-digit TOTP code did not match the account's active TOTP secret. */
+	public static LoginException invalidTotpCode() {
+		return new LoginException(
+				HttpStatus.UNAUTHORIZED, "Invalid two-factor authentication code.");
+	}
+
+	/** The recovery key did not match the account's stored recovery key. */
+	public static LoginException invalidRecoveryKey() {
+		return new LoginException(
+				HttpStatus.UNAUTHORIZED, "Invalid recovery key.");
+	}
+
+	public static LoginException mfaSessionExpired() {
+		return new LoginException(
+				HttpStatus.UNAUTHORIZED, "Two-factor authentication session expired. Please sign in again.");
 	}
 }
