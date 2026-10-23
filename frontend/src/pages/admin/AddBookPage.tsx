@@ -12,7 +12,7 @@ import {
 import { ApiError } from "../../api/auth";
 import { BookOpen, Check, Lock, Plus, Search, Trash, X } from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
-import { lookupEbookIsbn, uploadEbook } from "../../api/ebooks";
+import { lookupEbookIsbn, uploadDigitalBook } from "../../api/digitalBooks.ts";
 import { BackButton } from "../../components/BackButton.tsx";
 import { isbn10ToIsbn13, normalizeToIsbn13 } from "../../utils/isbn";
 
@@ -44,10 +44,27 @@ const EMPTY_FORM: FormState = {
   copies: [],
 };
 
+const DIGITAL_CONFIG = {
+  EBOOK: {
+    accept: ".epub,application/epub+zip",
+    maxSizeMb: 25,
+    suffixes: /\.epub$/i,
+    suffixesFriendly: "EPUB",
+    typeFriendly: "eBook",
+  },
+  AUDIOBOOK: {
+    accept: ".mp3,.m4a,.m4b,audio/mpeg,audio/mp4,audio/x-m4a",
+    maxSizeMb: 100,
+    suffixes: /\.(mp3|m4a|m4b)$/i,
+    suffixesFriendly: "MP3, M4A, or M4B",
+    typeFriendly: "audiobook",
+  },
+};
+
 export default function AddBookPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [epub, setEpub] = useState<File | null>(null);
+  const [digitalFile, setDigitalFile] = useState<File | null>(null);
   const [digitalPrice, setDigitalPrice] = useState("");
 
   // Search state
@@ -56,7 +73,7 @@ export default function AddBookPage() {
   const [candidates, setCandidates] = useState<BookCandidate[]>([]);
   const [searchError, setSearchError] = useState("");
   const [detectedFormat, setDetectedFormat] = useState<
-    "PAPER" | "EBOOK" | "UNKNOWN"
+    "PAPER" | "EBOOK" | "AUDIOBOOK" | "UNKNOWN"
   >("UNKNOWN");
   const [formatUnknown, setFormatUnknown] = useState(false);
   const [selectedCandidate, setSelectedCandidate] =
@@ -70,6 +87,11 @@ export default function AddBookPage() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const isEbook = form.bookType === "EBOOK";
+  const isAudiobook = form.bookType === "AUDIOBOOK";
+  const isDigital = isEbook || isAudiobook;
+  const digitalConfig = isDigital
+    ? DIGITAL_CONFIG[form.bookType as keyof typeof DIGITAL_CONFIG]
+    : null;
 
   const [searchParams] = useSearchParams();
   const editId = searchParams.get("edit");
@@ -113,12 +135,14 @@ export default function AddBookPage() {
           provider: "Local Database",
         };
         setSelectedCandidate(candidate);
-        const fmt: "PAPER" | "EBOOK" | "UNKNOWN" =
+        const fmt: "PAPER" | "EBOOK" | "AUDIOBOOK" | "UNKNOWN" =
           book.bookType === "EBOOK"
             ? "EBOOK"
-            : book.bookType
-              ? "PAPER"
-              : "UNKNOWN";
+            : book.bookType === "AUDIOBOOK"
+              ? "AUDIOBOOK"
+              : book.bookType
+                ? "PAPER"
+                : "UNKNOWN";
         setDetectedFormat(fmt);
         setFormatUnknown(fmt === "UNKNOWN");
         setForm({
@@ -135,7 +159,10 @@ export default function AddBookPage() {
           price: book.price ?? null,
           copies: [],
         });
-        if (book.bookType === "EBOOK" && book.price != null) {
+        if (
+          (book.bookType === "EBOOK" || book.bookType === "AUDIOBOOK") &&
+          book.price != null
+        ) {
           setDigitalPrice(String(book.price));
         }
         setFormError("");
@@ -177,7 +204,7 @@ export default function AddBookPage() {
     try {
       const results = await searchExternalBooks(query, 12);
       const isbn = results[0]?.isbn13 || normalizeToIsbn13(cleanQuery);
-      let fmt: "PAPER" | "EBOOK" | "UNKNOWN" = "UNKNOWN";
+      let fmt: "PAPER" | "EBOOK" | "AUDIOBOOK" | "UNKNOWN" = "UNKNOWN";
       if (isbn) {
         try {
           const res = await lookupEbookIsbn(isbn);
@@ -204,14 +231,22 @@ export default function AddBookPage() {
   }
 
   function handleSelect(candidate: BookCandidate) {
-    if (candidate.provider === "Local Database" && detectedFormat === "EBOOK") {
+    if (
+      candidate.provider === "Local Database" &&
+      (detectedFormat === "EBOOK" || detectedFormat === "AUDIOBOOK")
+    ) {
       setFormError(
-        "eBooks do not have physical copies and are already in the store.",
+        `${detectedFormat === "AUDIOBOOK" ? "Audiobooks" : "eBooks"} do not have physical copies and are already in the store.`,
       );
       return;
     }
     setSelectedCandidate(candidate);
-    const initialBookType = detectedFormat === "EBOOK" ? "EBOOK" : "PAPERBACK";
+    const initialBookType =
+      detectedFormat === "AUDIOBOOK"
+        ? "AUDIOBOOK"
+        : detectedFormat === "EBOOK"
+          ? "EBOOK"
+          : "PAPERBACK";
     setForm({
       title: candidate.title || "",
       authors: candidate.authors || [],
@@ -245,7 +280,7 @@ export default function AddBookPage() {
     setSelectedCandidate(null);
     setCandidates([]);
     setSearchQuery("");
-    setEpub(null);
+    setDigitalFile(null);
     setDigitalPrice("");
     setFormError("");
     setDetectedFormat("UNKNOWN");
@@ -368,7 +403,7 @@ export default function AddBookPage() {
       return;
     }
 
-    if (!isEditMode && !isEbook && form.copies.length === 0) {
+    if (!isEditMode && !isDigital && form.copies.length === 0) {
       setFormError(
         "Please add at least one physical copy of the book in Step 3.",
       );
@@ -389,8 +424,8 @@ export default function AddBookPage() {
         authors: authorList,
         isbn13: cleanIsbn13.length === 13 ? cleanIsbn13 : normalizedIsbn13,
         price: form.price != null ? Number(form.price) : null,
-        bookType: isEbook
-          ? "EBOOK"
+        bookType: isDigital
+          ? form.bookType
           : (form.bookType.trim() || "PAPERBACK").slice(0, 20),
         pageNumber:
           form.pageNumber != null && Number(form.pageNumber) > 0
@@ -416,29 +451,35 @@ export default function AddBookPage() {
         await updateBook(Number(editId), {
           ...payload,
           price:
-            isEbook && digitalPrice.trim() !== ""
+            isDigital && digitalPrice.trim() !== ""
               ? Number(digitalPrice)
               : payload.price,
         });
-      } else if (isEbook) {
+      } else if (isDigital && digitalConfig) {
+        const bookType = form.bookType as keyof typeof DIGITAL_CONFIG;
+        const { maxSizeMb, suffixes, suffixesFriendly, typeFriendly } =
+          digitalConfig;
         if (
-          !epub ||
-          !epub.name.toLowerCase().endsWith(".epub") ||
-          epub.size > 25 * 1024 * 1024
+          !digitalFile ||
+          !suffixes.test(digitalFile.name) ||
+          digitalFile.size > maxSizeMb * 1024 * 1024
         ) {
-          throw new ApiError(400, "Choose an EPUB file no larger than 25 MB.");
+          throw new ApiError(
+            400,
+            `Choose an ${typeFriendly} file (${suffixesFriendly}) no larger than ${maxSizeMb} MB.`,
+          );
         }
         if (
           !digitalPrice.trim() ||
           !Number.isFinite(Number(digitalPrice)) ||
           Number(digitalPrice) < 0
         ) {
-          throw new ApiError(400, "Enter a valid eBook buy price.");
+          throw new ApiError(400, `Enter a valid ${typeFriendly} buy price.`);
         }
         if (cleanIsbn13.length !== 13) {
-          throw new ApiError(400, "An eBook needs an ISBN-13.");
+          throw new ApiError(400, `An ${typeFriendly} needs an ISBN-13.`);
         }
-        await uploadEbook(
+        await uploadDigitalBook(
           {
             title: payload.title,
             authors: payload.authors,
@@ -450,7 +491,8 @@ export default function AddBookPage() {
             publisher: payload.publisher,
             buyPrice: Number(digitalPrice),
           },
-          epub,
+          digitalFile,
+          bookType,
         );
       } else {
         await addBook(payload);
@@ -628,11 +670,10 @@ export default function AddBookPage() {
                   return (
                     <div
                       key={idx}
-                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
-                        isSelected
-                          ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
-                          : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
-                      }`}
+                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${isSelected
+                        ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
+                        : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
+                        }`}
                     >
                       <div className="flex gap-3.5 items-center">
                         <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-2xs">
@@ -656,11 +697,10 @@ export default function AddBookPage() {
 
                         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
                           <span
-                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${
-                              isFromLocal
-                                ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                : "bg-openbook-100 text-openbook-700"
-                            }`}
+                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${isFromLocal
+                              ? "bg-amber-100 text-amber-900 border border-amber-300"
+                              : "bg-openbook-100 text-openbook-700"
+                              }`}
                           >
                             {isFromLocal ? "✓ Local Database" : book.provider}
                           </span>
@@ -677,7 +717,11 @@ export default function AddBookPage() {
                           </p>
 
                           <div className="mt-2 text-[11px] text-openbook-500 text-center">
-                            {detectedFormat === "EBOOK" ? (
+                            {detectedFormat === "AUDIOBOOK" ? (
+                              <div className="font-semibold text-purple-700">
+                                Format: Audiobook
+                              </div>
+                            ) : detectedFormat === "EBOOK" ? (
                               <div className="font-semibold text-sky-700">
                                 Format: eBook
                               </div>
@@ -701,21 +745,24 @@ export default function AddBookPage() {
                         </div>
                       </div>
 
-                      {isFromLocal && detectedFormat === "EBOOK" ? (
+                      {isFromLocal &&
+                        (detectedFormat === "EBOOK" ||
+                          detectedFormat === "AUDIOBOOK") ? (
                         <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
-                          Existing eBook
+                          {detectedFormat === "AUDIOBOOK"
+                            ? "Existing Audiobook"
+                            : "Existing eBook"}
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleSelect(book)}
-                          className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                            isSelected
-                              ? "bg-openbook-700 text-white"
-                              : isFromLocal
-                                ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-                                : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
-                          }`}
+                          className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${isSelected
+                            ? "bg-openbook-700 text-white"
+                            : isFromLocal
+                              ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                              : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
+                            }`}
                         >
                           {isSelected
                             ? "✓ Selected Book"
@@ -942,34 +989,44 @@ export default function AddBookPage() {
                         readOnly
                         type="text"
                         value={
-                          isEbook
-                            ? "eBook (Digital)"
-                            : form.bookType === "HARDCOVER"
-                              ? "Hardcover (Physical)"
-                              : "Paperback (Physical)"
+                          isAudiobook
+                            ? "Audiobook (Digital)"
+                            : isEbook
+                              ? "eBook (Digital)"
+                              : form.bookType === "HARDCOVER"
+                                ? "Hardcover (Physical)"
+                                : "Paperback (Physical)"
                         }
                         className={lockedInputClass}
                       />
                     ) : (
                       <select
                         value={form.bookType}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          setDigitalFile(null);
                           setForm((prev) => ({
                             ...prev,
                             bookType: e.target.value,
-                          }))
-                        }
+                          }));
+                        }}
                         className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-[14px] text-openbook-900 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600 cursor-pointer"
                       >
                         <option value="PAPERBACK">Paperback (Physical)</option>
                         <option value="HARDCOVER">Hardcover (Physical)</option>
                         <option value="EBOOK">eBook (Digital)</option>
+                        <option value="AUDIOBOOK">Audiobook (Digital)</option>
                       </select>
                     )}
                   </Field>
 
                   {/* Editable Page Count */}
-                  <Field label="Page Count">
+                  <Field
+                    label={
+                      isAudiobook
+                        ? "Duration (mins)"
+                        : "Page Count"
+                    }
+                  >
                     <input
                       type="number"
                       min="1"
@@ -1055,15 +1112,11 @@ export default function AddBookPage() {
                     />
                   </Field>
 
-                  {isEbook ? (
+                  {isDigital && digitalConfig ? (
                     <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
                       <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
-                        Step 3: Digital Asset
+                        Step 3: {digitalConfig.typeFriendly} Asset
                       </span>
-                      <p className="mt-2 text-xs text-openbook-500">
-                        eBooks are sold as digital editions and cannot be
-                        borrowed. No physical copies or condition are needed.
-                      </p>
                       <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <Field label="Buy Price ($ AUD)" required>
                           <input
@@ -1079,20 +1132,16 @@ export default function AddBookPage() {
                           />
                         </Field>
                         <Field
-                          label="EPUB File"
+                          label={`${digitalConfig.typeFriendly} Files (${digitalConfig.suffixesFriendly})`}
                           required={!isEditMode}
-                          hint={
-                            isEditMode
-                              ? "Optional (keep existing EPUB)"
-                              : undefined
-                          }
                         >
                           <input
+                            key={form.bookType}
                             type="file"
-                            accept=".epub,application/epub+zip"
+                            accept={digitalConfig.accept}
                             required={!isEditMode}
                             onChange={(event) =>
-                              setEpub(event.target.files?.[0] ?? null)
+                              setDigitalFile(event.target.files?.[0] ?? null)
                             }
                             className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm"
                           />
@@ -1274,6 +1323,8 @@ export default function AddBookPage() {
                         />
                       ) : isEditMode ? (
                         <span>Save Changes</span>
+                      ) : isAudiobook ? (
+                        <span>Add Audiobook</span>
                       ) : isEbook ? (
                         <span>Add eBook</span>
                       ) : isLocalDb ? (
@@ -1318,7 +1369,11 @@ export default function AddBookPage() {
 
                 <div className="mt-4 text-center">
                   <span className="inline-block rounded-full bg-openbook-200 px-2.5 py-0.5 text-[11px] font-bold text-openbook-800">
-                    {isEbook ? "EBOOK" : form.bookType || "BOOK"}
+                    {isAudiobook
+                      ? "AUDIOBOOK"
+                      : isEbook
+                        ? "EBOOK"
+                        : form.bookType || "BOOK"}
                   </span>
                   <h4 className="mt-2 font-sans text-base font-bold text-openbook-900 line-clamp-2">
                     {form.title ||
@@ -1333,8 +1388,8 @@ export default function AddBookPage() {
 
                   <div className="mt-3 flex items-center justify-center gap-2">
                     <span className="font-sans text-lg font-bold text-openbook-900">
-                      {(isEbook ? digitalPrice !== "" : form.price != null)
-                        ? `$${Number(isEbook ? digitalPrice : form.price).toFixed(2)}`
+                      {(isDigital ? digitalPrice !== "" : form.price != null)
+                        ? `$${Number(isDigital ? digitalPrice : form.price).toFixed(2)}`
                         : "—"}
                     </span>
                   </div>

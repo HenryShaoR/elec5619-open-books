@@ -91,7 +91,7 @@ export default function BookCopiesPage() {
       .then((res) => {
         if (cancelled) return;
         setBook(res);
-        if (res.bookType === "EBOOK") {
+        if (res.bookType === "EBOOK" || res.bookType === "AUDIOBOOK") {
           setLoading(false);
         }
       })
@@ -387,7 +387,7 @@ export default function BookCopiesPage() {
             </div>
 
             {/* Standalone Add Copies Button (physical books only) */}
-            {book.bookType !== "EBOOK" && (
+            {book.bookType !== "EBOOK" && book.bookType !== "AUDIOBOOK" && (
               <div className="flex shrink-0 items-center gap-3">
                 <button
                   type="button"
@@ -429,18 +429,21 @@ export default function BookCopiesPage() {
         </div>
       )}
 
-      {book?.bookType === "EBOOK" ? (
+      {book?.bookType === "EBOOK" || book?.bookType === "AUDIOBOOK" ? (
         <div className="surface-card p-10 text-center shadow-card space-y-4">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-700 ring-1 ring-sky-200/70">
             <BookOpen className="h-7 w-7" />
           </div>
           <div className="max-w-md mx-auto space-y-2">
             <h2 className="font-serif text-lg font-bold text-openbook-900">
-              Digital eBook — No Physical Copies
+              {book.bookType === "AUDIOBOOK"
+                ? "Digital Audiobook — No Physical Copies"
+                : "Digital eBook — No Physical Copies"}
             </h2>
             <p className="text-sm text-openbook-600 leading-relaxed">
-              This title is delivered electronically to readers upon purchase.
-              Digital eBooks do not have physical copies in warehouse inventory.
+              {book.bookType === "AUDIOBOOK"
+                ? "This title is delivered electronically to listeners upon purchase. Digital audiobooks do not have physical copies in warehouse inventory."
+                : "This title is delivered electronically to readers upon purchase. Digital eBooks do not have physical copies in warehouse inventory."}
             </p>
           </div>
           <div className="pt-2">
