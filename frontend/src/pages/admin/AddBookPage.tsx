@@ -66,6 +66,7 @@ export default function AddBookPage() {
   const navigate = useNavigate();
   const [digitalFile, setDigitalFile] = useState<File | null>(null);
   const [digitalPrice, setDigitalPrice] = useState("");
+  const [extractingDuration, setExtractingDuration] = useState(false);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -253,7 +254,8 @@ export default function AddBookPage() {
       authorNames: (candidate.authors || []).join(", "),
       isbn13: candidate.isbn13 || "",
       bookType: initialBookType,
-      pageNumber: candidate.pageNumber || null,
+      pageNumber:
+        initialBookType === "AUDIOBOOK" ? null : candidate.pageNumber || null,
       description: candidate.description || "",
       coverImage: candidate.coverImage || "",
       publishYear: candidate.publishYear || null,
@@ -1006,10 +1008,13 @@ export default function AddBookPage() {
                       <select
                         value={form.bookType}
                         onChange={(e) => {
+                          const nextType = e.target.value;
                           setDigitalFile(null);
                           setForm((prev) => ({
                             ...prev,
-                            bookType: e.target.value,
+                            bookType: nextType,
+                            pageNumber:
+                              nextType === "AUDIOBOOK" ? null : prev.pageNumber,
                           }));
                         }}
                         className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-[14px] text-openbook-900 focus:border-openbook-600 focus:outline-hidden focus:ring-1 focus:ring-openbook-600 cursor-pointer"
@@ -1022,25 +1027,54 @@ export default function AddBookPage() {
                     )}
                   </Field>
 
-                  {/* Editable Page Count */}
-                  <Field label={isAudiobook ? "Duration (mins)" : "Page Count"}>
-                    <input
-                      type="number"
-                      min="1"
-                      value={form.pageNumber != null ? form.pageNumber : ""}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          pageNumber:
-                            e.target.value === ""
-                              ? null
-                              : parseInt(e.target.value, 10),
-                        }))
+                  {/* Page Count (Physical / EBook) or Auto-detected Duration (Audiobook) */}
+                  {isAudiobook ? (
+                    <Field
+                      label="Duration"
+                      locked
+                      hint={
+                        extractingDuration
+                          ? "Detecting duration..."
+                          : form.pageNumber != null
+                            ? "Auto-detected from file"
+                            : "Upload audio file to detect"
                       }
-                      className="field-input py-2.5 text-[14px]"
-                      placeholder="e.g. 350"
-                    />
-                  </Field>
+                    >
+                      <input
+                        type="text"
+                        readOnly
+                        disabled
+                        value={
+                          extractingDuration
+                            ? "Detecting duration from audio..."
+                            : form.pageNumber != null
+                              ? `${form.pageNumber} min${form.pageNumber === 1 ? "" : "s"}`
+                              : ""
+                        }
+                        className={lockedInputClass}
+                        placeholder="Upload audio file below to auto-detect duration"
+                      />
+                    </Field>
+                  ) : (
+                    <Field label="Page Count">
+                      <input
+                        type="number"
+                        min="1"
+                        value={form.pageNumber != null ? form.pageNumber : ""}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            pageNumber:
+                              e.target.value === ""
+                                ? null
+                                : parseInt(e.target.value, 10),
+                          }))
+                        }
+                        className="field-input py-2.5 text-[14px]"
+                        placeholder="e.g. 350"
+                      />
+                    </Field>
+                  )}
 
                   {/* Editable Publisher */}
                   <Field label="Publisher">
@@ -1137,9 +1171,53 @@ export default function AddBookPage() {
                             type="file"
                             accept={digitalConfig.accept}
                             required={!isEditMode}
-                            onChange={(event) =>
-                              setDigitalFile(event.target.files?.[0] ?? null)
-                            }
+                            onChange={(event) => {
+                              const file = event.target.files?.[0] ?? null;
+                              setDigitalFile(file);
+                              if (isAudiobook && file) {
+                                setExtractingDuration(true);
+                                const objectUrl = URL.createObjectURL(file);
+                                const audio = new Audio();
+                                audio.preload = "metadata";
+
+                                const cleanup = () => {
+                                  URL.revokeObjectURL(objectUrl);
+                                  audio.removeAttribute("src");
+                                  audio.load();
+                                };
+
+                                audio.onloadedmetadata = () => {
+                                  const durationSeconds = audio.duration;
+                                  if (
+                                    Number.isFinite(durationSeconds) &&
+                                    durationSeconds > 0
+                                  ) {
+                                    const durationMins = Math.max(
+                                      1,
+                                      Math.round(durationSeconds / 60),
+                                    );
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      pageNumber: durationMins,
+                                    }));
+                                  }
+                                  setExtractingDuration(false);
+                                  cleanup();
+                                };
+
+                                audio.onerror = () => {
+                                  setExtractingDuration(false);
+                                  cleanup();
+                                };
+
+                                audio.src = objectUrl;
+                              } else if (isAudiobook && !file && !isEditMode) {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  pageNumber: null,
+                                }));
+                              }
+                            }}
                             className="w-full rounded-xl border border-openbook-line bg-white px-4 py-2.5 text-sm"
                           />
                         </Field>
