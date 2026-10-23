@@ -7,6 +7,7 @@ import { useCart } from "../hooks/useCart.ts";
 import { getBookPriceInfo, type PriceableBook } from "../utils/pricing.ts";
 import type { BookResponse } from "../types/book.ts";
 import { BookFormats } from "../models/BookFormat.ts";
+import { useAudioPlayer } from "../hooks/useAudioPlayer.ts";
 
 export function AddToCartBtn({
   book,
@@ -59,6 +60,7 @@ export function ConsumeDigitalBookBtn({
   className?: string;
 }) {
   const navigate = useNavigate();
+  const { playAudiobook } = useAudioPlayer();
   const format = BookFormats.from(bookType);
 
   return (
@@ -67,7 +69,11 @@ export function ConsumeDigitalBookBtn({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        navigate(format.getConsumptionRoute(editionId));
+        if (format.key === "AUDIOBOOK") {
+          void playAudiobook(editionId);
+        } else {
+          navigate(format.getConsumptionRoute(editionId));
+        }
       }}
       aria-label={
         title ? `${format.consumptionVerb} ${title}` : format.ownedButtonText

@@ -18,6 +18,7 @@ import { AddToCartBtn, BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { checkDigitalBookEntitlement } from "../api/digitalBooks.ts";
+import { useAudioPlayer } from "../hooks/useAudioPlayer";
 import { BookFormats } from "../models/BookFormat.ts";
 import {
   Star,
@@ -141,6 +142,7 @@ function BookDetails({ book }: { book: BookResponse }) {
   const navigate = useNavigate();
   const { add, updateQuantity, remove, items } = useCart();
   const { user } = useAuth();
+  const { playAudiobook } = useAudioPlayer();
   const bookFormat = BookFormats.from(book.bookType);
 
   const [activeTab, setActiveTab] = useState<"description" | "details">(
@@ -583,16 +585,22 @@ function BookDetails({ book }: { book: BookResponse }) {
               </div>
               {bookFormat.isDigital ? (
                 isOwned ? (
-                  <Link
-                    to={bookFormat.getConsumptionRoute(book.id)}
-                    className={`btn mt-5 px-4 py-2 text-md font-semibold ${
-                      bookFormat.key === "AUDIOBOOK"
-                        ? "bg-purple-700 hover:bg-purple-800 text-white shadow-xs"
-                        : "btn-primary"
-                    }`}
-                  >
-                    {bookFormat.ownedButtonText}
-                  </Link>
+                  bookFormat.key === "AUDIOBOOK" ? (
+                    <button
+                      type="button"
+                      onClick={() => void playAudiobook(book.id, book)}
+                      className="btn mt-5 px-4 py-2 text-md font-semibold bg-purple-700 hover:bg-purple-800 text-white shadow-xs"
+                    >
+                      {bookFormat.ownedButtonText}
+                    </button>
+                  ) : (
+                    <Link
+                      to={bookFormat.getConsumptionRoute(book.id)}
+                      className="btn btn-primary mt-5 px-4 py-2 text-md font-semibold"
+                    >
+                      {bookFormat.ownedButtonText}
+                    </Link>
+                  )
                 ) : (
                   <div className="mt-5 flex flex-wrap items-center gap-4">
                     {items.some(
