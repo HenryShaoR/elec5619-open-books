@@ -76,7 +76,7 @@ public class DigitalBookController {
     }
 
     @GetMapping("/{editionId}/content")
-    public ResponseEntity<Void> getEbookContent(
+    public ResponseEntity<Map<String, String>> getEbookContent(
             @PathVariable Long editionId,
             HttpServletRequest request) {
         Long userId = (Long) request.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
@@ -106,10 +106,9 @@ public class DigitalBookController {
             return ResponseEntity.notFound().build();
         }
 
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(presignedUrl.get()))
+        return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-cache, no-store, must-revalidate")
-                .build();
+                .body(Map.of("url", presignedUrl.get()));
     }
 
     @GetMapping("/{editionId}/progress")
