@@ -7,6 +7,7 @@ export interface DropDownOption {
 
 interface DropDownListProps<T extends string> {
   srText?: string | undefined;
+  className?: string;
   options: DropDownOption[];
   value: string;
   setValue: (value: T) => void;
@@ -14,6 +15,7 @@ interface DropDownListProps<T extends string> {
 
 export default function DropDownList<T extends string>({
   srText,
+  className,
   options,
   value,
   setValue,
@@ -24,7 +26,7 @@ export default function DropDownList<T extends string>({
       <select
         value={value}
         onChange={(event) => setValue(event.target.value as T)}
-        className="cursor-pointer rounded-full border border-openbook-line bg-white py-2 pr-10 pl-4 text-xs font-semibold text-openbook-800 shadow-card transition-colors hover:border-openbook-300 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
+        className={`cursor-pointer rounded-full border border-openbook-line bg-white py-2 pr-10 pl-4 text-xs font-semibold text-openbook-800 shadow-card transition-colors hover:border-openbook-300 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none ${className}`}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

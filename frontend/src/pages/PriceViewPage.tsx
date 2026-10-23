@@ -9,6 +9,7 @@ import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton";
+import DropDownList from "../components/DropDownList.tsx";
 
 type PriceSort = {
   column: "buyPrice" | "rentPrice";
@@ -130,27 +131,29 @@ function EditionPrices({ id }: { id: string | undefined }) {
         <div className="grid grid-cols-1 items-end gap-4 border-b border-openbook-line bg-paper-50 p-4 sm:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="field-label text-xs">Condition</span>
-            <select
+            <DropDownList
+              className="w-full rounded-lg"
+              options={[
+                { label: "All conditions", value: "all" },
+                { label: "Brand New", value: "new" },
+                { label: "Pre-Owned", value: "used" },
+              ]}
               value={condition}
-              onChange={(event) => setCondition(event.target.value)}
-              className="field-input py-2 text-xs font-medium"
-            >
-              <option value="all">All conditions</option>
-              <option value="new">Brand New</option>
-              <option value="used">Pre-Owned</option>
-            </select>
+              setValue={setCondition}
+            />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="field-label text-xs">Borrowing</span>
-            <select
+            <DropDownList
+              className="w-full rounded-lg"
+              options={[
+                { label: "All copies", value: "all" },
+                { label: "Can be borrowed", value: "allowed" },
+                { label: "Purchase only", value: "unavailable" },
+              ]}
               value={borrowing}
-              onChange={(event) => setBorrowing(event.target.value)}
-              className="field-input py-2 text-xs font-medium"
-            >
-              <option value="all">All copies</option>
-              <option value="allowed">Can be borrowed</option>
-              <option value="unavailable">Purchase only</option>
-            </select>
+              setValue={setBorrowing}
+            />
           </label>
         </div>
         <table className="w-full border-collapse text-left text-[14px]">
