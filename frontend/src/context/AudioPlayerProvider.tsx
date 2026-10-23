@@ -16,10 +16,12 @@ import {
   AudioPlayerContext,
   type AudioPlayerContextValue,
 } from "./audioPlayerContext";
+import { useAuth } from "../hooks/useAuth";
 
 const PROGRESS_SAVE_INTERVAL_MS = 10000;
 
 export function AudioPlayerProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [book, setBook] = useState<BookResponse | null>(null);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -87,6 +89,15 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     saveProgress();
     resetState();
   }, [resetState, saveProgress]);
+
+  // Stop playback and reset player whenever user logs out or account changes
+  const prevUserRef = useRef(user);
+  useEffect(() => {
+    if (prevUserRef.current && (!user || user.id !== prevUserRef.current.id)) {
+      close();
+    }
+    prevUserRef.current = user;
+  }, [user, close]);
 
   const playAudiobook = useCallback<AudioPlayerContextValue["playAudiobook"]>(
     async (editionId, bookData) => {
