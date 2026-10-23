@@ -29,7 +29,7 @@ import elec5619_lab07_group02.bookStore.service.S3StorageService;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
-@RequestMapping("/api/ebooks")
+@RequestMapping({"/api/ebooks", "/api/audiobooks", "/api/digital"})
 public class DigitalBookController {
 
     private final UserDigitalLicenseRepository licenses;
@@ -76,7 +76,7 @@ public class DigitalBookController {
     }
 
     @GetMapping("/{editionId}/content")
-    public ResponseEntity<Map<String, String>> getEbookContent(
+    public ResponseEntity<Map<String, String>> getContent(
             @PathVariable Long editionId,
             HttpServletRequest request) {
         Long userId = (Long) request.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
@@ -96,12 +96,23 @@ public class DigitalBookController {
         }
 
         BookEdition edition = editionOpt.get();
-        if (!"EBOOK".equalsIgnoreCase(edition.getBookType()) || edition.getUrl() == null || edition.getUrl().isBlank()) {
+        if (!edition.isDigital() || edition.getUrl() == null || edition.getUrl().isBlank()) {
             return ResponseEntity.notFound().build();
         }
 
+        String filename = "book.epub";
+        Duration duration = Duration.ofMinutes(15);
+        if (edition.isAudiobook()) {
+            duration = Duration.ofHours(4);
+            String ext = ".mp3";
+            String urlLower = edition.getUrl().toLowerCase(java.util.Locale.ROOT);
+            if (urlLower.endsWith(".m4b")) ext = ".m4b";
+            else if (urlLower.endsWith(".m4a")) ext = ".m4a";
+            filename = "audiobook" + ext;
+        }
+
         Optional<String> presignedUrl = s3StorageService.generatePresignedGetUrl(
-                edition.getUrl(), Duration.ofMinutes(15), "book.epub");
+                edition.getUrl(), duration, filename);
         if (presignedUrl.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
@@ -109,6 +120,10 @@ public class DigitalBookController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-cache, no-store, must-revalidate")
                 .body(Map.of("url", presignedUrl.get()));
+    }
+
+    public ResponseEntity<Map<String, String>> getEbookContent(Long editionId, HttpServletRequest request) {
+        return getContent(editionId, request);
     }
 
     @GetMapping("/{editionId}/progress")

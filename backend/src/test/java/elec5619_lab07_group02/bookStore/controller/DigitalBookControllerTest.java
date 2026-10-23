@@ -147,6 +147,51 @@ class DigitalBookControllerTest {
     }
 
     @Test
+    void getAudiobookContentReturnsPresignedUrlWithExtendedDurationWhenAuthorized() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        when(licenseRepo.existsByUserIdAndEditionIdAndStatus(10L, 202L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(true);
+
+        BookEdition edition = new BookEdition("Test Audiobook");
+        edition.setBookType("AUDIOBOOK");
+        edition.setUrl("audiobooks/audio.mp3");
+        when(editionRepo.findById(202L)).thenReturn(Optional.of(edition));
+
+        when(s3StorageService.generatePresignedGetUrl("audiobooks/audio.mp3", java.time.Duration.ofHours(4), "audiobook.mp3"))
+                .thenReturn(Optional.of("https://s3.example.com/audiobooks/audio.mp3?sig=stream123"));
+
+        ResponseEntity<Map<String, String>> response = controller.getContent(202L, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("url", "https://s3.example.com/audiobooks/audio.mp3?sig=stream123");
+        assertThat(response.getHeaders().getCacheControl()).contains("private");
+    }
+
+    @Test
+    void getAudiobookContentPreservesM4bExtension() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);
+
+        when(licenseRepo.existsByUserIdAndEditionIdAndStatus(10L, 203L, UserDigitalLicense.STATUS_ACTIVE))
+                .thenReturn(true);
+
+        BookEdition edition = new BookEdition("Test M4B Audiobook");
+        edition.setBookType("AUDIOBOOK");
+        edition.setUrl("audiobooks/audio.m4b");
+        when(editionRepo.findById(203L)).thenReturn(Optional.of(edition));
+
+        when(s3StorageService.generatePresignedGetUrl("audiobooks/audio.m4b", java.time.Duration.ofHours(4), "audiobook.m4b"))
+                .thenReturn(Optional.of("https://s3.example.com/audiobooks/audio.m4b?sig=stream456"));
+
+        ResponseEntity<Map<String, String>> response = controller.getContent(203L, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("url", "https://s3.example.com/audiobooks/audio.m4b?sig=stream456");
+    }
+
+    @Test
     void getProgressReturnsSavedLocation() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 10L);

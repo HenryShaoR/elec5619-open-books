@@ -191,3 +191,67 @@ export async function saveEbookProgress(
 ): Promise<void> {
   await send<void>("PUT", `/api/ebooks/${editionId}/progress`, { location });
 }
+
+export async function getAudiobookContentUrl(
+  editionId: number | string,
+): Promise<string> {
+  let metaRes: Response;
+  try {
+    metaRes = await fetch(`/api/audiobooks/${editionId}/content`, {
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server.");
+  }
+
+  if (!metaRes.ok) {
+    if (metaRes.status === 401) {
+      throw new ApiError(401, "Please sign in to listen to this audiobook.");
+    }
+    if (metaRes.status === 403) {
+      throw new ApiError(
+        403,
+        "You do not own an active license for this audiobook.",
+      );
+    }
+    if (metaRes.status === 404) {
+      throw new ApiError(
+        404,
+        "This audiobook audio file is currently unavailable in storage.",
+      );
+    }
+    throw new ApiError(metaRes.status, "Failed to load audiobook content.");
+  }
+
+  const meta = await metaRes.json().catch(() => null);
+  if (!meta?.url) {
+    throw new ApiError(500, "Failed to retrieve audiobook streaming URL.");
+  }
+
+  return meta.url;
+}
+
+export async function getAudiobookProgress(
+  editionId: number | string,
+): Promise<{ location: string | null; lastReadAt: string | null }> {
+  try {
+    return await send<{ location: string | null; lastReadAt: string | null }>(
+      "GET",
+      `/api/audiobooks/${editionId}/progress`,
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return { location: null, lastReadAt: null };
+    }
+    throw err;
+  }
+}
+
+export async function saveAudiobookProgress(
+  editionId: number | string,
+  locationSeconds: number,
+): Promise<void> {
+  await send<void>("PUT", `/api/audiobooks/${editionId}/progress`, {
+    location: String(Math.floor(locationSeconds)),
+  });
+}

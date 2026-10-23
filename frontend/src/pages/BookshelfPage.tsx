@@ -7,7 +7,7 @@ import { Pagination } from "../components/Pagination";
 import { BackButton } from "../components/BackButton";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import { useAuth } from "../hooks/useAuth";
-import { BookFormats } from "../models/BookFormat";
+import { BookFormats, type FormatFilterKey } from "../models/BookFormat";
 
 export default function BookshelfPage() {
   const { user } = useAuth();
@@ -17,15 +17,24 @@ export default function BookshelfPage() {
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
   const PAGE_SIZE = 25;
 
+  const requestedFormat = searchParams.get("format");
+  const formatFilter: FormatFilterKey = BookFormats.isValidFilter(
+    requestedFormat,
+  )
+    ? requestedFormat
+    : "all";
+
   const [prevPage, setPrevPage] = useState(parsedPage);
+  const [prevFormat, setPrevFormat] = useState(formatFilter);
   const [books, setBooks] = useState<BookResponse[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  if (parsedPage !== prevPage) {
+  if (parsedPage !== prevPage || formatFilter !== prevFormat) {
     setPrevPage(parsedPage);
+    setPrevFormat(formatFilter);
     setLoading(true);
   }
 
@@ -38,6 +47,7 @@ export default function BookshelfPage() {
 
     fetchBooksPage({
       orderedOnly: true,
+      format: formatFilter !== "all" ? formatFilter : undefined,
       page: parsedPage - 1,
       size: PAGE_SIZE,
     })
@@ -65,7 +75,7 @@ export default function BookshelfPage() {
     return () => {
       active = false;
     };
-  }, [user, parsedPage]);
+  }, [user, parsedPage, formatFilter]);
 
   const handlePageChange = (newPage: number) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -78,6 +88,17 @@ export default function BookshelfPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleFormatChange = (newFormat: FormatFilterKey) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newFormat === "all") {
+      nextParams.delete("format");
+    } else {
+      nextParams.set("format", newFormat);
+    }
+    nextParams.delete("page");
+    setSearchParams(nextParams);
+  };
+
   if (!user) {
     return <Navigate to="/signin" replace />;
   }
@@ -86,7 +107,7 @@ export default function BookshelfPage() {
     <main className="mx-auto max-w-[1800px] px-6 py-8 sm:px-10 lg:px-16">
       <div className="mb-8 border-b border-openbook-line/80 pb-6">
         <BackButton />
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="eyebrow">Personal Collection</p>
             <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
@@ -101,6 +122,29 @@ export default function BookshelfPage() {
               {totalElements} {totalElements === 1 ? "book" : "books"}
             </span>
           </div>
+        </div>
+
+        {/* Format Filter Tabs */}
+        <div className="mt-6 flex flex-wrap gap-2">
+          {BookFormats.getFilterOptions().map((opt) => {
+            const active = formatFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleFormatChange(opt.value)}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? opt.value === "audiobook"
+                      ? "bg-purple-700 text-white shadow-xs"
+                      : "bg-openbook-900 text-white shadow-xs"
+                    : "border border-openbook-line bg-paper-100/80 text-openbook-700 hover:bg-paper-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
