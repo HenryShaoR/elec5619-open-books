@@ -233,5 +233,9 @@ select {
       transparent 100%
     );
   }
+
+  .aspect-book {
+    aspect-ratio: 2 / 3;
+  }
 }
 

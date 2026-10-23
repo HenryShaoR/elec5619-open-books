@@ -260,17 +260,25 @@ export function BookCard({
     </>
   );
 
-  const cardClassName = `surface-card group relative aspect-[2/3] w-full overflow-hidden transition-all duration-300 hover:shadow-pop hover:border-openbook-400/60 hover:-translate-y-1 ${
+  const cardClassName = `surface-card group relative block aspect-[2/3] aspect-book w-full overflow-hidden transition-all duration-300 hover:shadow-pop hover:border-openbook-400/60 hover:-translate-y-1 ${
     book.id ? "cursor-pointer" : ""
   } ${className ?? ""}`;
 
   if (book.id) {
     return (
-      <Link to={`/gallery/view/${book.id}`} className={cardClassName}>
+      <Link
+        to={`/gallery/view/${book.id}`}
+        className={cardClassName}
+        style={{ aspectRatio: "2/3" }}
+      >
         {cardContent}
       </Link>
     );
   }
 
-  return <div className={cardClassName}>{cardContent}</div>;
+  return (
+    <div className={cardClassName} style={{ aspectRatio: "2/3" }}>
+      {cardContent}
+    </div>
+  );
 }
