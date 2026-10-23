@@ -3,17 +3,17 @@ interface TabOption {
   label: string;
 }
 
-interface TabSelectorProps {
+interface TabSelectorProps<T extends string> {
   options: TabOption[];
   value: string;
-  setValue: (value: string) => void;
+  setValue: (value: T) => void;
 }
 
-export default function TabSelector({
+export default function TabSelector<T extends string>({
   options,
   value,
   setValue,
-}: TabSelectorProps) {
+}: TabSelectorProps<T>) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-openbook-line bg-paper-100/70 p-1 shadow-inset-line">
@@ -24,7 +24,7 @@ export default function TabSelector({
               key={option.value}
               type="button"
               aria-pressed={active}
-              onClick={() => setValue(option.value)}
+              onClick={() => setValue(option.value as T)}
               className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 active
                   ? "bg-openbook-600 text-white shadow-xs"

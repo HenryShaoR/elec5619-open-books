@@ -5,25 +5,25 @@ export interface DropDownOption {
   label: string;
 }
 
-interface DropDownListProps {
+type DropDownListProps<T extends string> = {
   srText?: string | undefined;
   options: DropDownOption[];
   value: string;
-  setValue: (value: string) => void;
-}
+  setValue: (value: T) => void;
+};
 
-export default function DropDownList({
+export default function DropDownList<T extends string>({
   srText,
   options,
   value,
   setValue,
-}: DropDownListProps) {
+}: DropDownListProps<T>) {
   return (
     <label className="relative">
       {srText && <span className="sr-only">{srText}</span>}
       <select
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setValue(event.target.value as T)}
         className="cursor-pointer rounded-full border border-openbook-line bg-white py-2 pr-10 pl-4 text-xs font-semibold text-openbook-800 shadow-card transition-colors hover:border-openbook-300 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
       >
         {options.map((option) => (

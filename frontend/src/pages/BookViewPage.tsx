@@ -264,8 +264,8 @@ function BookDetails({ book }: { book: BookResponse }) {
     return () => observer.disconnect();
   }, [hasMoreComments, loadingMore, loadingComments, loadMoreComments]);
 
-  const handleSortChange = async (newSort: string) => {
-    setSortBy(newSort as SortOption);
+  const handleSortChange = async (newSort: SortOption) => {
+    setSortBy(newSort);
     setLoadingComments(true);
     try {
       const data = await fetchBookComments(
