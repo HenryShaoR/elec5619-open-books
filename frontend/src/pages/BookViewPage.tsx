@@ -14,7 +14,7 @@ import { groupAvailableCopies } from "../utils/copies";
 import type { CartSelection } from "../context/cartContext";
 import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
-import { BookCard } from "../components/BookCard";
+import { AddToCartBtn, BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import type { CommentResponse } from "../types/book";
 import { checkDigitalBookEntitlement } from "../api/digitalBooks.ts";
@@ -718,7 +718,7 @@ function BookDetails({ book }: { book: BookResponse }) {
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 md:gap-6">
           {(book.recommendations || []).map((b) => (
             <div key={b.id} className="w-full">
-              <BookCard book={b} minimal />
+              <BookCard book={b} actionBtn={<AddToCartBtn book={b} />} />
             </div>
           ))}
         </div>
