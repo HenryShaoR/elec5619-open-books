@@ -660,7 +660,7 @@ function BookDetails({ book }: { book: BookResponse }) {
             { value: "details", label: "Product Details" },
           ]}
           value={activeTab}
-          setValue={(newTab) => setActiveTab(newTab)}
+          setValue={setActiveTab}
         />
 
         <div className="mt-6">
