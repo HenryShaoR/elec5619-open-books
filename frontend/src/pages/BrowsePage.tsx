@@ -104,20 +104,7 @@ export default function BrowsePage() {
 
   return (
     <main className="mx-auto max-w-[1800px] px-6 py-8 sm:px-10 lg:px-16">
-      {/* Compact Editorial Header */}
-      <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between border-b border-openbook-line/80 pb-6">
-        <div>
-          <p className="eyebrow">Books</p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
-            {query ? `Search results for "${query}"` : "Explore the Collection"}
-          </h1>
-          <p className="mt-1.5 text-sm text-openbook-600">
-            Browse pre-owned books, bestsellers, digital eBooks, and audiobooks.
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-openbook-line/80 pb-6">
         <TabSelector
           options={BookFormats.getFilterOptions()}
           value={format}

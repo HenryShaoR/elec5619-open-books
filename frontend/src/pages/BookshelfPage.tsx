@@ -7,8 +7,7 @@ import { Pagination } from "../components/Pagination";
 import { BackButton } from "../components/BackButton";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import { useAuth } from "../hooks/useAuth";
-import { BookFormats, type FormatFilterKey } from "../models/BookFormat";
-import TabSelector from "../components/TabSelector";
+import { BookFormats } from "../models/BookFormat.ts";
 
 export default function BookshelfPage() {
   const { user } = useAuth();
@@ -18,26 +17,11 @@ export default function BookshelfPage() {
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
   const PAGE_SIZE = 24;
 
-  const requestedFormat = searchParams.get("format");
-  const formatFilter: FormatFilterKey = BookFormats.isValidFilter(
-    requestedFormat,
-  )
-    ? requestedFormat
-    : "all";
-
-  const [prevPage, setPrevPage] = useState(parsedPage);
-  const [prevFormat, setPrevFormat] = useState(formatFilter);
   const [books, setBooks] = useState<BookResponse[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  if (parsedPage !== prevPage || formatFilter !== prevFormat) {
-    setPrevPage(parsedPage);
-    setPrevFormat(formatFilter);
-    setLoading(true);
-  }
 
   useEffect(() => {
     if (!user) {
@@ -48,7 +32,6 @@ export default function BookshelfPage() {
 
     fetchBooksPage({
       orderedOnly: true,
-      format: formatFilter !== "all" ? formatFilter : undefined,
       page: parsedPage - 1,
       size: PAGE_SIZE,
     })
@@ -76,7 +59,7 @@ export default function BookshelfPage() {
     return () => {
       active = false;
     };
-  }, [user, parsedPage, formatFilter]);
+  }, [user, parsedPage]);
 
   const handlePageChange = (newPage: number) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -87,17 +70,6 @@ export default function BookshelfPage() {
     }
     setSearchParams(nextParams);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleFormatChange = (newFormat: FormatFilterKey) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (newFormat === "all") {
-      nextParams.delete("format");
-    } else {
-      nextParams.set("format", newFormat);
-    }
-    nextParams.delete("page");
-    setSearchParams(nextParams);
   };
 
   if (!user) {
@@ -114,19 +86,7 @@ export default function BookshelfPage() {
             <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-openbook-900">
               My Bookshelf
             </h1>
-            <p className="mt-1.5 text-sm text-openbook-600">
-              All books you have purchased or borrowed from OpenBooks.
-            </p>
           </div>
-        </div>
-
-        {/* Format Filter Tabs */}
-        <div className="mt-4">
-          <TabSelector
-            options={BookFormats.getFilterOptions()}
-            value={formatFilter}
-            setValue={handleFormatChange}
-          />
         </div>
       </div>
 
