@@ -25,7 +25,7 @@ export default function BrowsePage() {
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
-  const PAGE_SIZE = 25; // 25 books per page for backend pagination
+  const PAGE_SIZE = 24;
   const [sort, setSort] = useState<SortKey>("top-rated");
 
   const paramsKey = `${query}|${format}|${sort}|${parsedPage}`;

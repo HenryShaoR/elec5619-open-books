@@ -16,7 +16,7 @@ export default function BookshelfPage() {
 
   const pageParam = parseInt(searchParams.get("page") ?? "1", 10);
   const parsedPage = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = 24;
 
   const requestedFormat = searchParams.get("format");
   const formatFilter: FormatFilterKey = BookFormats.isValidFilter(
