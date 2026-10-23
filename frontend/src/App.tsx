@@ -11,6 +11,7 @@ import ShoppingCartPage from "./pages/ShoppingCartPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
 import PurchaseHistoryPage from "./pages/PurchaseHistoryPage";
 import BookshelfPage from "./pages/BookshelfPage";
+import PersonalInfoPage from "./pages/PersonalInfoPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
 import EbookReaderPage from "./pages/EbookReaderPage";
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/order-detail" element={<OrderDetailPage />} />
         <Route path="/purchase-history" element={<PurchaseHistoryPage />} />
         <Route path="/bookshelf" element={<BookshelfPage />} />
+        <Route path="/profile" element={<PersonalInfoPage />} />
         <Route path="/sell" element={<SellPage />} />
         <Route path="*" element={<Navigate to="/gallery" replace />} />
       </Route>

@@ -18,6 +18,7 @@ import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.exception.LoginException;
 import elec5619_lab07_group02.bookStore.exception.PasswordResetException;
 import elec5619_lab07_group02.bookStore.exception.RegistrationException;
+import elec5619_lab07_group02.bookStore.exception.TotpException;
 import elec5619_lab07_group02.bookStore.exception.UserAdminException;
 
 class AuthExceptionHandlerTest {
@@ -46,6 +47,10 @@ class AuthExceptionHandlerTest {
 		ResponseEntity<Map<String, Object>> bookAdminResp =
 				handler.handleBookAdmin(BookAdminException.notFound());
 		assertThat(bookAdminResp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+		ResponseEntity<Map<String, Object>> totpResp =
+				handler.handleTotp(TotpException.invalidCode());
+		assertThat(totpResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test

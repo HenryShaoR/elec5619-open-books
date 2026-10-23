@@ -42,6 +42,18 @@ public class SessionController {
 				.body(UserResponse.from(user));
 	}
 
+	/** Exchanges an MFA ticket and TOTP code (or recovery key) for a session cookie. */
+	@PostMapping("/login/mfa")
+	public ResponseEntity<UserResponse> loginMfa(
+			@Valid @RequestBody elec5619_lab07_group02.bookStore.dto.request.MfaLoginRequest request) {
+		User user = loginService.loginWithMfa(request);
+		String token = sessions.create(user.getId());
+
+		return ResponseEntity.ok()
+				.header(HttpHeaders.SET_COOKIE, sessions.issueCookie(token).toString())
+				.body(UserResponse.from(user));
+	}
+
 	/**
 	 * The account behind the caller's session.
 	 *

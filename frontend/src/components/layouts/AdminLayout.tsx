@@ -28,6 +28,13 @@ export default function AdminLayout() {
               Back to Store
             </Link>
             <span className="h-4 w-px bg-openbook-line" />
+            <Link
+              to="/profile"
+              className="text-openbook-700 hover:text-openbook-900 font-medium transition-colors"
+            >
+              Personal Info
+            </Link>
+            <span className="h-4 w-px bg-openbook-line" />
             <span className="text-openbook-700 font-mono text-xs">
               {user.email}
             </span>

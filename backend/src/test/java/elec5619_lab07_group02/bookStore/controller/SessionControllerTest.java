@@ -250,4 +250,20 @@ class SessionControllerTest {
 
 		verify(sessions, never()).destroy(anyString());
 	}
+
+	@Test
+	void loginMfaIssuesSessionCookieWhenValid() throws Exception {
+		User user = account();
+		when(loginService.loginWithMfa(any())).thenReturn(user);
+		when(sessions.create(7L)).thenReturn(TOKEN);
+		when(sessions.issueCookie(TOKEN))
+				.thenReturn(ResponseCookie.from(SessionStore.COOKIE_NAME, TOKEN).path("/").build());
+
+		mockMvc.perform(post("/api/auth/login/mfa")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"mfaTicket\":\"test-ticket\",\"totpCode\":\"123456\"}"))
+				.andExpect(status().isOk())
+				.andExpect(cookie().value(SessionStore.COOKIE_NAME, TOKEN))
+				.andExpect(jsonPath("$.email").value("alice@example.test"));
+	}
 }

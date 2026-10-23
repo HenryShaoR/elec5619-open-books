@@ -20,6 +20,7 @@ repositories {
 
 dependencies {
 	implementation 'com.stripe:stripe-java:34.0.0'
+	implementation 'dev.samstevens.totp:totp:1.7.1'
 	implementation 'org.springframework.boot:spring-boot-starter-cache'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'

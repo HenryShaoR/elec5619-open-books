@@ -154,6 +154,15 @@ export default function MainLayout() {
                       <span className="mx-1 block h-px bg-openbook-line" />
 
                       <Link
+                        to="/profile"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
+                      >
+                        Personal Info
+                      </Link>
+
+                      <Link
                         to="/sell"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
