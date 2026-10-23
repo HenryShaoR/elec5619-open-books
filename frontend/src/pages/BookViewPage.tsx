@@ -31,6 +31,7 @@ import {
 import { QuantitySelector } from "../components/QuantitySelector";
 import { BackButton } from "../components/BackButton.tsx";
 import DropDownList from "../components/DropDownList.tsx";
+import TabSelector from "../components/TabSelector.tsx";
 
 const RATING_LABELS: Record<number, string> = {
   1: "1 - Terrible",
@@ -79,7 +80,7 @@ export default function BookViewPage() {
 
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-[1200px] px-6 py-10 sm:px-10 lg:px-16">
+      <main className="mx-auto max-w-300 px-6 py-10 sm:px-10 lg:px-16">
         <BackButton />
 
         {loading ? (
@@ -112,7 +113,7 @@ function BookDetailsSkeleton() {
         aria-hidden="true"
         className="mt-4 grid gap-10 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-14"
       >
-        <div className="skeleton aspect-[2/3] w-full max-w-80 justify-self-center rounded-2xl" />
+        <div className="skeleton aspect-2/3 w-full max-w-80 justify-self-center rounded-2xl" />
         <div className="flex flex-col">
           <div className="skeleton h-3 w-20" />
           <div className="skeleton mt-4 h-9 w-4/5" />
@@ -652,30 +653,15 @@ function BookDetails({ book }: { book: BookResponse }) {
       </section>
 
       <section className="mt-16">
-        <div className="border-b border-openbook-line">
-          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-            <button
-              onClick={() => setActiveTab("description")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
-                activeTab === "description"
-                  ? "border-openbook-600 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-              }`}
-            >
-              Description
-            </button>
-            <button
-              onClick={() => setActiveTab("details")}
-              className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
-                activeTab === "details"
-                  ? "border-openbook-600 text-openbook-900"
-                  : "border-transparent text-openbook-500 hover:border-openbook-300 hover:text-openbook-700"
-              }`}
-            >
-              Product Details
-            </button>
-          </nav>
-        </div>
+        <TabSelector<"description" | "details">
+          variant="full"
+          options={[
+            { value: "description", label: "Description" },
+            { value: "details", label: "Product Details" },
+          ]}
+          value={activeTab}
+          setValue={(newTab) => setActiveTab(newTab)}
+        />
 
         <div className="mt-6">
           {activeTab === "description" && (

@@ -5,12 +5,12 @@ export interface DropDownOption {
   label: string;
 }
 
-type DropDownListProps<T extends string> = {
+interface DropDownListProps<T extends string> {
   srText?: string | undefined;
   options: DropDownOption[];
   value: string;
   setValue: (value: T) => void;
-};
+}
 
 export default function DropDownList<T extends string>({
   srText,
