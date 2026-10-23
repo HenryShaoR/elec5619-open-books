@@ -96,14 +96,16 @@ export function BookCard({
   const cardContent = (
     <>
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-paper-100 flex items-center justify-center shrink-0 border-b border-openbook-line/60">
-        <img
-          src={book.coverImage ?? ""}
-          alt={book.title}
-          className="h-full w-full object-cover"
-          onError={(e) => {
-            (e.currentTarget as HTMLElement).style.display = "none";
-          }}
-        />
+        {book.coverImage ? (
+          <img
+            src={book.coverImage}
+            alt={book.title}
+            className="h-full w-full object-cover"
+            onError={(e) => {
+              (e.currentTarget as HTMLElement).style.display = "none";
+            }}
+          />
+        ) : null}
         {/* Subtle spine depth on left edge */}
         <div
           aria-hidden="true"

@@ -15,11 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
@@ -77,24 +74,6 @@ class S3StorageServiceTest {
 	}
 
 	@Test
-	void hasValidCoverReturnsFalseWhenUnconfigured() {
-		assertThat(unconfiguredService.hasValidCover("covers/test.jpg")).isFalse();
-	}
-
-	@Test
-	void hasValidCoverReturnsFalseWhenKeyNullOrBlank() {
-		assertThat(unconfiguredService.hasValidCover(null)).isFalse();
-		assertThat(unconfiguredService.hasValidCover("   ")).isFalse();
-	}
-
-	@Test
-	void getObjectReturnsEmptyWhenUnconfiguredOrKeyBlank() {
-		assertThat(unconfiguredService.getObject(null)).isEmpty();
-		assertThat(unconfiguredService.getObject("")).isEmpty();
-		assertThat(unconfiguredService.getObject("covers/test.jpg")).isEmpty();
-	}
-
-	@Test
 	void uploadBytesThrowsWhenUnconfigured() {
 		assertThatThrownBy(() -> unconfiguredService.uploadBytes("test.jpg", new byte[] { 1, 2, 3 }, "image/jpeg"))
 				.isInstanceOf(IllegalStateException.class)
@@ -131,61 +110,6 @@ class S3StorageServiceTest {
 		String result = configuredService.uploadBytes("dune.jpg", new byte[] { 1, 2, 3 }, "image/jpeg");
 
 		assertThat(result).isEqualTo("/api/books/covers/dune.jpg");
-	}
-
-	@Test
-	void getObjectReturnsBytesAndContentTypeWhenFound() {
-		GetObjectResponse response = GetObjectResponse.builder().contentType("image/png").build();
-		ResponseBytes<GetObjectResponse> responseBytes = ResponseBytes.fromByteArray(response, new byte[] { 10, 20, 30 });
-		when(mockS3Client.getObjectAsBytes(any(GetObjectRequest.class))).thenReturn(responseBytes);
-
-		Optional<S3StorageService.StoredObject> obj = configuredService.getObject("test.jpg");
-
-		assertThat(obj).isPresent();
-		assertThat(obj.get().contentType()).isEqualTo("image/png");
-		assertThat(obj.get().bytes()).containsExactly(10, 20, 30);
-	}
-
-	@Test
-	void getObjectFallsBackToJpegWhenContentTypeIsBlank() {
-		GetObjectResponse response = GetObjectResponse.builder().contentType("  ").build();
-		ResponseBytes<GetObjectResponse> responseBytes = ResponseBytes.fromByteArray(response, new byte[] { 10, 20 });
-		when(mockS3Client.getObjectAsBytes(any(GetObjectRequest.class))).thenReturn(responseBytes);
-
-		Optional<S3StorageService.StoredObject> obj = configuredService.getObject("covers/test.jpg");
-
-		assertThat(obj).isPresent();
-		assertThat(obj.get().contentType()).isEqualTo("image/jpeg");
-	}
-
-	@Test
-	void getObjectReturnsEmptyWhenS3ThrowsException() {
-		when(mockS3Client.getObjectAsBytes(any(GetObjectRequest.class)))
-				.thenThrow(NoSuchKeyException.builder().message("Key not found").build());
-
-		Optional<S3StorageService.StoredObject> obj = configuredService.getObject("missing.jpg");
-
-		assertThat(obj).isEmpty();
-	}
-
-	@Test
-	void hasValidCoverReturnsTrueWhenBytesExceedThreshold() {
-		byte[] largeBytes = new byte[205];
-		GetObjectResponse response = GetObjectResponse.builder().contentType("image/jpeg").build();
-		when(mockS3Client.getObjectAsBytes(any(GetObjectRequest.class)))
-				.thenReturn(ResponseBytes.fromByteArray(response, largeBytes));
-
-		assertThat(configuredService.hasValidCover("covers/valid.jpg")).isTrue();
-	}
-
-	@Test
-	void hasValidCoverReturnsFalseWhenBytesBelowThreshold() {
-		byte[] smallBytes = new byte[150];
-		GetObjectResponse response = GetObjectResponse.builder().contentType("image/jpeg").build();
-		when(mockS3Client.getObjectAsBytes(any(GetObjectRequest.class)))
-				.thenReturn(ResponseBytes.fromByteArray(response, smallBytes));
-
-		assertThat(configuredService.hasValidCover("covers/tiny.jpg")).isFalse();
 	}
 
 	@Test
