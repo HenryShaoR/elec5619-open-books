@@ -66,7 +66,7 @@ public class PaymentRepository {
                    CASE WHEN ob.transaction_mode = 'borrow'
                         THEN COALESCE(ob.borrow_rent_price, c.rent_price)
                         ELSE NULL END AS rent_price,
-                   c.copy_id, ob.return_time, e.edition_id, e.cover_image
+                   c.copy_id, ob.return_time, e.edition_id, e.cover_image, e.book_type
             FROM order_books ob
             JOIN orders o ON o.order_id = ob.order_id
             JOIN book_copies c ON c.copy_id = ob.book_id
@@ -76,7 +76,7 @@ public class PaymentRepository {
             SELECT e.title, COALESCE(e.isbn13, '') AS isbn13, o.created_time, odi.actual_price,
                    o.order_status, 'buy' AS transaction_mode,
                    NULL AS rent_price,
-                   NULL AS copy_id, NULL AS return_time, e.edition_id, e.cover_image
+                   NULL AS copy_id, NULL AS return_time, e.edition_id, e.cover_image, odi.format AS book_type
             FROM order_digital_items odi
             JOIN orders o ON o.order_id = odi.order_id
             JOIN book_edition e ON e.edition_id = odi.edition_id
@@ -93,7 +93,8 @@ public class PaymentRepository {
                     rs.getObject("copy_id", Long.class),
                     rs.getTimestamp("return_time") != null ? rs.getTimestamp("return_time").toInstant() : null,
                     rs.getObject("edition_id", Long.class),
-                    rs.getString("cover_image")
+                    rs.getString("cover_image"),
+                    rs.getString("book_type")
             ), orderId, orderId);
     }
 

@@ -670,10 +670,11 @@ export default function AddBookPage() {
                   return (
                     <div
                       key={idx}
-                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${isSelected
-                        ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
-                        : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
-                        }`}
+                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                        isSelected
+                          ? "border-openbook-600 bg-openbook-50 shadow-xs ring-2 ring-openbook-600"
+                          : "border-openbook-line bg-white hover:border-openbook-300 hover:shadow-2xs"
+                      }`}
                     >
                       <div className="flex gap-3.5 items-center">
                         <div className="h-28 w-20 shrink-0 overflow-hidden rounded-md border border-openbook-line/70 bg-openbook-100 shadow-2xs">
@@ -697,10 +698,11 @@ export default function AddBookPage() {
 
                         <div className="flex min-w-0 flex-1 flex-col items-center text-center">
                           <span
-                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${isFromLocal
-                              ? "bg-amber-100 text-amber-900 border border-amber-300"
-                              : "bg-openbook-100 text-openbook-700"
-                              }`}
+                            className={`inline-block self-center rounded px-2 py-0.5 text-[10px] font-bold ${
+                              isFromLocal
+                                ? "bg-amber-100 text-amber-900 border border-amber-300"
+                                : "bg-openbook-100 text-openbook-700"
+                            }`}
                           >
                             {isFromLocal ? "✓ Local Database" : book.provider}
                           </span>
@@ -746,8 +748,8 @@ export default function AddBookPage() {
                       </div>
 
                       {isFromLocal &&
-                        (detectedFormat === "EBOOK" ||
-                          detectedFormat === "AUDIOBOOK") ? (
+                      (detectedFormat === "EBOOK" ||
+                        detectedFormat === "AUDIOBOOK") ? (
                         <div className="mt-4 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-center text-xs font-medium text-sky-800">
                           {detectedFormat === "AUDIOBOOK"
                             ? "Existing Audiobook"
@@ -757,12 +759,13 @@ export default function AddBookPage() {
                         <button
                           type="button"
                           onClick={() => handleSelect(book)}
-                          className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${isSelected
-                            ? "bg-openbook-700 text-white"
-                            : isFromLocal
-                              ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-                              : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
-                            }`}
+                          className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                            isSelected
+                              ? "bg-openbook-700 text-white"
+                              : isFromLocal
+                                ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                                : "bg-openbook-100 text-openbook-800 hover:bg-openbook-200"
+                          }`}
                         >
                           {isSelected
                             ? "✓ Selected Book"
@@ -1020,13 +1023,7 @@ export default function AddBookPage() {
                   </Field>
 
                   {/* Editable Page Count */}
-                  <Field
-                    label={
-                      isAudiobook
-                        ? "Duration (mins)"
-                        : "Page Count"
-                    }
-                  >
+                  <Field label={isAudiobook ? "Duration (mins)" : "Page Count"}>
                     <input
                       type="number"
                       min="1"

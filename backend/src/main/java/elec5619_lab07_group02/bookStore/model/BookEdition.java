@@ -181,6 +181,30 @@ public class BookEdition {
 		this.bookType = bookType;
 	}
 
+	public boolean isAudiobook() {
+		return "AUDIOBOOK".equalsIgnoreCase(bookType);
+	}
+
+	public boolean isEbook() {
+		return "EBOOK".equalsIgnoreCase(bookType);
+	}
+
+	public boolean isDigital() {
+		return isEbook() || isAudiobook();
+	}
+
+	public String getFormatPlural() {
+		if (isAudiobook()) return "Audiobooks";
+		if (isEbook()) return "eBooks";
+		return "Physical books";
+	}
+
+	public String getFormatDisplayName() {
+		if (isAudiobook()) return "Audiobook";
+		if (isEbook()) return "eBook";
+		return "Physical book";
+	}
+
 	public BigDecimal getRating() {
 		return rating;
 	}

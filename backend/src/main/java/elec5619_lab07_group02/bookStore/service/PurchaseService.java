@@ -78,7 +78,8 @@ public class PurchaseService {
                             orderBook.getBookCopy().getId(),
                             orderBook.getReturnTime(),
                             orderBook.getBookCopy().getEdition().getId(),
-                            orderBook.getBookCopy().getEdition().getCoverImage()
+                            orderBook.getBookCopy().getEdition().getCoverImage(),
+                            orderBook.getBookCopy().getEdition().getBookType()
                     ))
                     .toList());
         }
@@ -97,7 +98,8 @@ public class PurchaseService {
                             null,
                             null,
                             digitalItem.getEdition().getId(),
-                            digitalItem.getEdition().getCoverImage()
+                            digitalItem.getEdition().getCoverImage(),
+                            digitalItem.getFormat() != null ? digitalItem.getFormat() : digitalItem.getEdition().getBookType()
                     ))
                     .toList());
         }

@@ -119,5 +119,45 @@ class PurchaseServiceTest {
         assertThat(bookItem.transactionMode()).isEqualTo("buy");
         assertThat(bookItem.editionId()).isEqualTo(205L);
         assertThat(bookItem.bookCopyId()).isNull();
+        assertThat(bookItem.bookType()).isEqualTo("EBOOK");
+    }
+
+    @Test
+    void includesAudiobookItemsInOrderResponse() {
+        User buyer = new User("listener@example.com", "hash", "salt", "listener");
+        BookEdition audiobook = new BookEdition("The Hobbit (Audio)");
+        audiobook.setIsbn13("9780007440832");
+        ReflectionTestUtils.setField(audiobook, "id", 206L);
+        audiobook.setBookType("AUDIOBOOK");
+        audiobook.setPrice(new BigDecimal("24.99"));
+
+        Orders order = new Orders(buyer, new BigDecimal("26.99"), Orders.Status.PAID);
+        ReflectionTestUtils.setField(order, "id", 76L);
+        ReflectionTestUtils.setField(order, "createdTime", Instant.now());
+
+        elec5619_lab07_group02.bookStore.model.OrderDigitalItem digitalItem =
+                new elec5619_lab07_group02.bookStore.model.OrderDigitalItem(order, audiobook, new BigDecimal("24.99"), "AUDIOBOOK");
+
+        elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository digitalRepo =
+                org.mockito.Mockito.mock(elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository.class);
+
+        when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
+        when(books.findByOrder_Id(76L)).thenReturn(List.of());
+        when(digitalRepo.findByOrderId(76L)).thenReturn(List.of(digitalItem));
+
+        var service = new PurchaseService(books, orders, digitalRepo);
+        var history = service.getPurchaseOrders(1L);
+
+        assertThat(history).hasSize(1);
+        var orderResponse = history.getFirst();
+        assertThat(orderResponse.books()).hasSize(1);
+        var bookItem = orderResponse.books().getFirst();
+        assertThat(bookItem.bookTitle()).isEqualTo("The Hobbit (Audio)");
+        assertThat(bookItem.isbn13()).isEqualTo("9780007440832");
+        assertThat(bookItem.paymentAmount()).isEqualByComparingTo("24.99");
+        assertThat(bookItem.transactionMode()).isEqualTo("buy");
+        assertThat(bookItem.editionId()).isEqualTo(206L);
+        assertThat(bookItem.bookCopyId()).isNull();
+        assertThat(bookItem.bookType()).isEqualTo("AUDIOBOOK");
     }
 }

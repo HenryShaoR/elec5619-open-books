@@ -13,6 +13,7 @@ import { Loading } from "../components/Loading";
 import { BackButton } from "../components/BackButton";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { groupPurchasedBooks } from "../utils/purchaseHistory";
+import { BookFormats } from "../models/BookFormat";
 
 function getStatusBadgeClass(status: string) {
   switch (status.toUpperCase()) {
@@ -263,21 +264,43 @@ export default function OrderDetailPage() {
                               Borrow
                             </span>
                           )}
-                          {!book.bookCopyId && (
-                            <>
-                              <span className="chip bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
-                                eBook
-                              </span>
-                              {book.editionId && (
-                                <Link
-                                  to={`/read/${book.editionId}`}
-                                  className="btn btn-secondary ml-1 px-2 py-0.5 text-[11px] font-semibold text-openbook-700"
-                                >
-                                  Read eBook
-                                </Link>
-                              )}
-                            </>
-                          )}
+                          {(!book.bookCopyId ||
+                            BookFormats.isDigital(book.bookType)) &&
+                            (() => {
+                              const format = BookFormats.from(
+                                book.bookType ||
+                                  (!book.bookCopyId ? "EBOOK" : "PAPER"),
+                              );
+                              return (
+                                <>
+                                  <span
+                                    className={`chip text-[10px] font-semibold border ${
+                                      format.key === "AUDIOBOOK"
+                                        ? "bg-purple-50 text-purple-800 border-purple-200"
+                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                    }`}
+                                  >
+                                    {format.label}
+                                  </span>
+                                  {book.editionId && (
+                                    <Link
+                                      to={format.getConsumptionRoute(
+                                        book.editionId,
+                                      )}
+                                      className={`btn ml-1 px-2 py-0.5 text-[11px] font-semibold ${
+                                        format.key === "AUDIOBOOK"
+                                          ? "bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300"
+                                          : "btn-secondary text-openbook-700"
+                                      }`}
+                                    >
+                                      {format.key === "AUDIOBOOK"
+                                        ? "Listen"
+                                        : "Read eBook"}
+                                    </Link>
+                                  )}
+                                </>
+                              );
+                            })()}
                         </div>
                       </td>
                       <td className="px-4 py-4 text-right tabular-nums text-xs font-semibold text-openbook-800">

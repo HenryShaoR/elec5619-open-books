@@ -6,7 +6,8 @@ import {
   groupPurchasedBooks,
   type PurchaseHistoryGroup,
 } from "../../utils/purchaseHistory";
-import { BookCard, ReadEbookBtn } from "../BookCard.tsx";
+import { BookCard, ConsumeDigitalBookBtn } from "../BookCard.tsx";
+import { BookFormats } from "../../models/BookFormat";
 
 const currency = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -103,7 +104,11 @@ export function OrderCard({
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {visibleBooks.map((book) => {
               const isBorrow = book.transactionMode === "borrow";
-              const isEbook = !book.bookCopyId;
+              const isDigital =
+                !book.bookCopyId || BookFormats.isDigital(book.bookType);
+              const format = BookFormats.from(
+                book.bookType || (!book.bookCopyId ? "EBOOK" : "PAPER"),
+              );
 
               const badge = isBorrow ? (
                 <span className="chip absolute top-2.5 left-2.5 bg-black/60 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
@@ -112,17 +117,26 @@ export function OrderCard({
                     ? "Returned"
                     : "Borrow"}
                 </span>
-              ) : isEbook ? (
-                <span className="chip absolute top-2.5 left-2.5 bg-emerald-700/80 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs">
-                  eBook
+              ) : isDigital ? (
+                <span
+                  className={`chip absolute top-2.5 left-2.5 text-[9px] uppercase tracking-wider text-white backdrop-blur-xs ${
+                    format.key === "AUDIOBOOK"
+                      ? "bg-purple-800/90"
+                      : "bg-emerald-700/80"
+                  }`}
+                >
+                  {format.label}
                 </span>
               ) : null;
 
               const action = renderBookAction ? (
                 renderBookAction(book)
-              ) : isEbook && book.editionId ? (
-                <ReadEbookBtn
+              ) : isDigital && book.editionId ? (
+                <ConsumeDigitalBookBtn
                   editionId={book.editionId}
+                  bookType={
+                    book.bookType || (!book.bookCopyId ? "EBOOK" : undefined)
+                  }
                   title={book.bookTitle}
                 />
               ) : null;

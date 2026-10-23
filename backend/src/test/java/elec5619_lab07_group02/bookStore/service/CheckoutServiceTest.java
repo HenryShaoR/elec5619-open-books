@@ -260,4 +260,92 @@ class CheckoutServiceTest {
 
         verify(orders, never()).saveAndFlush(any());
     }
+
+    @Test
+    void digitalAudiobookCheckoutCalculatesZeroShippingAndSavesDigitalLine() {
+        BookEdition audiobookEdition = new BookEdition("The Hobbit (Audiobook)");
+        ReflectionTestUtils.setField(audiobookEdition, "id", 201L);
+        audiobookEdition.setBookType("AUDIOBOOK");
+        audiobookEdition.setPrice(new BigDecimal("20.00"));
+
+        when(editions.findAllById(List.of(201L))).thenReturn(List.of(audiobookEdition));
+        when(orders.saveAndFlush(any(Orders.class))).thenAnswer(invocation -> {
+            Orders order = invocation.getArgument(0);
+            ReflectionTestUtils.setField(order, "id", 61L);
+            return order;
+        });
+
+        service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(201L, false, 1, "buy", new BigDecimal("20.00"))
+        )), "audiobook-key-1");
+
+        // Subtotal: 20.00 (2000 cents), Shipping: 0.00 (0 cents), Tax: 1.60 (160 cents), Total: 21.60 (2160 cents)
+        verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(61L), org.mockito.ArgumentMatchers.eq("audiobook-key-1"),
+                any(), org.mockito.ArgumentMatchers.eq(2000L), org.mockito.ArgumentMatchers.eq(0L),
+                org.mockito.ArgumentMatchers.eq(160L), org.mockito.ArgumentMatchers.eq(false), any());
+
+        verify(orderDigitalItems).saveAll(savedDigitalItems.capture());
+        List<OrderDigitalItem> digitalSaved = savedDigitalItems.getValue();
+        assertThat(digitalSaved).hasSize(1);
+        assertThat(digitalSaved.get(0).getEdition().getId()).isEqualTo(201L);
+        assertThat(digitalSaved.get(0).getActualPrice()).isEqualByComparingTo("20.00");
+        assertThat(digitalSaved.get(0).getFormat()).isEqualTo("AUDIOBOOK");
+        verify(books, never()).saveAll(any());
+        verify(copies, never()).saveAll(any());
+    }
+
+    @Test
+    void digitalAudiobookDuplicatePurchaseIsBlockedWhenUserAlreadyOwnsLicense() {
+        BookEdition audiobookEdition = new BookEdition("The Hobbit (Audiobook)");
+        ReflectionTestUtils.setField(audiobookEdition, "id", 201L);
+        audiobookEdition.setBookType("AUDIOBOOK");
+        audiobookEdition.setPrice(new BigDecimal("20.00"));
+
+        when(editions.findAllById(List.of(201L))).thenReturn(List.of(audiobookEdition));
+        when(userDigitalLicenses.existsByUserIdAndEditionIdAndStatus(1L, 201L, UserDigitalLicense.STATUS_ACTIVE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(201L, false, 1, "buy", new BigDecimal("20.00"))
+        )), "audiobook-key-dup"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("You already own the Audiobook");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void digitalAudiobookCannotBeBorrowed() {
+        BookEdition audiobookEdition = new BookEdition("The Hobbit (Audiobook)");
+        ReflectionTestUtils.setField(audiobookEdition, "id", 201L);
+        audiobookEdition.setBookType("AUDIOBOOK");
+        audiobookEdition.setPrice(new BigDecimal("20.00"));
+
+        when(editions.findAllById(List.of(201L))).thenReturn(List.of(audiobookEdition));
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(201L, false, 1, "borrow", new BigDecimal("20.00"))
+        )), "audiobook-key-borrow"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Audiobooks cannot be borrowed");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void digitalAudiobookCannotHaveQuantityGreaterThanOne() {
+        BookEdition audiobookEdition = new BookEdition("The Hobbit (Audiobook)");
+        ReflectionTestUtils.setField(audiobookEdition, "id", 201L);
+        audiobookEdition.setBookType("AUDIOBOOK");
+        audiobookEdition.setPrice(new BigDecimal("20.00"));
+
+        when(editions.findAllById(List.of(201L))).thenReturn(List.of(audiobookEdition));
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(201L, false, 2, "buy", new BigDecimal("20.00"))
+        )), "audiobook-key-qty"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("quantity of 1");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
 }

@@ -86,19 +86,20 @@ public class CheckoutService {
 
         for (var item : request.items()) {
             BookEdition ed = editionMap.get(item.editionId());
-            boolean isEbook = "EBOOK".equalsIgnoreCase(ed.getBookType());
-            if (isEbook) {
+            if (ed.isDigital()) {
+                String formatPlural = ed.getFormatPlural();
+                String formatName = ed.getFormatDisplayName();
                 if (!"buy".equals(item.mode())) {
-                    throw new IllegalArgumentException("eBooks cannot be borrowed");
+                    throw new IllegalArgumentException(formatPlural + " cannot be borrowed");
                 }
                 if (item.quantity() != 1) {
-                    throw new IllegalArgumentException("eBooks can only be purchased with a quantity of 1");
+                    throw new IllegalArgumentException(formatPlural + " can only be purchased with a quantity of 1");
                 }
                 if (ed.getPrice() == null || ed.getPrice().compareTo(item.unitPrice()) != 0) {
-                    throw new IllegalArgumentException("Price has changed for eBook: " + ed.getTitle());
+                    throw new IllegalArgumentException("Price has changed for " + formatName + ": " + ed.getTitle());
                 }
                 if (userDigitalLicenses != null && userDigitalLicenses.existsByUserIdAndEditionIdAndStatus(buyerId, ed.getId(), UserDigitalLicense.STATUS_ACTIVE)) {
-                    throw new IllegalArgumentException("You already own the eBook: " + ed.getTitle());
+                    throw new IllegalArgumentException("You already own the " + formatName + ": " + ed.getTitle());
                 }
                 digitalItems.add(item);
             } else {
@@ -170,7 +171,8 @@ public class CheckoutService {
             var digitalLines = new ArrayList<OrderDigitalItem>();
             for (var item : digitalItems) {
                 BookEdition ed = editionMap.get(item.editionId());
-                digitalLines.add(new OrderDigitalItem(order, ed, ed.getPrice(), ed.getBookType()));
+                String format = ed.isAudiobook() ? UserDigitalLicense.FORMAT_AUDIOBOOK : UserDigitalLicense.FORMAT_EBOOK;
+                digitalLines.add(new OrderDigitalItem(order, ed, ed.getPrice(), format));
             }
             orderDigitalItems.saveAll(digitalLines);
         }

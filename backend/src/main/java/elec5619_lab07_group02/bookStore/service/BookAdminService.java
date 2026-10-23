@@ -451,7 +451,7 @@ public class BookAdminService {
 		} catch (DataIntegrityViolationException e) {
 			throw BookAdminException.stillHasCopies();
 		}
-		if (("EBOOK".equalsIgnoreCase(edition.getBookType()) || "AUDIOBOOK".equalsIgnoreCase(edition.getBookType())) && edition.getUrl() != null) {
+		if (edition.isDigital() && edition.getUrl() != null) {
 			String key = edition.getUrl();
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
@@ -504,11 +504,8 @@ public class BookAdminService {
 	}
 
 	private static void validateNotDigital(BookEdition edition) {
-		if ("AUDIOBOOK".equalsIgnoreCase(edition.getBookType())) {
-			throw BookAdminException.badRequest("Audiobooks do not have physical copies.");
-		}
-		if ("EBOOK".equalsIgnoreCase(edition.getBookType())) {
-			throw BookAdminException.badRequest("eBooks do not have physical copies.");
+		if (edition.isDigital()) {
+			throw BookAdminException.badRequest(edition.getFormatPlural() + " do not have physical copies.");
 		}
 	}
 

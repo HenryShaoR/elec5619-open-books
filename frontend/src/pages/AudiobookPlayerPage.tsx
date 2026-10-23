@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Headphones, Play, Pause, RotateCcw, RotateCw, Volume2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Headphones,
+  Play,
+  Pause,
+  RotateCcw,
+  RotateCw,
+  Volume2,
+} from "lucide-react";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { checkDigitalBookEntitlement } from "../api/digitalBooks";
 import { useAuth } from "../hooks/useAuth";
@@ -184,7 +192,8 @@ export default function AudiobookPlayerPage() {
 
       {/* Footer info */}
       <footer className="px-6 py-4 text-center text-xs text-white/40 border-t border-white/10">
-        Audiobook streaming engine and playback position sync will connect to backend storage in Phase 5.
+        Audiobook streaming engine and playback position sync will connect to
+        backend storage in Phase 5.
       </footer>
     </div>
   );
