@@ -31,33 +31,53 @@ export interface EbookUploadPayload {
   buyPrice: number | null;
 }
 
+export interface PresignedUploadResponse {
+  uploadUrl: string;
+  storageKey: string;
+  expiresInSeconds: number;
+}
+
 export async function uploadEbook(
   book: EbookUploadPayload,
   epub: File,
 ): Promise<BookResponse> {
-  const form = new FormData();
-  form.append(
-    "book",
-    new Blob([JSON.stringify(book)], { type: "application/json" }),
+  // Step 1: Request presigned upload URL from backend
+  const presignRes = await send<PresignedUploadResponse>(
+    "POST",
+    "/api/admin/books/digital/upload-url",
+    {
+      assetType: "EBOOK",
+      filename: epub.name,
+      contentType: epub.type || "application/epub+zip",
+    },
   );
-  form.append("epub", epub);
-  let response: Response;
+
+  // Step 2: Upload directly to S3 via PUT (zero server bandwidth)
+  let uploadRes: Response;
   try {
-    response = await fetch("/api/admin/books/ebook", {
-      method: "POST",
-      credentials: "include",
-      body: form,
+    uploadRes = await fetch(presignRes.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": epub.type || "application/epub+zip",
+      },
+      body: epub,
     });
   } catch {
-    throw new ApiError(0, "Can't reach the server. Is the backend running?");
+    throw new ApiError(0, "Failed to upload eBook to cloud storage.");
   }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok)
+
+  if (!uploadRes.ok) {
     throw new ApiError(
-      response.status,
-      payload?.message ?? "Could not upload eBook.",
+      uploadRes.status,
+      "Failed to upload eBook file to object storage.",
     );
-  return payload as BookResponse;
+  }
+
+  // Step 3: Register digital edition metadata with backend
+  return await send<BookResponse>("POST", "/api/admin/books/digital", {
+    ...book,
+    storageKey: presignRes.storageKey,
+  });
 }
 
 export async function checkEbookEntitlement(

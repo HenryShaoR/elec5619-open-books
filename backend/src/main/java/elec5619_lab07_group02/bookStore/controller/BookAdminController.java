@@ -26,11 +26,13 @@ import elec5619_lab07_group02.bookStore.dto.request.BatchDeleteCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
 import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
+import elec5619_lab07_group02.bookStore.dto.request.PresignedUploadRequest;
 import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
 import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PresignedUploadResponse;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.security.AdminAccess;
@@ -111,12 +113,20 @@ public class BookAdminController {
 				.body(BookResponse.from(bookAdminService.add(book, admin)));
 	}
 
-	@PostMapping(path = "/ebook", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PostMapping("/digital/upload-url")
+	public ResponseEntity<PresignedUploadResponse> createPresignedUpload(
+			@Valid @RequestBody PresignedUploadRequest presignedRequest,
+			HttpServletRequest request) {
+		elec5619_lab07_group02.bookStore.model.User admin = adminAccess.require(request);
+		return ResponseEntity.ok(bookAdminService.createPresignedUpload(presignedRequest, admin));
+	}
+
+	@PostMapping("/digital")
 	public ResponseEntity<BookResponse> addDigital(
-			@Valid @RequestPart("book") DigitalBookUploadRequest book,
-			@RequestPart("epub") MultipartFile epub, HttpServletRequest request) {
+			@Valid @RequestBody DigitalBookUploadRequest book,
+			HttpServletRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.body(BookResponse.from(bookAdminService.addDigital(book, epub, adminAccess.require(request))));
+				.body(BookResponse.from(bookAdminService.addDigital(book, adminAccess.require(request))));
 	}
 
 	@PutMapping("/{id}")

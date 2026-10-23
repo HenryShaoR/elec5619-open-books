@@ -1,5 +1,7 @@
 package elec5619_lab07_group02.bookStore.controller;
 
+import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +76,7 @@ public class DigitalBookController {
     }
 
     @GetMapping("/{editionId}/content")
-    public ResponseEntity<byte[]> getEbookContent(
+    public ResponseEntity<Void> getEbookContent(
             @PathVariable Long editionId,
             HttpServletRequest request) {
         Long userId = (Long) request.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
@@ -98,22 +100,16 @@ public class DigitalBookController {
             return ResponseEntity.notFound().build();
         }
 
-        Optional<S3StorageService.StoredObject> stored = s3StorageService.getObject(edition.getUrl());
-        if (stored.isEmpty()) {
+        Optional<String> presignedUrl = s3StorageService.generatePresignedGetUrl(
+                edition.getUrl(), Duration.ofMinutes(15), "book.epub");
+        if (presignedUrl.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
-        byte[] bytes = stored.get().bytes();
-        String contentType = stored.get().contentType();
-        if (contentType == null || contentType.isBlank() || "image/jpeg".equalsIgnoreCase(contentType)) {
-            contentType = "application/epub+zip";
-        }
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, contentType)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"book.epub\"")
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
-                .body(bytes);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(presignedUrl.get()))
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-cache, no-store, must-revalidate")
+                .build();
     }
 
     @GetMapping("/{editionId}/progress")

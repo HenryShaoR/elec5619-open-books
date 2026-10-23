@@ -18,10 +18,17 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 /**
  * Service for storing and retrieving book cover images to/from Cloudflare R2 / AWS S3.
@@ -34,6 +41,7 @@ public class S3StorageService {
 	private final String bucketName;
 	private final String publicUrlBase;
 	private final S3Client s3Client;
+	private final S3Presigner s3Presigner;
 	private final RestClient httpClient;
 
 	public S3StorageService(
@@ -63,13 +71,24 @@ public class S3StorageService {
 								.build());
 
 				this.s3Client = builder.build();
-				log.info("Initialized S3/R2 storage client for bucket '{}' at endpoint '{}'", bucketName, endpointUrl);
+
+				this.s3Presigner = S3Presigner.builder()
+						.credentialsProvider(StaticCredentialsProvider.create(
+								AwsBasicCredentials.create(accessKeyId, secretAccessKey)))
+						.region(s3Region)
+						.endpointOverride(URI.create(endpointUrl))
+						.serviceConfiguration(S3Configuration.builder()
+								.pathStyleAccessEnabled(true)
+								.build())
+						.build();
+				log.info("Initialized S3/R2 storage client and presigner for bucket '{}' at endpoint '{}'", bucketName, endpointUrl);
 			} catch (Exception e) {
 				log.error("Failed to initialize S3 client: {}", e.getMessage(), e);
 				throw new IllegalStateException("Could not configure S3 storage client", e);
 			}
 		} else {
 			this.s3Client = null;
+			this.s3Presigner = null;
 			log.warn("S3 credentials not fully configured; cloud image storage is disabled.");
 		}
 
@@ -187,6 +206,86 @@ public class S3StorageService {
 	public void deletePrivateObject(String key) {
 		if (isConfigured() && key != null) {
 			s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(key).build());
+		}
+	}
+
+	/**
+	 * Checks if an object exists in S3 using a lightweight HEAD request.
+	 */
+	public boolean doesObjectExist(String key) {
+		if (!isConfigured() || key == null || key.isBlank()) {
+			return false;
+		}
+		try {
+			s3Client.headObject(HeadObjectRequest.builder().bucket(bucketName).key(key).build());
+			return true;
+		} catch (NoSuchKeyException e) {
+			return false;
+		} catch (Exception e) {
+			log.warn("Failed to check if object exists for key '{}': {}", key, e.getMessage());
+			return false;
+		}
+	}
+
+	/**
+	 * Generates a time-limited Presigned GET URL for downloading private assets (e.g. ebooks, audiobooks, covers).
+	 */
+	public Optional<String> generatePresignedGetUrl(String key, Duration duration, String dispositionFilename) {
+		if (!isConfigured() || s3Presigner == null || key == null || key.isBlank()) {
+			return Optional.empty();
+		}
+
+		String targetKey = (key.startsWith("covers/") || key.startsWith("ebooks/") || key.startsWith("audiobooks/"))
+				? key
+				: "covers/" + key;
+
+		try {
+			GetObjectRequest.Builder reqBuilder = GetObjectRequest.builder()
+					.bucket(bucketName)
+					.key(targetKey);
+
+			if (dispositionFilename != null && !dispositionFilename.isBlank()) {
+				reqBuilder.responseContentDisposition("inline; filename=\"" + dispositionFilename + "\"");
+			}
+
+			GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+					.signatureDuration(duration != null ? duration : Duration.ofMinutes(15))
+					.getObjectRequest(reqBuilder.build())
+					.build();
+
+			PresignedGetObjectRequest presigned = s3Presigner.presignGetObject(presignRequest);
+			return Optional.of(presigned.url().toString());
+		} catch (Exception e) {
+			log.warn("Failed to generate presigned GET url for key '{}': {}", key, e.getMessage());
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * Generates a time-limited Presigned PUT URL allowing clients (browsers) to upload directly to S3.
+	 */
+	public Optional<String> generatePresignedPutUrl(String key, String contentType, Duration duration) {
+		if (!isConfigured() || s3Presigner == null || key == null || key.isBlank()) {
+			return Optional.empty();
+		}
+
+		try {
+			PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+					.bucket(bucketName)
+					.key(key)
+					.contentType(contentType != null && !contentType.isBlank() ? contentType : "application/octet-stream")
+					.build();
+
+			PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
+					.signatureDuration(duration != null ? duration : Duration.ofMinutes(15))
+					.putObjectRequest(putObjectRequest)
+					.build();
+
+			PresignedPutObjectRequest presigned = s3Presigner.presignPutObject(presignRequest);
+			return Optional.of(presigned.url().toString());
+		} catch (Exception e) {
+			log.warn("Failed to generate presigned PUT url for key '{}': {}", key, e.getMessage());
+			return Optional.empty();
 		}
 	}
 

@@ -6,7 +6,11 @@ eBooks are ordinary `book_edition` records with `book_type = EBOOK`. The existin
 
 The single admin Add Book page selects Paper Book or eBook above the common ISBN search and metadata form. The eBook selection shows only buy price and EPUB upload in place of physical inventory and borrowing controls. `GET /api/admin/books/external/isbn/{isbn}` retrieves normal metadata and `GET /api/admin/books/external/format/{isbn}` classifies a known format as `PAPER`, `EBOOK`, or `UNKNOWN`. A recognized paper ISBN is rejected for an eBook; a recognized eBook ISBN is rejected for paper upload. `UNKNOWN` needs manual confirmation.
 
-`POST /api/admin/books/ebook` accepts multipart `book` JSON and an `epub` file. It validates ISBN-13, a nonnegative buy price, format, file size, and EPUB structure. The file is stored privately through the existing `S3StorageService`, using the project's `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_BUCKET_NAME`, and `S3_ENDPOINT_URL` environment variables. Keep credentials in the local environment; do not commit them.
+Direct-to-S3 Presigned Upload Architecture:
+1. `POST /api/admin/books/digital/upload-url` takes `assetType` (e.g. `EBOOK` or `AUDIOBOOK`), `filename`, and `contentType`, returning a time-limited presigned S3 PUT URL and reserved `storageKey`.
+2. The client browser uploads the binary stream directly to S3/Cloudflare R2 via HTTP `PUT`, bypassing backend server bandwidth and memory buffering.
+3. `POST /api/admin/books/digital` accepts metadata along with the confirmed `storageKey`, verifies the object in S3, and commits the `BookEdition(bookType = "EBOOK", url = storageKey)`.
+4. Authorized digital downloads (`GET /api/ebooks/{editionId}/content`) verify active ownership/session and redirect (`302 Found`) directly to a time-limited presigned S3 GET URL.
 
 ## Storefront and remaining order work
 

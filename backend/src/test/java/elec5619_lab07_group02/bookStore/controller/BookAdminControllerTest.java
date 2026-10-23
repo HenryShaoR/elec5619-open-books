@@ -22,12 +22,16 @@ import org.springframework.test.util.ReflectionTestUtils;
 import elec5619_lab07_group02.bookStore.dto.request.BatchDeleteCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.request.DigitalBookUploadRequest;
+import elec5619_lab07_group02.bookStore.dto.request.PresignedUploadRequest;
 import elec5619_lab07_group02.bookStore.dto.request.UpdateCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.response.AdminCopyResponse;
 import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.dto.response.BookResponse;
 import elec5619_lab07_group02.bookStore.dto.response.PageResponse;
+import elec5619_lab07_group02.bookStore.dto.response.PresignedUploadResponse;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.model.DigitalAssetType;
 import elec5619_lab07_group02.bookStore.provider.BookProviderClient;
 import elec5619_lab07_group02.bookStore.security.AdminAccess;
 import elec5619_lab07_group02.bookStore.service.BookAdminService;
@@ -210,5 +214,42 @@ class BookAdminControllerTest {
 		verify(adminAccess).require(request);
 		verify(bookAdminService).batchDeleteCopies(10L, List.of(1L, 2L));
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+	}
+
+	@Test
+	void createPresignedUploadReturnsUploadUrl() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+
+		PresignedUploadRequest req = new PresignedUploadRequest(DigitalAssetType.EBOOK, "book.epub", "application/epub+zip");
+		PresignedUploadResponse res = new PresignedUploadResponse("https://s3.example.com/upload", "ebooks/uuid.epub", 900L);
+		when(bookAdminService.createPresignedUpload(req, admin)).thenReturn(res);
+
+		ResponseEntity<PresignedUploadResponse> response = controller.createPresignedUpload(req, request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().uploadUrl()).isEqualTo("https://s3.example.com/upload");
+		assertThat(response.getBody().storageKey()).isEqualTo("ebooks/uuid.epub");
+	}
+
+	@Test
+	void addDigitalCreatesEdition() {
+		elec5619_lab07_group02.bookStore.model.User admin =
+				new elec5619_lab07_group02.bookStore.model.User("admin@test.com", "hash", "salt", "Admin");
+		when(adminAccess.require(request)).thenReturn(admin);
+
+		DigitalBookUploadRequest req = new DigitalBookUploadRequest("Dune", List.of("Frank Herbert"), "9780441172719",
+				896, "Sci-Fi", "", "1965", "Chilton", new BigDecimal("15.00"), "ebooks/dune.epub");
+		BookEdition created = new BookEdition("Dune");
+		ReflectionTestUtils.setField(created, "id", 2L);
+		when(bookAdminService.addDigital(req, admin)).thenReturn(created);
+
+		ResponseEntity<BookResponse> response = controller.addDigital(req, request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().title()).isEqualTo("Dune");
 	}
 }

@@ -348,7 +348,7 @@ Retrieves a book cover image stored in Cloudflare R2 / AWS S3 with HTTP caching 
 - `Cache-Control`: `public, max-age=86400` (Cached by browser/CDN for 24 hours)
 
 #### Responses
-- **`200 OK`**: Raw image bytes stream.
+- **`302 Found`**: Redirects (`Location: <presigned S3 URL>`) directly to Cloudflare R2 / AWS S3, offloading server bandwidth.
 - **`404 Not Found`**: Cover image not found in storage.
 
 ---
@@ -516,6 +516,53 @@ Adds a new book edition or reuses an existing edition matching the provided ISBN
 - **`201 Created`**: Returns created/updated `BookResponse`.
 - **`400 Bad Request`**: Validation error.
 - **`401 Unauthorized`**: Unauthenticated.
+- **`403 Forbidden`**: Admin access required.
+
+---
+
+### POST `/api/admin/books/digital/upload-url`
+Generates a time-limited presigned S3 PUT URL for uploading digital media (eBook EPUB, Audiobook MP3/M4B, etc.) directly from the browser to cloud storage.
+
+- **Auth Required**: Yes (`ADMIN` role)
+- **Content-Type**: `application/json`
+
+#### Request Body
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `assetType` | String | Yes | `EBOOK`, `AUDIOBOOK`, or `COVER` |
+| `filename` | String | Optional | Source file name with extension (e.g. `book.epub`) |
+| `contentType` | String | Optional | MIME type (e.g. `application/epub+zip`) |
+
+#### Responses
+- **`200 OK`**: `{ "uploadUrl": "https://...", "storageKey": "ebooks/uuid.epub", "expiresInSeconds": 900 }`
+- **`400 Bad Request`**: Missing asset type or storage unavailable.
+- **`403 Forbidden`**: Admin access required.
+
+---
+
+### POST `/api/admin/books/digital`
+Creates a new digital edition referencing a file pre-uploaded to object storage via presigned PUT.
+
+- **Auth Required**: Yes (`ADMIN` role)
+- **Content-Type**: `application/json`
+
+#### Request Body
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `title` | String | Yes | Book title |
+| `authors` | Array<String> | Optional | Authors |
+| `isbn13` | String | Yes | Valid ISBN-13 |
+| `buyPrice` | Decimal | Yes | Purchase price |
+| `storageKey` | String | Yes | S3 key (e.g. `ebooks/uuid.epub`) verified to exist in bucket |
+| `pageNumber` | Integer | Optional | Pages |
+| `description` | String | Optional | Synopsis |
+| `coverImage` | String | Optional | Cover image URL/path |
+| `publishYear` | String | Optional | Publish year |
+| `publisher` | String | Optional | Publisher |
+
+#### Responses
+- **`201 Created`**: Returns `BookResponse`.
+- **`400 Bad Request`**: Invalid format, storage key not found, or ISBN already exists.
 - **`403 Forbidden`**: Admin access required.
 
 ---

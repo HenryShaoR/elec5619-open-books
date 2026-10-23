@@ -7,6 +7,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,9 +20,16 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 class S3StorageServiceTest {
 
@@ -28,6 +37,7 @@ class S3StorageServiceTest {
 	private S3StorageService serviceWithPublicBase;
 	private S3StorageService configuredService;
 	private S3Client mockS3Client;
+	private S3Presigner mockS3Presigner;
 
 	@BeforeEach
 	void setUp() {
@@ -36,7 +46,9 @@ class S3StorageServiceTest {
 		
 		configuredService = new S3StorageService("", "", "us-east-1", "open-book", "", null);
 		mockS3Client = mock(S3Client.class);
+		mockS3Presigner = mock(S3Presigner.class);
 		ReflectionTestUtils.setField(configuredService, "s3Client", mockS3Client);
+		ReflectionTestUtils.setField(configuredService, "s3Presigner", mockS3Presigner);
 	}
 
 	@Test
@@ -186,5 +198,60 @@ class S3StorageServiceTest {
 	void constructorThrowsWhenInvalidEndpointUrl() {
 		assertThatThrownBy(() -> new S3StorageService("key", "secret", "auto", "bucket", ":::invalid-url:::", ""))
 				.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void doesObjectExistReturnsTrueWhenPresent() {
+		when(mockS3Client.headObject(any(HeadObjectRequest.class)))
+				.thenReturn(HeadObjectResponse.builder().build());
+
+		assertThat(configuredService.doesObjectExist("ebooks/test.epub")).isTrue();
+	}
+
+	@Test
+	void doesObjectExistReturnsFalseWhenNoSuchKey() {
+		when(mockS3Client.headObject(any(HeadObjectRequest.class)))
+				.thenThrow(NoSuchKeyException.builder().message("not found").build());
+
+		assertThat(configuredService.doesObjectExist("ebooks/missing.epub")).isFalse();
+	}
+
+	@Test
+	void doesObjectExistReturnsFalseWhenUnconfigured() {
+		assertThat(unconfiguredService.doesObjectExist("ebooks/test.epub")).isFalse();
+	}
+
+	@Test
+	void generatePresignedGetUrlReturnsUrlWhenConfigured() throws Exception {
+		PresignedGetObjectRequest presigned = mock(PresignedGetObjectRequest.class);
+		when(presigned.url()).thenReturn(URI.create("https://s3.example.com/bucket/covers/test.jpg?sig=abc").toURL());
+		when(mockS3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenReturn(presigned);
+
+		Optional<String> result = configuredService.generatePresignedGetUrl("covers/test.jpg", Duration.ofMinutes(15), "test.jpg");
+
+		assertThat(result).contains("https://s3.example.com/bucket/covers/test.jpg?sig=abc");
+	}
+
+	@Test
+	void generatePresignedGetUrlReturnsEmptyWhenUnconfigured() {
+		Optional<String> result = unconfiguredService.generatePresignedGetUrl("covers/test.jpg", Duration.ofMinutes(15), null);
+		assertThat(result).isEmpty();
+	}
+
+	@Test
+	void generatePresignedPutUrlReturnsUrlWhenConfigured() throws Exception {
+		PresignedPutObjectRequest presigned = mock(PresignedPutObjectRequest.class);
+		when(presigned.url()).thenReturn(URI.create("https://s3.example.com/bucket/ebooks/new.epub?sig=xyz").toURL());
+		when(mockS3Presigner.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(presigned);
+
+		Optional<String> result = configuredService.generatePresignedPutUrl("ebooks/new.epub", "application/epub+zip", Duration.ofMinutes(15));
+
+		assertThat(result).contains("https://s3.example.com/bucket/ebooks/new.epub?sig=xyz");
+	}
+
+	@Test
+	void generatePresignedPutUrlReturnsEmptyWhenUnconfigured() {
+		Optional<String> result = unconfiguredService.generatePresignedPutUrl("ebooks/new.epub", "application/epub+zip", Duration.ofMinutes(15));
+		assertThat(result).isEmpty();
 	}
 }

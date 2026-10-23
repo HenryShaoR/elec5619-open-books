@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Metadata submitted with an EPUB; the edition remains a normal book row. */
+/** Metadata submitted for digital edition creation after direct-to-S3 upload. */
 public record DigitalBookUploadRequest(
         @NotBlank @Size(max = 200) String title,
         List<String> authors,
@@ -18,4 +18,5 @@ public record DigitalBookUploadRequest(
         String coverImage,
         String publishYear,
         String publisher,
-        @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal buyPrice) {}
+        @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal buyPrice,
+        @NotBlank String storageKey) {}
