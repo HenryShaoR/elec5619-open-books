@@ -8,6 +8,7 @@ import { BackButton } from "../components/BackButton";
 import { fetchBooksPage, type BookResponse } from "../api/books";
 import { useAuth } from "../hooks/useAuth";
 import { BookFormats, type FormatFilterKey } from "../models/BookFormat";
+import TabSelector from "../components/TabSelector";
 
 export default function BookshelfPage() {
   const { user } = useAuth();
@@ -117,34 +118,15 @@ export default function BookshelfPage() {
               All books you have purchased or borrowed from OpenBooks.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
-              {totalElements} {totalElements === 1 ? "book" : "books"}
-            </span>
-          </div>
         </div>
 
         {/* Format Filter Tabs */}
-        <div className="mt-6 flex flex-wrap gap-2">
-          {BookFormats.getFilterOptions().map((opt) => {
-            const active = formatFilter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => handleFormatChange(opt.value)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? opt.value === "audiobook"
-                      ? "bg-purple-700 text-white shadow-xs"
-                      : "bg-openbook-900 text-white shadow-xs"
-                    : "border border-openbook-line bg-paper-100/80 text-openbook-700 hover:bg-paper-200"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+        <div className="mt-4">
+          <TabSelector
+            options={BookFormats.getFilterOptions()}
+            value={formatFilter}
+            setValue={handleFormatChange}
+          />
         </div>
       </div>
 
