@@ -13,7 +13,9 @@ import {
   SquarePen,
   Trash2,
   X,
+  ScanBarcode,
 } from "lucide-react";
+import { BarcodeScannerModal } from "../../components/common/BarcodeScannerModal";
 
 const PAGE_SIZE = 50;
 
@@ -30,6 +32,7 @@ export function BooksPanel() {
   const [bookToDelete, setBookToDelete] = useState<BookResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +63,14 @@ export function BooksPanel() {
     setLoading(true);
     setPage(0);
     setSearchQuery(searchInput.trim());
+  };
+
+  const handleBarcodeScan = (scannedIsbn: string) => {
+    setSearchInput(scannedIsbn);
+    setError("");
+    setLoading(true);
+    setPage(0);
+    setSearchQuery(scannedIsbn.trim());
   };
 
   const handleClearSearch = () => {
@@ -143,23 +154,41 @@ export function BooksPanel() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by Title or ISBN-13…"
-                className="field-input py-2 pl-10 pr-9"
+                className={`field-input py-2 pl-10 ${searchInput ? "pr-16" : "pr-9"}`}
               />
-              {searchInput && (
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    aria-label="Clear search"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-openbook-400 transition hover:bg-openbook-50 hover:text-openbook-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleClearSearch}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-openbook-400 transition hover:bg-openbook-50 hover:text-openbook-700"
+                  onClick={() => setIsScannerOpen(true)}
+                  title="Scan book barcode"
+                  aria-label="Scan book barcode"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-openbook-400 transition hover:bg-openbook-50 hover:text-openbook-700 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <ScanBarcode className="h-3.5 w-3.5" />
                 </button>
-              )}
+              </div>
             </div>
             <button type="submit" className="btn btn-primary py-2">
               Search
             </button>
           </form>
+          <BarcodeScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onScan={handleBarcodeScan}
+            title="Scan Book Barcode"
+            description="Scan an ISBN barcode to filter registered books."
+          />
         </div>
 
         {error && (

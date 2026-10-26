@@ -34,6 +34,13 @@ export function isValidIsbn13(raw: string | null | undefined): boolean {
 }
 
 /**
+ * Checks whether an input string is a valid ISBN-10 or ISBN-13.
+ */
+export function isValidIsbn(raw: string | null | undefined): boolean {
+  return isValidIsbn13(raw) || isValidIsbn10(raw);
+}
+
+/**
  * Converts a 10-digit ISBN into a 13-digit ISBN with "978" prefix and recalculated checksum.
  */
 export function isbn10ToIsbn13(rawIsbn10: string): string {
