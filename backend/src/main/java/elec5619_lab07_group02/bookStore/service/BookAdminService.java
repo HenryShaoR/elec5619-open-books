@@ -1,9 +1,9 @@
 package elec5619_lab07_group02.bookStore.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.io.IOException;
 import java.util.Locale;
 
 import org.slf4j.Logger;
@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
 
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
 import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
@@ -54,6 +53,7 @@ public class BookAdminService {
 	private final UserRepository users;
 	private final BookFormatService formats;
 	private final elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService;
+	private final BookCoverStorageService coverStorageService;
 
 	@org.springframework.beans.factory.annotation.Autowired
 	public BookAdminService(
@@ -64,7 +64,8 @@ public class BookAdminService {
 			S3StorageService s3StorageService,
 			UserRepository users,
 			BookFormatService formats,
-			elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService) {
+			elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService,
+			BookCoverStorageService coverStorageService) {
 		this.editions = editions;
 		this.bookCopyService = bookCopyService;
 		this.authorService = authorService;
@@ -73,6 +74,7 @@ public class BookAdminService {
 		this.users = users;
 		this.formats = formats;
 		this.aiEnrichmentService = aiEnrichmentService;
+		this.coverStorageService = coverStorageService;
 	}
 
 	public BookAdminService(
@@ -83,7 +85,7 @@ public class BookAdminService {
 			S3StorageService s3StorageService,
 			UserRepository users,
 			BookFormatService formats) {
-		this(editions, bookCopyService, authorService, bookProviderClient, s3StorageService, users, formats, null);
+		this(editions, bookCopyService, authorService, bookProviderClient, s3StorageService, users, formats, null, null);
 	}
 
 	@Transactional(readOnly = true)
@@ -111,7 +113,7 @@ public class BookAdminService {
 		String extension = assetType.getDefaultExtension();
 		if (request.filename() != null && request.filename().lastIndexOf('.') != -1) {
 			String ext = request.filename().substring(request.filename().lastIndexOf('.')).toLowerCase(Locale.ROOT);
-			if (ext.equals(".epub") || ext.equals(".mp3") || ext.equals(".m4b") || ext.equals(".jpg") || ext.equals(".jpeg") || ext.equals(".png")) {
+			if (ext.equals(".epub") || ext.equals(".mp3") || ext.equals(".m4b") || ext.equals(".jpg") || ext.equals(".jpeg") || ext.equals(".png") || ext.equals(".webp")) {
 				extension = ext;
 			}
 		}
@@ -125,7 +127,8 @@ public class BookAdminService {
 		String uploadUrl = s3StorageService.generatePresignedPutUrl(key, contentType, duration)
 				.orElseThrow(BookAdminException::storageUnavailable);
 
-		return new PresignedUploadResponse(uploadUrl, key, duration.toSeconds());
+		String publicUrl = assetType == DigitalAssetType.COVER ? s3StorageService.getPublicOrProxyUrl(key) : null;
+		return new PresignedUploadResponse(uploadUrl, key, publicUrl, duration.toSeconds());
 	}
 
 	/** Adds a digital asset (e.g. EPUB or Audiobook MP3/M4A/M4B) as an ordinary edition with book_type=EBOOK or AUDIOBOOK and a private S3 url key. */
@@ -316,11 +319,6 @@ public class BookAdminService {
 			validateNotDigital(edition);
 		} else {
 			String rawCover = blankToNull(request.coverImage());
-			String storedCover = rawCover;
-			if (rawCover != null && s3StorageService.isConfigured()) {
-				String fileId = isbn13 != null ? isbn13 : "book_" + System.currentTimeMillis();
-				storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
-			}
 
 			String title = request.title().trim();
 			if (title.length() > 200) {
@@ -343,7 +341,7 @@ public class BookAdminService {
 			edition.setBookType(bookType);
 			edition.setPageNumber(pageNumber);
 			edition.setDescription(blankToNull(request.description()));
-			edition.setCoverImage(storedCover);
+			edition.setCoverImage(rawCover);
 			edition.setAuthors(authorService.resolveAuthors(request.authors()));
 
 			String publishYear = blankToNull(request.publishYear());
@@ -383,6 +381,7 @@ public class BookAdminService {
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);
 			log.info("Added edition {} — {}", saved.getId(), saved.getTitle());
+			triggerBackgroundCoverStorageIfAppropriate(saved);
 			triggerAiEnrichmentIfAppropriate(saved);
 			return saved;
 		} catch (DataIntegrityViolationException e) {
@@ -419,10 +418,9 @@ public class BookAdminService {
 		}
 
 		String rawCover = blankToNull(request.coverImage());
-		String storedCover = rawCover;
-		if (rawCover != null && s3StorageService.isConfigured() && !rawCover.equals(edition.getCoverImage())) {
-			String fileId = edition.getIsbn13() != null ? edition.getIsbn13() : "book_" + System.currentTimeMillis();
-			storedCover = s3StorageService.uploadImageFromUrl(rawCover, fileId);
+		boolean coverChanged = !Objects.equals(rawCover, edition.getCoverImage());
+		if (coverChanged) {
+			edition.setCoverImage(rawCover);
 		}
 
 		Integer pageNumber = request.pageNumber();
@@ -434,9 +432,6 @@ public class BookAdminService {
 		edition.setPrice(request.price());
 		edition.setPageNumber(pageNumber);
 		edition.setDescription(blankToNull(request.description()));
-		if (storedCover != null || request.coverImage() != null) {
-			edition.setCoverImage(storedCover);
-		}
 		if (request.authors() != null) {
 			edition.setAuthors(authorService.resolveAuthors(request.authors()));
 		}
@@ -472,6 +467,9 @@ public class BookAdminService {
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);
 			log.info("Updated edition {} — {}", saved.getId(), saved.getTitle());
+			if (coverChanged) {
+				triggerBackgroundCoverStorageIfAppropriate(saved);
+			}
 			triggerAiEnrichmentIfAppropriate(saved);
 			return saved;
 		} catch (DataIntegrityViolationException e) {
@@ -587,6 +585,28 @@ public class BookAdminService {
 			});
 		} else {
 			aiEnrichmentService.enrichBookInBackground(editionId);
+		}
+	}
+
+	private void triggerBackgroundCoverStorageIfAppropriate(BookEdition edition) {
+		if (coverStorageService == null || edition == null || edition.getId() == null) {
+			return;
+		}
+		String cover = edition.getCoverImage();
+		if (cover == null || cover.isBlank() || s3StorageService == null || !s3StorageService.isConfigured() || s3StorageService.isInternalOrPublicUrl(cover)) {
+			return;
+		}
+		Long editionId = edition.getId();
+		String isbn13 = edition.getIsbn13();
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					coverStorageService.storeExternalCoverAsync(editionId, cover, isbn13);
+				}
+			});
+		} else {
+			coverStorageService.storeExternalCoverAsync(editionId, cover, isbn13);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import {
@@ -6,6 +6,7 @@ import {
   getBook,
   updateBook,
   searchExternalBooks,
+  createPresignedUpload,
   type BookCandidate,
   type BookPayload,
 } from "../../api/admin";
@@ -18,7 +19,6 @@ import {
   Lock,
   Plus,
   Search,
-  Sparkles,
   Trash,
   X,
 } from "lucide-react";
@@ -102,6 +102,44 @@ export default function AddBookPage() {
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
+  // Cover image upload & preview state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string>("");
+
+  function handleImageFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!validTypes.includes(file.type)) {
+      setFormError("Please select a valid image file (JPEG, PNG, or WebP).");
+      return;
+    }
+
+    const maxSizeBytes = 5 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      setFormError("Cover image must be 5 MB or smaller.");
+      return;
+    }
+
+    setFormError("");
+    setCoverFile(file);
+    const objectUrl = URL.createObjectURL(file);
+    setCoverPreview(objectUrl);
+    setForm((prev) => ({ ...prev, coverImage: objectUrl }));
+  }
+
+  function handleRemoveCover(e: React.MouseEvent) {
+    e.stopPropagation();
+    setCoverFile(null);
+    setCoverPreview("");
+    setForm((prev) => ({ ...prev, coverImage: "" }));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   const isEbook = form.bookType === "EBOOK";
   const isAudiobook = form.bookType === "AUDIOBOOK";
   const isDigital = isEbook || isAudiobook;
@@ -177,6 +215,8 @@ export default function AddBookPage() {
           copies: [],
           tags: book.tags || [],
         });
+        setCoverPreview(book.coverImage || "");
+        setCoverFile(null);
         if (
           (book.bookType === "EBOOK" || book.bookType === "AUDIOBOOK") &&
           book.price != null
@@ -282,6 +322,8 @@ export default function AddBookPage() {
       copies: [],
       tags: candidate.tags || [],
     });
+    setCoverPreview(candidate.coverImage || "");
+    setCoverFile(null);
     setFormError("");
 
     // Smoothly scroll to the form section
@@ -302,6 +344,11 @@ export default function AddBookPage() {
     setSearchQuery("");
     setDigitalFile(null);
     setDigitalPrice("");
+    setCoverFile(null);
+    setCoverPreview("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setFormError("");
     setDetectedFormat("UNKNOWN");
     setFormatUnknown(false);
@@ -349,6 +396,11 @@ export default function AddBookPage() {
     setSelectedCandidate(manualCandidate);
     setDetectedFormat("UNKNOWN");
     setFormatUnknown(true);
+    setCoverFile(null);
+    setCoverPreview("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setForm({
       ...EMPTY_FORM,
       isbn13: isbn13Val,
@@ -440,6 +492,42 @@ export default function AddBookPage() {
       .filter(Boolean);
 
     try {
+      let finalCoverImage = form.coverImage ? form.coverImage.trim() : "";
+      if (coverFile) {
+        try {
+          const presignRes = await createPresignedUpload(
+            "COVER",
+            coverFile.name,
+            coverFile.type || "image/jpeg",
+          );
+
+          // Fire and forget upload to S3 directly from browser
+          fetch(presignRes.uploadUrl, {
+            method: "PUT",
+            headers: {
+              "Content-Type": coverFile.type || "image/jpeg",
+            },
+            body: coverFile,
+          }).catch((err) => {
+            console.error("Background S3 cover upload error:", err);
+          });
+
+          finalCoverImage =
+            presignRes.publicUrl ||
+            `/api/books/covers/${presignRes.storageKey.replace(/^covers\//, "")}`;
+        } catch (err) {
+          throw new ApiError(
+            400,
+            err instanceof ApiError && err.status === 503
+              ? "Private cloud storage is required to upload local images. Please configure S3 credentials."
+              : "Failed to initialize image upload. " +
+                (err instanceof Error ? err.message : ""),
+          );
+        }
+      } else if (!coverPreview) {
+        finalCoverImage = "";
+      }
+
       const payload: BookPayload = {
         title: (form.title.trim() || "Untitled Book").slice(0, 200),
         authors: authorList,
@@ -453,7 +541,7 @@ export default function AddBookPage() {
             ? Number(form.pageNumber)
             : null,
         description: form.description.trim(),
-        coverImage: form.coverImage.trim(),
+        coverImage: finalCoverImage,
         publishYear: form.publishYear,
         publisher: form.publisher,
         tags: form.tags && form.tags.length > 0 ? form.tags : [],
@@ -1129,22 +1217,6 @@ export default function AddBookPage() {
                     />
                   </Field>
 
-                  {/* Editable Cover Image URL */}
-                  <Field label="Cover Image URL" className="sm:col-span-2">
-                    <input
-                      type="url"
-                      value={form.coverImage || ""}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          coverImage: e.target.value,
-                        }))
-                      }
-                      className="field-input py-2.5 text-[14px]"
-                      placeholder="https://..."
-                    />
-                  </Field>
-
                   {/* Advanced Collapsible Section (Description & Tags) */}
                   <div className="sm:col-span-2 mt-2 rounded-xl border border-openbook-line bg-openbook-50/60 p-4 transition-all">
                     <button
@@ -1531,20 +1603,55 @@ export default function AddBookPage() {
               </p>
 
               <div className="mt-5 overflow-hidden rounded-xl border border-openbook-line bg-openbook-50 p-4">
-                <div className="mx-auto flex h-48 w-32 items-center justify-center overflow-hidden rounded-md border border-openbook-line bg-white shadow-md">
-                  {form.coverImage ? (
-                    <img
-                      src={form.coverImage}
-                      alt="Preview"
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <div className="p-3 text-center text-xs text-openbook-400">
-                      Cover Preview
+                {/* Hidden file input for cover image upload */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleImageFileChange}
+                />
+
+                <div className="mx-auto flex h-48 w-32 items-center justify-center overflow-hidden rounded-md">
+                  {coverPreview ? (
+                    <div
+                      className="group relative h-full w-full overflow-hidden rounded-md border border-openbook-line bg-white shadow-md cursor-pointer"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Click to replace image"
+                    >
+                      <img
+                        src={coverPreview}
+                        alt="Preview"
+                        className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
+                      />
+                      {/* Top right X button to remove image */}
+                      <button
+                        type="button"
+                        onClick={handleRemoveCover}
+                        aria-label="Remove cover image"
+                        className="absolute top-1.5 right-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors shadow-sm cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                      <div className="absolute inset-x-0 bottom-0 bg-black/50 py-1 text-center text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                        Click to change
+                      </div>
                     </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex h-full w-full flex-col items-center justify-center rounded-md border-2 border-dashed border-openbook-300 bg-openbook-50/50 p-3 text-center transition-colors hover:border-openbook-500 hover:bg-openbook-100/60 cursor-pointer select-none"
+                      title="Click to select cover image"
+                    >
+                      <Plus className="h-6 w-6 text-openbook-400" />
+                      <span className="mt-1 text-xs font-semibold text-openbook-600">
+                        Add Cover
+                      </span>
+                      <span className="mt-0.5 text-[10px] text-openbook-400">
+                        JPG, PNG, WebP
+                      </span>
+                    </button>
                   )}
                 </div>
 
