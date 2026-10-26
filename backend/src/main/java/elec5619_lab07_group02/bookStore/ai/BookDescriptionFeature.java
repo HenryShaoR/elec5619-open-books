@@ -3,15 +3,12 @@ package elec5619_lab07_group02.bookStore.ai;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.stereotype.Component;
-
 /**
  * Refined Abstraction in the Bridge Pattern for generating a bookstore book synopsis.
  *
  * <p>Receives {@link BookDescriptionInput} metadata, prompts the bridged {@link AiModelClient},
  * and returns a clean, publication-ready synopsis.
  */
-@Component
 public class BookDescriptionFeature extends AiFeature<BookDescriptionInput, String> {
 
 	private static final String SYSTEM_INSTRUCTION = """

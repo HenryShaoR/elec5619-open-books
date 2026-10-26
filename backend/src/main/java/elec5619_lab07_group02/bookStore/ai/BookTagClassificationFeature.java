@@ -9,8 +9,6 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +19,6 @@ import elec5619_lab07_group02.bookStore.model.BookTag;
  * Refined Abstraction in the Bridge Pattern for classifying a book into 1 to 3 {@link BookTag}s
  * based on its description.
  */
-@Component
 public class BookTagClassificationFeature extends AiFeature<BookTagClassificationInput, Set<BookTag>> {
 
 	private static final Logger log = LoggerFactory.getLogger(BookTagClassificationFeature.class);
@@ -29,7 +26,6 @@ public class BookTagClassificationFeature extends AiFeature<BookTagClassificatio
 
 	private final ObjectMapper objectMapper;
 
-	@Autowired
 	public BookTagClassificationFeature(AiModelClient modelClient) {
 		this(modelClient, new ObjectMapper());
 	}
