@@ -282,4 +282,12 @@ class BookAdminControllerTest {
 		assertThat(response.getBody()).isNotNull();
 		assertThat(response.getBody().title()).isEqualTo("Dune");
 	}
+
+	@Test
+	void listTagsReturnsAllPredefinedTags() {
+		var response = controller.listTags(request);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getBody()).isNotEmpty();
+		assertThat(response.getBody()).anyMatch(m -> "SCIENCE_FICTION".equals(m.get("key")) && "Science Fiction".equals(m.get("label")));
+	}
 }

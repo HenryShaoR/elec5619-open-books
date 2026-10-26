@@ -19,4 +19,20 @@ public record DigitalBookUploadRequest(
         String publishYear,
         String publisher,
         @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal buyPrice,
-        @NotBlank String storageKey) {}
+        @NotBlank String storageKey,
+        List<String> tags) {
+
+    public DigitalBookUploadRequest(
+            String title,
+            List<String> authors,
+            String isbn13,
+            Integer pageNumber,
+            String description,
+            String coverImage,
+            String publishYear,
+            String publisher,
+            BigDecimal buyPrice,
+            String storageKey) {
+        this(title, authors, isbn13, pageNumber, description, coverImage, publishYear, publisher, buyPrice, storageKey, List.of());
+    }
+}

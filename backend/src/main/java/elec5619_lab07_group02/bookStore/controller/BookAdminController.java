@@ -7,7 +7,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,9 +17,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import elec5619_lab07_group02.bookStore.dto.request.BatchDeleteCopiesRequest;
 import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
@@ -80,6 +77,15 @@ public class BookAdminController {
 		return Map.of("format", bookAdminService.classifyIsbn(isbn));
 	}
 
+	@GetMapping("/tags")
+	public ResponseEntity<List<Map<String, String>>> listTags(HttpServletRequest request) {
+		adminAccess.require(request);
+		List<Map<String, String>> tags = java.util.Arrays.stream(elec5619_lab07_group02.bookStore.model.BookTag.values())
+				.map(t -> Map.of("key", t.name(), "label", t.getDisplayName()))
+				.toList();
+		return ResponseEntity.ok(tags);
+	}
+
 	@GetMapping
 	public ResponseEntity<PageResponse<BookResponse>> list(
 			@RequestParam(required = false) String q,
@@ -122,7 +128,7 @@ public class BookAdminController {
 				.body(BookResponse.from(bookAdminService.add(book, admin)));
 	}
 
-	@PostMapping("/digital/upload-url")
+	@PostMapping({"/upload-url", "/digital/upload-url"})
 	public ResponseEntity<PresignedUploadResponse> createPresignedUpload(
 			@Valid @RequestBody PresignedUploadRequest presignedRequest,
 			HttpServletRequest request) {

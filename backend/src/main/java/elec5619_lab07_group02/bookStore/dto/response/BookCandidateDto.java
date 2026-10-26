@@ -15,5 +15,19 @@ public record BookCandidateDto(
 		String coverImage,
 		String publishYear,
 		String publisher,
-		String provider) {
+		String provider,
+		List<String> tags) {
+
+	public BookCandidateDto(
+			String title,
+			List<String> authors,
+			String isbn13,
+			Integer pageNumber,
+			String description,
+			String coverImage,
+			String publishYear,
+			String publisher,
+			String provider) {
+		this(title, authors, isbn13, pageNumber, description, coverImage, publishYear, publisher, provider, List.of());
+	}
 }

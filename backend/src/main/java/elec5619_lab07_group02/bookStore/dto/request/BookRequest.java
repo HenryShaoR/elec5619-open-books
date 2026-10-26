@@ -44,5 +44,22 @@ public record BookRequest(
 
 		String publisher,
 
-		List<CopyRequest> copies) {
+		List<CopyRequest> copies,
+
+		List<String> tags) {
+
+	public BookRequest(
+			String title,
+			List<String> authors,
+			String isbn13,
+			BigDecimal price,
+			String bookType,
+			Integer pageNumber,
+			String description,
+			String coverImage,
+			String publishYear,
+			String publisher,
+			List<CopyRequest> copies) {
+		this(title, authors, isbn13, price, bookType, pageNumber, description, coverImage, publishYear, publisher, copies, List.of());
+	}
 }

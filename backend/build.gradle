@@ -28,6 +28,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-graphql'
+	// Google Gen AI SDK (Gemini)
+	implementation 'com.google.genai:google-genai:0.1.1'
+	// OpenAI Java SDK (ChatGPT)
+	implementation 'com.openai:openai-java:4.91.0'
 	// AWS S3 / Cloudflare R2 object storage for book cover jackets and digital assets
 	implementation platform('software.amazon.awssdk:bom:2.29.51')
 	implementation 'software.amazon.awssdk:s3'

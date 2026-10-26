@@ -10,8 +10,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -93,6 +97,12 @@ public class BookEdition {
 			joinColumns = @JoinColumn(name = "edition_id"),
 			inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private Set<Author> authors = new LinkedHashSet<>();
+
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "book_tags", joinColumns = @JoinColumn(name = "edition_id"))
+	@Column(name = "tag", length = 50, nullable = false)
+	@Enumerated(EnumType.STRING)
+	private Set<BookTag> tags = new LinkedHashSet<>();
 
 	@OneToMany(mappedBy = "edition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
 	private java.util.List<BookCopy> copies = new java.util.ArrayList<>();
@@ -247,5 +257,13 @@ public class BookEdition {
 
 	public void setCopies(java.util.List<BookCopy> copies) {
 		this.copies = copies;
+	}
+
+	public Set<BookTag> getTags() {
+		return tags;
+	}
+
+	public void setTags(Set<BookTag> tags) {
+		this.tags = (tags == null) ? new LinkedHashSet<>() : tags;
 	}
 }

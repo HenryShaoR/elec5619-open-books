@@ -103,6 +103,23 @@ class S3StorageServiceTest {
 	}
 
 	@Test
+	void isInternalOrPublicUrlDetectsProxyAndPublicUrls() {
+		assertThat(serviceWithPublicBase.isInternalOrPublicUrl("/api/books/covers/foo.jpg")).isTrue();
+		assertThat(serviceWithPublicBase.isInternalOrPublicUrl("https://cdn.example.com/books/covers/foo.jpg")).isTrue();
+		assertThat(serviceWithPublicBase.isInternalOrPublicUrl("https://external.example.com/image.jpg")).isFalse();
+		assertThat(serviceWithPublicBase.isInternalOrPublicUrl(null)).isFalse();
+		assertThat(serviceWithPublicBase.isInternalOrPublicUrl("")).isFalse();
+	}
+
+	@Test
+	void getPublicOrProxyUrlReturnsExpectedUrls() {
+		assertThat(configuredService.getPublicOrProxyUrl("covers/foo.jpg")).isEqualTo("/api/books/covers/foo.jpg");
+		assertThat(configuredService.getPublicOrProxyUrl("foo.jpg")).isEqualTo("/api/books/covers/foo.jpg");
+		assertThat(serviceWithPublicBase.getPublicOrProxyUrl("covers/foo.jpg")).isEqualTo("https://cdn.example.com/books/covers/foo.jpg");
+		assertThat(configuredService.getPublicOrProxyUrl(null)).isNull();
+	}
+
+	@Test
 	void uploadBytesHandlesFilenameWithoutCoversPrefix() {
 		when(mockS3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
 				.thenReturn(PutObjectResponse.builder().build());

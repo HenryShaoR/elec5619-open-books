@@ -106,6 +106,9 @@ class ModelEntitiesTest {
 		assertThat(edition.getRatingNumber()).isEqualTo(1200);
 		assertThat(edition.getAuthors()).containsExactly(author);
 
+		edition.setTags(Set.of(BookTag.SCIENCE_FICTION, BookTag.FICTION));
+		assertThat(edition.getTags()).containsExactlyInAnyOrder(BookTag.SCIENCE_FICTION, BookTag.FICTION);
+
 		edition.setTitle("Dune Deluxe Edition");
 		assertThat(edition.getTitle()).isEqualTo("Dune Deluxe Edition");
 
@@ -232,5 +235,19 @@ class ModelEntitiesTest {
 
 		UserTotp empty = new UserTotp();
 		assertThat(empty.isEnabled()).isFalse();
+	}
+
+	@Test
+	void testBookTagEnumAndLookup() {
+		assertThat(BookTag.fromString("SCIENCE_FICTION")).contains(BookTag.SCIENCE_FICTION);
+		assertThat(BookTag.fromString("science fiction")).contains(BookTag.SCIENCE_FICTION);
+		assertThat(BookTag.fromString("Sci-Fi")).contains(BookTag.SCIENCE_FICTION);
+		assertThat(BookTag.fromString("scifi")).contains(BookTag.SCIENCE_FICTION);
+		assertThat(BookTag.fromString("Non-Fiction")).contains(BookTag.NON_FICTION);
+		assertThat(BookTag.fromString("ya")).contains(BookTag.YOUNG_ADULT);
+		assertThat(BookTag.fromString("invalid_tag_xyz")).isEmpty();
+		assertThat(BookTag.fromString(null)).isEmpty();
+		assertThat(BookTag.fromString("   ")).isEmpty();
+		assertThat(BookTag.FICTION.getDisplayName()).isEqualTo("Fiction");
 	}
 }
