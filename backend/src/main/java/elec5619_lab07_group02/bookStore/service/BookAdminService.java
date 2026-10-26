@@ -448,12 +448,17 @@ public class BookAdminService {
 				edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
 			} catch (Exception e) {
 				log.warn("Invalid publish year: {}", publishYear);
+				edition.setPublishDate(null);
 			}
+		} else {
+			edition.setPublishDate(null);
 		}
 
 		String publisher = blankToNull(request.publisher());
 		if (publisher != null) {
 			edition.setPublisher(formatPublisherJson(publisher));
+		} else {
+			edition.setPublisher(null);
 		}
 
 		if (request.tags() != null) {

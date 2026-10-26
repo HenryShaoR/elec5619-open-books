@@ -30,8 +30,16 @@ class AuthorServiceTest {
 
 	@Test
 	void resolveAuthorsReturnsEmptyWhenNullOrEmptyList() {
-		assertThat(authorService.resolveAuthors(null)).isEmpty();
-		assertThat(authorService.resolveAuthors(List.of())).isEmpty();
+		Set<Author> fromNull = authorService.resolveAuthors(null);
+		assertThat(fromNull).isEmpty();
+		fromNull.add(new Author("Test"));
+		fromNull.clear();
+
+		Set<Author> fromEmpty = authorService.resolveAuthors(List.of());
+		assertThat(fromEmpty).isEmpty();
+		fromEmpty.add(new Author("Test"));
+		fromEmpty.clear();
+
 		verify(authorRepository, never()).findByNameIgnoringCase(any());
 	}
 

@@ -189,6 +189,29 @@ class BookAdminServiceTest {
 		assertThat(updated.getPrice()).isEqualTo(new BigDecimal("29.99"));
 		assertThat(updated.getPageNumber()).isEqualTo(400);
 		assertThat(updated.getDescription()).isEqualTo("Updated description");
+		assertThat(updated.getPublishDate()).isEqualTo(java.time.Instant.parse("2024-01-01T00:00:00Z"));
+		assertThat(updated.getPublisher()).isEqualTo("\"Doubleday\"");
+		verify(editions).saveAndFlush(edition);
+	}
+
+	@Test
+	void updatesBookClearsPublisherPublishDateAndAuthors() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		edition.setPublishDate(java.time.Instant.parse("2020-01-01T00:00:00Z"));
+		edition.setPublisher("\"Original Publisher\"");
+		edition.setAuthors(new java.util.LinkedHashSet<>(List.of(new Author("Original Author"))));
+
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getAuthors()).isEmpty();
+		assertThat(updated.getPublisher()).isNull();
+		assertThat(updated.getPublishDate()).isNull();
 		verify(editions).saveAndFlush(edition);
 	}
 
