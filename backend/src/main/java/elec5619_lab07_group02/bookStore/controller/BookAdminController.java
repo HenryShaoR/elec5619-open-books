@@ -80,6 +80,15 @@ public class BookAdminController {
 		return Map.of("format", bookAdminService.classifyIsbn(isbn));
 	}
 
+	@GetMapping("/tags")
+	public ResponseEntity<List<Map<String, String>>> listTags(HttpServletRequest request) {
+		adminAccess.require(request);
+		List<Map<String, String>> tags = java.util.Arrays.stream(elec5619_lab07_group02.bookStore.model.BookTag.values())
+				.map(t -> Map.of("key", t.name(), "label", t.getDisplayName()))
+				.toList();
+		return ResponseEntity.ok(tags);
+	}
+
 	@GetMapping
 	public ResponseEntity<PageResponse<BookResponse>> list(
 			@RequestParam(required = false) String q,

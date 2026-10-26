@@ -53,6 +53,27 @@ public class BookAdminService {
 	private final S3StorageService s3StorageService;
 	private final UserRepository users;
 	private final BookFormatService formats;
+	private final elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public BookAdminService(
+			BookEditionRepository editions,
+			BookCopyService bookCopyService,
+			AuthorService authorService,
+			BookProviderClient bookProviderClient,
+			S3StorageService s3StorageService,
+			UserRepository users,
+			BookFormatService formats,
+			elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService) {
+		this.editions = editions;
+		this.bookCopyService = bookCopyService;
+		this.authorService = authorService;
+		this.bookProviderClient = bookProviderClient;
+		this.s3StorageService = s3StorageService;
+		this.users = users;
+		this.formats = formats;
+		this.aiEnrichmentService = aiEnrichmentService;
+	}
 
 	public BookAdminService(
 			BookEditionRepository editions,
@@ -62,13 +83,7 @@ public class BookAdminService {
 			S3StorageService s3StorageService,
 			UserRepository users,
 			BookFormatService formats) {
-		this.editions = editions;
-		this.bookCopyService = bookCopyService;
-		this.authorService = authorService;
-		this.bookProviderClient = bookProviderClient;
-		this.s3StorageService = s3StorageService;
-		this.users = users;
-		this.formats = formats;
+		this(editions, bookCopyService, authorService, bookProviderClient, s3StorageService, users, formats, null);
 	}
 
 	@Transactional(readOnly = true)
@@ -368,6 +383,7 @@ public class BookAdminService {
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);
 			log.info("Added edition {} — {}", saved.getId(), saved.getTitle());
+			triggerAiEnrichmentIfAppropriate(saved);
 			return saved;
 		} catch (DataIntegrityViolationException e) {
 			throw BookAdminException.isbnAlreadyListed();
@@ -456,6 +472,7 @@ public class BookAdminService {
 		try {
 			BookEdition saved = editions.saveAndFlush(edition);
 			log.info("Updated edition {} — {}", saved.getId(), saved.getTitle());
+			triggerAiEnrichmentIfAppropriate(saved);
 			return saved;
 		} catch (DataIntegrityViolationException e) {
 			throw BookAdminException.isbnAlreadyListed();
@@ -547,5 +564,29 @@ public class BookAdminService {
 
 	private static String blankToNull(String value) {
 		return value == null || value.isBlank() ? null : value.trim();
+	}
+
+	private void triggerAiEnrichmentIfAppropriate(BookEdition edition) {
+		if (aiEnrichmentService == null || edition == null || edition.getId() == null) {
+			return;
+		}
+		boolean needsDesc = (edition.getDescription() == null || edition.getDescription().isBlank());
+		boolean needsTags = (edition.getTags() == null || edition.getTags().isEmpty());
+
+		if (!needsDesc && !needsTags) {
+			return;
+		}
+
+		Long editionId = edition.getId();
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					aiEnrichmentService.enrichBookInBackground(editionId);
+				}
+			});
+		} else {
+			aiEnrichmentService.enrichBookInBackground(editionId);
+		}
 	}
 }
