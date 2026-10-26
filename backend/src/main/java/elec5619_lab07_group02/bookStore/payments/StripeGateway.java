@@ -114,6 +114,25 @@ public class StripeGateway {
         }
         return new RefundResult(result.getId(), result.getStatus());
     }
+    public RefundResult refundTicket(elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund r) throws StripeException {
+        requireConfigured();
+        var result = r.providerId() == null
+                ? client.v1().refunds().create(RefundCreateParams.builder()
+                    .setCharge(r.chargeId()).setAmount(r.amount())
+                    .putMetadata("ticket_refund_id", r.id().toString())
+                    .putMetadata("order_id", Long.toString(r.orderId()))
+                    .putMetadata("book_copy_id", Long.toString(r.copyId())).build(), options("ticket-refund-" + r.id()))
+                : client.v1().refunds().retrieve(r.providerId());
+        if (result.getId() == null || result.getStatus() == null
+                || !java.util.Objects.equals(r.chargeId(), result.getCharge())
+                || !Long.valueOf(r.amount()).equals(result.getAmount())
+                || !r.currency().equals(result.getCurrency())
+                || result.getMetadata() == null
+                || !r.id().toString().equals(result.getMetadata().get("ticket_refund_id"))) {
+            throw new IllegalStateException("Stripe refund does not match the recorded ticket refund");
+        }
+        return new RefundResult(result.getId(), result.getStatus());
+    }
     public VerifiedEvent verify(String payload, String signature) {
         if (webhookSecret.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Stripe webhook is not configured");
         try {

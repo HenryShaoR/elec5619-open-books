@@ -3,10 +3,10 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { BooksPanel } from "./BooksPanel";
 import { UsersPanel } from "./UsersPanel";
-import { BookReturnPanel } from "./BookReturnPanel";
+import { TicketsPanel } from "./TicketsPanel";
 import TabSelector from "../../components/TabSelector.tsx";
 
-type Tab = "books" | "users" | "returns";
+type Tab = "books" | "users" | "RETURN" | "REFUND" | "SELL" | "GENERAL";
 
 export default function AdminPage() {
   const { user } = useAuth();
@@ -23,7 +23,10 @@ export default function AdminPage() {
         options={[
           { label: "Books", value: "books" },
           { label: "Users", value: "users" },
-          { label: "Book Return", value: "returns" },
+          { label: "Return Book", value: "RETURN" },
+          { label: "Refund Book", value: "REFUND" },
+          { label: "Sell Book", value: "SELL" },
+          { label: "Ticket", value: "GENERAL" },
         ]}
         value={tab}
         setValue={setTab}
@@ -31,12 +34,12 @@ export default function AdminPage() {
 
       {/* Content Body */}
       <div key={tab}>
-        {tab === "returns" ? (
-          <BookReturnPanel />
-        ) : tab === "books" ? (
+        {tab === "books" ? (
           <BooksPanel />
-        ) : (
+        ) : tab === "users" ? (
           <UsersPanel />
+        ) : (
+          <TicketsPanel type={tab} />
         )}
       </div>
     </>

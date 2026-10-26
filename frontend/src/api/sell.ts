@@ -37,12 +37,6 @@ export function lookupSellBook(isbn: string): Promise<SellCandidate> {
   );
 }
 
-export function publishListing(
-  payload: SellCreatePayload,
-): Promise<SellListing> {
-  return send<SellListing>("POST", "/api/sell/listings", payload);
-}
-
 export function fetchMyListings(): Promise<SellListing[]> {
   return send<SellListing[]>("GET", "/api/sell/listings");
 }

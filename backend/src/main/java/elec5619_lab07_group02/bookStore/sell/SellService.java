@@ -103,7 +103,7 @@ public class SellService {
 	}
 
 	private void requirePhysical(String isbn) {
-		if ("EBOOK".equals(formats.classifyIsbn(isbn))) {
+		if (java.util.Set.of("EBOOK", "AUDIOBOOK").contains(formats.classifyIsbn(isbn))) {
 			throw SellException.ebookIsbn();
 		}
 	}
