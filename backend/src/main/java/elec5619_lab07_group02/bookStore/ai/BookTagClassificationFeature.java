@@ -30,13 +30,13 @@ public class BookTagClassificationFeature extends AiFeature<BookTagClassificatio
 	private final ObjectMapper objectMapper;
 
 	@Autowired
-	public BookTagClassificationFeature(AiModelClient modelClient, ObjectMapper objectMapper) {
-		super(modelClient);
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
-	}
-
 	public BookTagClassificationFeature(AiModelClient modelClient) {
 		this(modelClient, new ObjectMapper());
+	}
+
+	BookTagClassificationFeature(AiModelClient modelClient, ObjectMapper objectMapper) {
+		super(modelClient);
+		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
 	}
 
 	@Override
