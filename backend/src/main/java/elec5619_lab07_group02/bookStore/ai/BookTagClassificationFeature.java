@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,6 +29,7 @@ public class BookTagClassificationFeature extends AiFeature<BookTagClassificatio
 
 	private final ObjectMapper objectMapper;
 
+	@Autowired
 	public BookTagClassificationFeature(AiModelClient modelClient, ObjectMapper objectMapper) {
 		super(modelClient);
 		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();

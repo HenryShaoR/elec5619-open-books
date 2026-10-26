@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -35,6 +36,7 @@ public class GeminiModelClient implements AiModelClient {
 	private final Client client;
 	private final boolean configured;
 
+	@Autowired
 	public GeminiModelClient(
 			@Value("${app.ai.gemini.api-key:}") String apiKey,
 			@Value("${app.ai.gemini.model:gemini-3.5-flash-lite}") String modelName) {
