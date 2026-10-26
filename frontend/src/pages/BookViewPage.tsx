@@ -16,7 +16,7 @@ import { useCart } from "../hooks/useCart";
 import { useAuth } from "../hooks/useAuth";
 import { AddToCartBtn, BookCard } from "../components/BookCard";
 import { ConfirmModal } from "../components/ConfirmModal";
-import type { CommentResponse } from "../types/book";
+import { formatBookTag, type CommentResponse } from "../types/book";
 import { checkDigitalBookEntitlement } from "../api/digitalBooks.ts";
 import { useAudioPlayer } from "../hooks/useAudioPlayer";
 import { BookFormats } from "../models/BookFormat.ts";
@@ -555,6 +555,19 @@ function BookDetails({ book }: { book: BookResponse }) {
                 ({totalReviews} {totalReviews === 1 ? "review" : "reviews"})
               </span>
             </div>
+
+            {book.tags && book.tags.length > 0 && (
+              <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                {book.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="chip bg-openbook-100 text-openbook-800 text-xs font-medium px-2.5 py-0.5 rounded-full"
+                  >
+                    {formatBookTag(tag)}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-auto pt-8">
@@ -707,6 +720,12 @@ function BookDetails({ book }: { book: BookResponse }) {
                   day: "numeric",
                 })}
               />
+              {book.tags && book.tags.length > 0 && (
+                <BookDetailsRow
+                  attr="Tags"
+                  value={book.tags.map(formatBookTag).join(", ")}
+                />
+              )}
             </ul>
           )}
         </div>

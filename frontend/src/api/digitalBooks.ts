@@ -40,6 +40,7 @@ export interface digitalBookUploadPayload {
   publishYear: string | null;
   publisher: string | null;
   buyPrice: number | null;
+  tags?: string[];
 }
 
 export interface PresignedUploadResponse {

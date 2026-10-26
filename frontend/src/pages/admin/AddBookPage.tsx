@@ -10,11 +10,23 @@ import {
   type BookPayload,
 } from "../../api/admin";
 import { ApiError } from "../../api/auth";
-import { BookOpen, Check, Lock, Plus, Search, Trash, X } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  Plus,
+  Search,
+  Sparkles,
+  Trash,
+  X,
+} from "lucide-react";
 import { Loading } from "../../components/Loading.tsx";
 import { lookupEbookIsbn, uploadDigitalBook } from "../../api/digitalBooks.ts";
 import { BackButton } from "../../components/BackButton.tsx";
 import { isbn10ToIsbn13, normalizeToIsbn13 } from "../../utils/isbn";
+import { BOOK_TAGS, formatBookTag } from "../../types/book";
 
 interface FormCopyRow {
   isNew: boolean;
@@ -27,6 +39,7 @@ interface FormCopyRow {
 interface FormState extends Omit<BookPayload, "copies"> {
   authorNames: string;
   copies: FormCopyRow[];
+  tags: string[];
 }
 
 const EMPTY_FORM: FormState = {
@@ -42,6 +55,7 @@ const EMPTY_FORM: FormState = {
   publishYear: null,
   publisher: null,
   copies: [],
+  tags: [],
 };
 
 const DIGITAL_CONFIG = {
@@ -84,6 +98,7 @@ export default function AddBookPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [successBookTitle, setSuccessBookTitle] = useState<string | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
@@ -134,6 +149,7 @@ export default function AddBookPage() {
           publishYear: pubYear,
           publisher: pubName,
           provider: "Local Database",
+          tags: book.tags || [],
         };
         setSelectedCandidate(candidate);
         const fmt: "PAPER" | "EBOOK" | "AUDIOBOOK" | "UNKNOWN" =
@@ -159,6 +175,7 @@ export default function AddBookPage() {
           publisher: pubName,
           price: book.price ?? null,
           copies: [],
+          tags: book.tags || [],
         });
         if (
           (book.bookType === "EBOOK" || book.bookType === "AUDIOBOOK") &&
@@ -263,6 +280,7 @@ export default function AddBookPage() {
       price:
         (candidate as BookCandidate & { price?: number | null }).price ?? null,
       copies: [],
+      tags: candidate.tags || [],
     });
     setFormError("");
 
@@ -325,6 +343,7 @@ export default function AddBookPage() {
       publishYear: null,
       publisher: null,
       provider: "Manual Entry",
+      tags: [],
     };
 
     setSelectedCandidate(manualCandidate);
@@ -437,6 +456,7 @@ export default function AddBookPage() {
         coverImage: form.coverImage.trim(),
         publishYear: form.publishYear,
         publisher: form.publisher,
+        tags: form.tags && form.tags.length > 0 ? form.tags : [],
         copies: form.copies.map((c) => ({
           isNew: c.isNew,
           amount: Math.max(1, parseInt(String(c.amount || 1), 10) || 1),
@@ -492,6 +512,7 @@ export default function AddBookPage() {
             publishYear: payload.publishYear,
             publisher: payload.publisher,
             buyPrice: Number(digitalPrice),
+            tags: payload.tags,
           },
           digitalFile,
           bookType,
@@ -1124,24 +1145,109 @@ export default function AddBookPage() {
                     />
                   </Field>
 
-                  {/* Editable Description */}
-                  <Field
-                    label="Description / Synopsis"
-                    className="sm:col-span-2"
-                  >
-                    <textarea
-                      rows={4}
-                      value={form.description}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          description: e.target.value,
-                        }))
-                      }
-                      className="field-input py-2.5 text-[14px]"
-                      placeholder="Book synopsis or summary..."
-                    />
-                  </Field>
+                  {/* Advanced Collapsible Section (Description & Tags) */}
+                  <div className="sm:col-span-2 mt-2 rounded-xl border border-openbook-line bg-openbook-50/60 p-4 transition-all">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvanced((prev) => !prev)}
+                      className="flex w-full items-center justify-between text-left cursor-pointer focus:outline-hidden"
+                      aria-expanded={showAdvanced}
+                    >
+                      <div className="flex items-center gap-2">
+                        {showAdvanced ? (
+                          <ChevronDown className="h-4 w-4 text-openbook-600" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 text-openbook-600" />
+                        )}
+                        <span className="text-sm font-semibold text-openbook-900">
+                          Advanced Options
+                        </span>
+                      </div>
+                    </button>
+
+                    {showAdvanced && (
+                      <div className="mt-4 space-y-4 border-t border-openbook-line/60 pt-4">
+                        {/* Description / Synopsis */}
+                        <Field label="Description / Synopsis">
+                          <textarea
+                            rows={4}
+                            value={form.description}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                description: e.target.value,
+                              }))
+                            }
+                            className="field-input py-2.5 text-[14px]"
+                            placeholder="Leave blank for AI generation, or write a custom synopsis..."
+                          />
+                        </Field>
+
+                        {/* Tags Selection & Chips */}
+                        <div>
+                          <label className="block text-xs font-semibold uppercase tracking-wider text-openbook-600 mb-1.5">
+                            Book Tags
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                const newTag = e.target.value;
+                                if (newTag && !form.tags?.includes(newTag)) {
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    tags: [...(prev.tags || []), newTag],
+                                  }));
+                                }
+                              }}
+                              className="field-input py-1.5 text-xs max-w-xs"
+                            >
+                              <option value="">+ Add a tag...</option>
+                              {BOOK_TAGS.filter(
+                                (tag) => !form.tags?.includes(tag.key),
+                              ).map((tag) => (
+                                <option key={tag.key} value={tag.key}>
+                                  {tag.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          {form.tags && form.tags.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {form.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="inline-flex items-center gap-1 rounded-full bg-openbook-100 px-2.5 py-1 text-xs font-medium text-openbook-800 border border-openbook-200"
+                                >
+                                  <span>{formatBookTag(tag)}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setForm((prev) => ({
+                                        ...prev,
+                                        tags:
+                                          prev.tags?.filter((t) => t !== tag) ||
+                                          [],
+                                      }))
+                                    }
+                                    className="text-openbook-400 hover:text-openbook-700 cursor-pointer ml-0.5"
+                                    aria-label={`Remove tag ${formatBookTag(tag)}`}
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <p className="mt-1.5 text-[11px] text-openbook-400">
+                            Choose tags manually or leave empty to let AI
+                            classify appropriate tags automatically.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   {isDigital && digitalConfig ? (
                     <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
@@ -1472,6 +1578,19 @@ export default function AddBookPage() {
                   {form.isbn13 && (
                     <div className="mt-2 font-mono text-[11px] text-openbook-500">
                       ISBN-13: {form.isbn13}
+                    </div>
+                  )}
+
+                  {form.tags && form.tags.length > 0 && (
+                    <div className="mt-3 flex flex-wrap justify-center gap-1">
+                      {form.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-block rounded-full bg-openbook-200/80 px-2 py-0.5 text-[10px] font-medium text-openbook-800"
+                        >
+                          {formatBookTag(tag)}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>
