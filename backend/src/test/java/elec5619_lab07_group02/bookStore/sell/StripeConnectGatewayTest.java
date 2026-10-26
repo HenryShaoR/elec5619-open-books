@@ -64,7 +64,8 @@ class StripeConnectGatewayTest {
         assertThat(gateway(http,false).createAccount(user,new SellerPaymentRepository.Account(7,id,null,false,Instant.now()))).isEqualTo("acct_seller");
         var request=ArgumentCaptor.forClass(StripeRequest.class);verify(http).requestWithRetries(request.capture());
         assertThat(request.getValue().options().getIdempotencyKey()).isEqualTo("seller-account-"+id);
-        assertThat(request.getValue().params()).containsEntry("country","AU").containsEntry("type","express");
+        assertThat(request.getValue().params()).containsEntry("country","AU").containsEntry("type","express")
+            .containsEntry("business_type","individual");
         assertThat(request.getValue().params().get("metadata")).isEqualTo(Map.of("bookstore_user_id","7"));
     }
     @Test void onlyStripeVerifiedCapabilitiesEnablePayoutsAndAccountOwnerMustMatch() throws Exception {

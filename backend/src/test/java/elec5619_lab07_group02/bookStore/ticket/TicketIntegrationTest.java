@@ -418,6 +418,7 @@ class TicketIntegrationTest {
     }
 
     @Test void onboardingCreatesOneAccountForTheSessionUserAndReusesIt() throws Exception {
+        when(connect.individual("acct_other",2)).thenReturn(true);
         when(connect.createAccount(argThat(user -> user.getId().equals(2L)),any())).thenReturn("acct_other");
         when(connect.onboarding("acct_other")).thenReturn("https://connect.stripe.com/setup/other");
         assertThat(connectService.onboarding(2).url()).isEqualTo("https://connect.stripe.com/setup/other");
@@ -428,6 +429,34 @@ class TicketIntegrationTest {
         verify(connect,times(1)).createAccount(argThat(user -> user.getId().equals(2L)),any());
         verify(connect,times(2)).onboarding("acct_other");
         assertThat(sellerPayments.account(1).orElseThrow().accountId()).isEqualTo("acct_seller");
+    }
+
+    @Test void unfinishedUnpaidBusinessSetupRestartsAsPersonalAndThenReusesTheNewAccount() throws Exception {
+        jdbc.update("UPDATE seller_connect_accounts SET ready = false WHERE user_id = 1");
+        var previous = sellerPayments.account(1).orElseThrow();
+        when(connect.individual("acct_seller",1)).thenReturn(false);
+        when(connect.ready("acct_seller",1)).thenReturn(false);
+        when(connect.createAccount(argThat(user -> user.getId().equals(1L)),any())).thenReturn("acct_personal");
+        when(connect.individual("acct_personal",1)).thenReturn(true);
+        when(connect.onboarding("acct_personal")).thenReturn("https://connect.stripe.com/setup/personal");
+        assertThat(connectService.onboarding(1).url()).isEqualTo("https://connect.stripe.com/setup/personal");
+        var personal = sellerPayments.account(1).orElseThrow();
+        assertThat(personal.requestId()).isNotEqualTo(previous.requestId());
+        assertThat(personal.accountId()).isEqualTo("acct_personal");
+        connectService.onboarding(1);
+        verify(connect,times(1)).createAccount(any(),any());
+        assertThat(sellerPayments.account(1).orElseThrow().requestId()).isEqualTo(personal.requestId());
+    }
+    @Test void personalSetupCannotReplaceAnAccountWithRecordedSellerPayments() throws Exception {
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell",null,null,null,null,"9780441172719",new BigDecimal("15")));
+        var open = service.submit(1,draft.id(),draft.version()); approve(open,null,false);
+        jdbc.update("UPDATE seller_connect_accounts SET ready = false WHERE user_id = 1");
+        when(connect.individual("acct_seller",1)).thenReturn(false);
+        when(connect.ready("acct_seller",1)).thenReturn(false);
+        assertThatThrownBy(() -> connectService.onboarding(1)).hasMessageContaining("recorded payments");
+        assertThat(sellerPayments.account(1).orElseThrow().accountId()).isEqualTo("acct_seller");
+        assertThat(sellerPayments.forTicket(open.id()).orElseThrow().destination()).isEqualTo("acct_seller");
+        verify(connect,never()).createAccount(any(),any());
     }
 
 }

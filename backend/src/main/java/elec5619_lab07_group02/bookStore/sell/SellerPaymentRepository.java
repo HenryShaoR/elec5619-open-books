@@ -26,6 +26,20 @@ public class SellerPaymentRepository {
         jdbc.update("INSERT INTO seller_connect_accounts(user_id, request_id) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING", userId, UUID.randomUUID());
         return account(userId).orElseThrow();
     }
+    @org.springframework.transaction.annotation.Transactional
+    public Account restartUnpaidSetup(Account previous) {
+        var current = jdbc.query("SELECT * FROM seller_connect_accounts WHERE user_id = ? FOR UPDATE",
+                this::mapAccount, previous.userId()).stream().findFirst().orElseThrow();
+        if (!Objects.equals(current.accountId(), previous.accountId())) return current;
+        long payments = jdbc.queryForObject("SELECT COUNT(*) FROM seller_payments WHERE seller_id = ?", Long.class, current.userId());
+        if (current.ready() || payments > 0) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "This payout account has completed setup or recorded payments and cannot be restarted automatically. Contact the admin.");
+        }
+        jdbc.update("UPDATE seller_connect_accounts SET account_id = NULL, request_id = ?, ready = false, created_at = now() WHERE user_id = ?",
+                UUID.randomUUID(), current.userId());
+        return account(current.userId()).orElseThrow();
+    }
     public void attachAccount(Account account, String providerId) {
         jdbc.update("UPDATE seller_connect_accounts SET account_id = ? WHERE user_id = ? AND request_id = ? AND account_id IS NULL",
                 providerId, account.userId(), account.requestId());

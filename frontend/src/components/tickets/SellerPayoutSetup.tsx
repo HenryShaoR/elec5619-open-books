@@ -65,12 +65,15 @@ export function SellerPayoutSetup({ accountId }: { accountId: number }) {
           >
             {status?.ready
               ? "Your payout account is ready"
-              : "Set up your seller payout account"}
+              : "Set up your personal payout account"}
           </h2>
           <p className="mt-2 text-sm text-openbook-600">
             When the bookstore approves your request, it buys your copy for the
             amount you requested and immediately starts a test Stripe transfer.
             Bank payout timing is separate.
+          </p>
+          <p className="mt-2 text-sm text-openbook-600">
+            Setup is for an individual seller using a personal account.
           </p>
           {status && !status.enabled && (
             <p className="mt-2 text-sm text-amber-800">

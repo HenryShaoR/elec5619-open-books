@@ -33,6 +33,7 @@ public class StripeConnectGateway {
     public String createAccount(User user, SellerPaymentRepository.Account request) throws StripeException {
         requireTestMode();
         var params = AccountCreateParams.builder().setType(AccountCreateParams.Type.EXPRESS).setCountry(country)
+                .setBusinessType(AccountCreateParams.BusinessType.INDIVIDUAL)
                 .setEmail(user.getEmail())
                 .setCapabilities(AccountCreateParams.Capabilities.builder()
                     .setTransfers(AccountCreateParams.Capabilities.Transfers.builder().setRequested(true).build()).build())
@@ -48,6 +49,12 @@ public class StripeConnectGateway {
         verifyOwner(account, userId);
         return Boolean.TRUE.equals(account.getDetailsSubmitted()) && Boolean.TRUE.equals(account.getPayoutsEnabled())
                 && account.getCapabilities() != null && "active".equals(account.getCapabilities().getTransfers());
+    }
+    public boolean individual(String accountId, long userId) throws StripeException {
+        requireTestMode();
+        var account = client.v1().accounts().retrieve(accountId);
+        verifyOwner(account, userId);
+        return "individual".equals(account.getBusinessType());
     }
     private void verifyOwner(com.stripe.model.Account account, long userId) {
         if (account.getId() == null || !account.getId().startsWith("acct_") || account.getMetadata() == null

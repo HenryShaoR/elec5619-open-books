@@ -36,6 +36,14 @@ public class SellerConnectService {
         // Persist the request identity before any provider call; retries reuse it.
         var account = records.prepareAccount(userId);
         try {
+            // Express account type cannot be changed after hosted onboarding starts.
+            // Only unfinished, unpaid test setups may receive a fresh personal account.
+            if (account.accountId() != null && !stripe.individual(account.accountId(), userId)) {
+                if (stripe.ready(account.accountId(), userId))
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "This payout account has already completed setup. Contact the admin to change its account type.");
+                account = records.restartUnpaidSetup(account);
+            }
             if (account.accountId() == null) {
                 if (Instant.now(clock).isAfter(account.createdAt().plusSeconds(23 * 3600)))
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "The payout account setup needs admin review before retrying.");

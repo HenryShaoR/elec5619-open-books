@@ -20,12 +20,19 @@ Quantity is fixed at one and condition at Pre-Owned for a Sell ticket.
    expired links return to `/sell?connect=refresh`, where the seller can continue
    setup to obtain a new link. No client-supplied redirect URL is accepted.
 4. Sellers open **Sell a book → Set up Stripe payouts** and complete Stripe-hosted
-   Express onboarding using test details. The country defaults to AU; optionally
+   Express onboarding as an **individual (personal account)** using test details.
+   Account creation explicitly sets `business_type=individual`. The country defaults to AU; optionally
    set `STRIPE_CONNECT_COUNTRY` before creating accounts for another supported
    country. Existing accounts retain their original country.
 5. Returning to the Sell page rechecks the account with Stripe. A return URL
    parameter never proves completion. Until setup is verified, the admin cannot
    approve the seller's ticket.
+
+An existing unfinished, unpaid test setup resumes with a fresh personal account
+when the seller clicks to continue setup. Stripe accounts are not deleted.
+Accounts that completed onboarding or have recorded seller payments are preserved
+and require admin review to change, because Express account type cannot be updated
+after hosted onboarding has started.
 
 Stripe transfers credit the seller's connected Stripe balance. Bank payouts are
 separate and follow Stripe's payout timing. The app does not claim immediate bank
