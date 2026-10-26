@@ -248,7 +248,16 @@ public class BookEdition {
 	}
 
 	public void setAuthors(Set<Author> authors) {
-		this.authors = authors;
+		if (this.authors == null) {
+			this.authors = (authors == null) ? new LinkedHashSet<>() : new LinkedHashSet<>(authors);
+			return;
+		}
+		if (this.authors != authors) {
+			this.authors.clear();
+			if (authors != null) {
+				this.authors.addAll(authors);
+			}
+		}
 	}
 
 	public java.util.List<BookCopy> getCopies() {
@@ -256,7 +265,16 @@ public class BookEdition {
 	}
 
 	public void setCopies(java.util.List<BookCopy> copies) {
-		this.copies = copies;
+		if (this.copies == null) {
+			this.copies = (copies == null) ? new java.util.ArrayList<>() : new java.util.ArrayList<>(copies);
+			return;
+		}
+		if (this.copies != copies) {
+			this.copies.clear();
+			if (copies != null) {
+				this.copies.addAll(copies);
+			}
+		}
 	}
 
 	public Set<BookTag> getTags() {
@@ -264,6 +282,15 @@ public class BookEdition {
 	}
 
 	public void setTags(Set<BookTag> tags) {
-		this.tags = (tags == null) ? new LinkedHashSet<>() : tags;
+		if (this.tags == null) {
+			this.tags = (tags == null) ? new LinkedHashSet<>() : new LinkedHashSet<>(tags);
+			return;
+		}
+		if (this.tags != tags) {
+			this.tags.clear();
+			if (tags != null) {
+				this.tags.addAll(tags);
+			}
+		}
 	}
 }

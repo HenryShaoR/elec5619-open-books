@@ -476,13 +476,6 @@ export default function AddBookPage() {
       return;
     }
 
-    if (!isEditMode && !isDigital && form.copies.length === 0) {
-      setFormError(
-        "Please add at least one physical copy of the book in Step 3.",
-      );
-      return;
-    }
-
     setSubmitting(true);
     setFormError("");
 
@@ -1405,9 +1398,7 @@ export default function AddBookPage() {
                     <div className="sm:col-span-2 mt-6 border-t border-openbook-line pt-6">
                       <div className="flex items-center justify-between">
                         <span className="rounded-full bg-openbook-200 px-2.5 py-0.5 text-xs font-bold text-openbook-800 uppercase tracking-wider">
-                          {isEditMode
-                            ? "Step 3: Physical Copies (Optional)"
-                            : "Step 3: Physical Copies"}
+                          Step 3: Physical Copies
                         </span>
                         <button
                           type="button"
@@ -1418,16 +1409,14 @@ export default function AddBookPage() {
                         </button>
                       </div>
                       <p className="mt-1 mb-4 text-xs text-openbook-500">
-                        {isEditMode
-                          ? "Optionally add additional physical copies of this book to inventory."
-                          : "Add the actual physical copies of this book that are available for sale."}
+                        Add physical copies of this book to inventory.
                       </p>
 
                       <div className="space-y-3">
                         {form.copies.length === 0 && (
                           <div className="text-center text-sm text-openbook-400 py-4 border border-dashed border-openbook-300 rounded-lg">
-                            No copies added yet. Click "+ Add Row" to add
-                            inventory.
+                            No copies added yet. Click "+ Add Row" if you want to add
+                            inventory now, or leave empty.
                           </div>
                         )}
                         {form.copies.map((copy, idx) => (

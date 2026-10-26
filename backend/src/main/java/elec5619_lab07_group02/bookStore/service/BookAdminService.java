@@ -391,6 +391,11 @@ public class BookAdminService {
 
 	@Transactional
 	public BookEdition update(long editionId, BookRequest request) {
+		return update(editionId, request, null);
+	}
+
+	@Transactional
+	public BookEdition update(long editionId, BookRequest request, User adminUser) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
 
@@ -448,12 +453,17 @@ public class BookAdminService {
 				edition.setPublishDate(java.time.Instant.parse(year + "-01-01T00:00:00Z"));
 			} catch (Exception e) {
 				log.warn("Invalid publish year: {}", publishYear);
+				edition.setPublishDate(null);
 			}
+		} else {
+			edition.setPublishDate(null);
 		}
 
 		String publisher = blankToNull(request.publisher());
 		if (publisher != null) {
 			edition.setPublisher(formatPublisherJson(publisher));
+		} else {
+			edition.setPublisher(null);
 		}
 
 		if (request.tags() != null) {
@@ -462,6 +472,16 @@ public class BookAdminService {
 				elec5619_lab07_group02.bookStore.model.BookTag.fromString(rawTag).ifPresent(resolvedTags::add);
 			}
 			edition.setTags(resolvedTags);
+		}
+
+		if (request.copies() != null && !request.copies().isEmpty()) {
+			validateNotDigital(edition);
+			User uploader = adminUser;
+			if (uploader == null) {
+				uploader = users.findFirstByRole(User.Role.ADMIN)
+						.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
+			}
+			bookCopyService.createCopies(edition, uploader, request.copies());
 		}
 
 		try {

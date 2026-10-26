@@ -189,6 +189,29 @@ class BookAdminServiceTest {
 		assertThat(updated.getPrice()).isEqualTo(new BigDecimal("29.99"));
 		assertThat(updated.getPageNumber()).isEqualTo(400);
 		assertThat(updated.getDescription()).isEqualTo("Updated description");
+		assertThat(updated.getPublishDate()).isEqualTo(java.time.Instant.parse("2024-01-01T00:00:00Z"));
+		assertThat(updated.getPublisher()).isEqualTo("\"Doubleday\"");
+		verify(editions).saveAndFlush(edition);
+	}
+
+	@Test
+	void updatesBookClearsPublisherPublishDateAndAuthors() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		edition.setPublishDate(java.time.Instant.parse("2020-01-01T00:00:00Z"));
+		edition.setPublisher("\"Original Publisher\"");
+		edition.setAuthors(new java.util.LinkedHashSet<>(List.of(new Author("Original Author"))));
+
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getAuthors()).isEmpty();
+		assertThat(updated.getPublisher()).isNull();
+		assertThat(updated.getPublishDate()).isNull();
 		verify(editions).saveAndFlush(edition);
 	}
 
@@ -638,6 +661,59 @@ class BookAdminServiceTest {
 		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
 
 		assertThatThrownBy(() -> service.batchDeleteCopies(42L, List.of(1L)))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void updateWithNoCopiesSucceeds() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getCopies()).isEmpty();
+	}
+
+	@Test
+	void updateWithCopiesCreatesCopies() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		edition.setBookType("PAPERBACK");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 2);
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of(copyReq));
+		BookEdition updated = service.update(1L, req, admin);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getCopies()).hasSize(2);
+		for (BookCopy c : updated.getCopies()) {
+			assertThat(c.getEdition()).isSameAs(updated);
+			assertThat(c.getUploadedBy()).isSameAs(admin);
+		}
+	}
+
+	@Test
+	void updateWithCopiesThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("Digital World", List.of(), "9780593135204",
+				new BigDecimal("19.99"), "EBOOK", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		assertThatThrownBy(() -> service.update(42L, req))
 				.isInstanceOf(BookAdminException.class)
 				.hasMessageContaining("eBooks do not have physical copies");
 	}
