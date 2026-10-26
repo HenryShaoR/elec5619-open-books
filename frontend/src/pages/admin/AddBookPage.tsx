@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import {
@@ -21,7 +27,9 @@ import {
   Search,
   Trash,
   X,
+  ScanBarcode,
 } from "lucide-react";
+import { BarcodeScannerModal } from "../../components/common/BarcodeScannerModal";
 import { Loading } from "../../components/Loading.tsx";
 import { lookupEbookIsbn, uploadDigitalBook } from "../../api/digitalBooks.ts";
 import { BackButton } from "../../components/BackButton.tsx";
@@ -85,6 +93,7 @@ export default function AddBookPage() {
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [candidates, setCandidates] = useState<BookCandidate[]>([]);
   const [searchError, setSearchError] = useState("");
   const [detectedFormat, setDetectedFormat] = useState<
@@ -240,9 +249,9 @@ export default function AddBookPage() {
     };
   }, [editId]);
 
-  async function handleSearch(e?: FormEvent) {
+  async function handleSearch(e?: FormEvent, directQuery?: string) {
     if (e) e.preventDefault();
-    const query = searchQuery.trim();
+    const query = (directQuery ?? searchQuery).trim();
     if (!query) return;
 
     const cleanQuery = query.replace(/[^0-9Xx]/g, "");
@@ -286,6 +295,11 @@ export default function AddBookPage() {
     } finally {
       setSearching(false);
     }
+  }
+
+  function handleBarcodeScan(scannedIsbn: string) {
+    setSearchQuery(scannedIsbn);
+    handleSearch(undefined, scannedIsbn);
   }
 
   function handleSelect(candidate: BookCandidate) {
@@ -514,7 +528,7 @@ export default function AddBookPage() {
             err instanceof ApiError && err.status === 503
               ? "Private cloud storage is required to upload local images. Please configure S3 credentials."
               : "Failed to initialize image upload. " +
-                (err instanceof Error ? err.message : ""),
+                  (err instanceof Error ? err.message : ""),
           );
         }
       } else if (!coverPreview) {
@@ -694,17 +708,28 @@ export default function AddBookPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Enter ISBN-10 or ISBN-13..."
-                className="field-input py-3 text-[14px]"
+                className={`field-input py-3 text-[14px] ${searchQuery ? "pr-20" : "pr-11"}`}
               />
-              {searchQuery && (
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="text-xs font-semibold text-openbook-400 hover:text-openbook-700 cursor-pointer px-1.5 py-1"
+                  >
+                    Clear
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-openbook-400 hover:text-openbook-700 cursor-pointer"
+                  onClick={() => setIsScannerOpen(true)}
+                  title="Scan book barcode"
+                  aria-label="Scan book barcode"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-openbook-400 hover:bg-paper-100 hover:text-openbook-700 transition-colors cursor-pointer"
                 >
-                  Clear
+                  <ScanBarcode className="h-4 w-4" />
                 </button>
-              )}
+              </div>
             </div>
             <button
               type="submit"
@@ -725,6 +750,14 @@ export default function AddBookPage() {
               )}
             </button>
           </form>
+
+          <BarcodeScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onScan={handleBarcodeScan}
+            title="Scan Book Barcode"
+            description="Scan an ISBN barcode to search external book records."
+          />
 
           {searchError && (
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 p-4">
@@ -1415,8 +1448,8 @@ export default function AddBookPage() {
                       <div className="space-y-3">
                         {form.copies.length === 0 && (
                           <div className="text-center text-sm text-openbook-400 py-4 border border-dashed border-openbook-300 rounded-lg">
-                            No copies added yet. Click "+ Add Row" if you want to add
-                            inventory now, or leave empty.
+                            No copies added yet. Click "+ Add Row" if you want
+                            to add inventory now, or leave empty.
                           </div>
                         )}
                         {form.copies.map((copy, idx) => (

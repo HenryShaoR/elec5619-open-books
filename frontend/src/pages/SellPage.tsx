@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Search, Tag } from "lucide-react";
+import { BookOpen, Search, Tag, ScanBarcode } from "lucide-react";
+import { BarcodeScannerModal } from "../components/common/BarcodeScannerModal";
 import { ApiError } from "../api/auth";
 import {
   fetchMyListings,
@@ -33,6 +34,7 @@ export default function SellPage() {
   const [listings, setListings] = useState<SellListing[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
   const [lookingUp, setLookingUp] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
@@ -58,19 +60,27 @@ export default function SellPage() {
     };
   }, [accountId]);
 
-  async function handleLookup(event: FormEvent) {
-    event.preventDefault();
+  async function handleLookup(event?: FormEvent, targetIsbn?: string) {
+    if (event) event.preventDefault();
+    const query = (targetIsbn ?? isbn).trim();
+    if (!query) return;
+
     setError("");
     setNotice("");
     setCandidate(null);
     setLookingUp(true);
     try {
-      setCandidate(await lookupSellBook(isbn.trim()));
+      setCandidate(await lookupSellBook(query));
     } catch (err) {
       setError(errorMessage(err, "Could not find this book."));
     } finally {
       setLookingUp(false);
     }
+  }
+
+  function handleBarcodeScan(scannedIsbn: string) {
+    setIsbn(scannedIsbn);
+    handleLookup(undefined, scannedIsbn);
   }
 
   async function handlePublish(event: FormEvent) {
@@ -190,17 +200,28 @@ export default function SellPage() {
               <label htmlFor="sell-isbn" className="field-label">
                 ISBN-10 or ISBN-13
               </label>
-              <input
-                id="sell-isbn"
-                value={isbn}
-                onChange={(event) => {
-                  setIsbn(event.target.value);
-                  setCandidate(null);
-                }}
-                placeholder="e.g. 9780441172719"
-                required
-                className="field-input"
-              />
+              <div className="relative">
+                <input
+                  id="sell-isbn"
+                  value={isbn}
+                  onChange={(event) => {
+                    setIsbn(event.target.value);
+                    setCandidate(null);
+                  }}
+                  placeholder="e.g. 9780441172719"
+                  required
+                  className="field-input pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsScannerOpen(true)}
+                  title="Scan book barcode"
+                  aria-label="Scan book barcode"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-lg text-openbook-400 hover:bg-paper-100 hover:text-openbook-700 transition-colors cursor-pointer"
+                >
+                  <ScanBarcode className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             <button
               type="submit"
@@ -214,6 +235,14 @@ export default function SellPage() {
           <p className="mt-2.5 text-xs text-openbook-500">
             We check OpenBooks first, then OpenLibrary.
           </p>
+
+          <BarcodeScannerModal
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onScan={handleBarcodeScan}
+            title="Scan Book Barcode"
+            description="Scan an ISBN barcode to lookup the book details."
+          />
 
           {candidate && (
             <div className="mt-7 border-t border-openbook-line pt-6">
