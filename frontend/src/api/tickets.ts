@@ -35,7 +35,7 @@ export interface Ticket {
 export interface TicketInput {
   type: TicketType;
   subject: string;
-  description: string;
+  description?: string;
   orderId?: number | null;
   bookCopyId?: number | null;
   expectedAmount?: number | null;

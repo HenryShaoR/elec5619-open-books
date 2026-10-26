@@ -24,7 +24,7 @@ export function TicketDetails({ ticket }: { ticket: Ticket }) {
         </span>
       </div>
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-openbook-700">
-        {ticket.description || "No description yet."}
+        {ticket.description || "No description provided."}
       </p>
       <dl className="grid grid-cols-2 gap-4 rounded-xl bg-paper-100 p-4 text-sm">
         <div>

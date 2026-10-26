@@ -129,8 +129,8 @@ public class TicketService {
         return response(ticket);
     }
     private void validate(Ticket ticket, boolean submitting) {
-        if (submitting && (ticket.subject.isBlank() || ticket.description.isBlank()))
-            throw bad("Enter a subject and description before submitting.");
+        if (submitting && ticket.subject.isBlank())
+            throw bad("Enter a subject before submitting.");
         handler(ticket).validate(ticket, submitting);
     }
     private void fields(Ticket ticket, String subject, String description, BigDecimal expected, String isbn, BigDecimal price) {

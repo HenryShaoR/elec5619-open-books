@@ -29,7 +29,7 @@ export function TicketFormModal({
   const dialog = useRef<HTMLDialogElement>(null);
   const [saved, setSaved] = useState(ticket);
   const [subject, setSubject] = useState(initial.subject);
-  const [description, setDescription] = useState(initial.description);
+  const [description, setDescription] = useState(initial.description ?? "");
   const [expected, setExpected] = useState(
     initial.expectedAmount?.toString() ?? "",
   );
@@ -47,11 +47,8 @@ export function TicketFormModal({
 
   async function save(submit: boolean) {
     if (busy || stale) return;
-    if (
-      (submit || saved?.state === "OPEN") &&
-      (!subject.trim() || !description.trim())
-    ) {
-      setError("Enter a subject and description.");
+    if ((submit || saved?.state === "OPEN") && !subject.trim()) {
+      setError("Enter a subject.");
       return;
     }
     const payload: TicketInput = {
@@ -146,7 +143,7 @@ export function TicketFormModal({
           />
         </label>
         <label className="block">
-          <span className="field-label">Description</span>
+          <span className="field-label">Description (optional)</span>
           <textarea
             className="field-input min-h-28"
             value={description}

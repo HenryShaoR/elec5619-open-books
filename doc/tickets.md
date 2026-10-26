@@ -35,7 +35,8 @@ amounts, and sell prices can still be edited while Open.
 
 Users may access only their own tickets, and active admin permissions are checked
 on every admin route. Suspended users cannot create or manage tickets. Subject
-and description are required at submission; drafts can retain incomplete text.
+is required at submission; descriptions are optional for every ticket type.
+Drafts can retain incomplete text.
 There are no conversation threads, attachments, email notifications, priorities,
 or assignment workflows.
 

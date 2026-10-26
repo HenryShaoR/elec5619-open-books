@@ -121,7 +121,7 @@ class TicketIntegrationTest {
             "Dune", List.of("Frank Herbert"), "9780441172719", 400, "A book", null, "1965", "Publisher", "local")));
     }
     TicketResponse draft(Ticket.Type type, long copy) {
-        return service.create(1, new TicketRequests.Create(type, "Request", "Please help with this book.", 1L, copy,
+        return service.create(1, new TicketRequests.Create(type, "Request", null, 1L, copy,
                 type == Ticket.Type.REFUND ? new BigDecimal("20.00") : null, null, null));
     }
     TicketResponse open(Ticket.Type type, long copy) {
@@ -150,13 +150,13 @@ class TicketIntegrationTest {
         assertThatThrownBy(() -> service.edit(1, closed.id(), new TicketRequests.Edit(closed.version(), "Again", "Again", null,null,null))).hasMessageContaining("Closed tickets");
         assertThatThrownBy(() -> service.submit(1, closed.id(), closed.version())).hasMessageContaining("Only Draft");
     }
-    @Test void missingDetailsMayBeSavedAsDraftButCannotBeSubmitted() {
+    @Test void missingSubjectMayBeSavedAsDraftButCannotBeSubmitted() {
         var draft = service.create(1, new TicketRequests.Create(Ticket.Type.GENERAL, "", "", null,null,null,null,null));
-        assertThatThrownBy(() -> service.submit(1, draft.id(), draft.version())).hasMessageContaining("subject and description");
+        assertThatThrownBy(() -> service.submit(1, draft.id(), draft.version())).hasMessageContaining("Enter a subject before submitting");
         assertThat(service.get(1, draft.id()).state()).isEqualTo(Ticket.State.DRAFT);
     }
     @Test void generalTicketsHaveFinalDecisionsAndNoPaymentEffects() {
-        var draft = service.create(1, new TicketRequests.Create(Ticket.Type.GENERAL, "Help", "Question", null,null,null,null,null));
+        var draft = service.create(1, new TicketRequests.Create(Ticket.Type.GENERAL, "Help", null, null,null,null,null,null));
         var open = service.submit(1, draft.id(), draft.version());
         var result = service.resolve(open.id(), admin, new TicketRequests.Resolve(open.version(), Ticket.Resolution.RESOLVED, "Answer",null,null));
         assertThat(result.adminNote()).isEqualTo("Answer");
@@ -297,10 +297,10 @@ class TicketIntegrationTest {
         assertThat(count("book_copies")).isEqualTo(5);
     }
     @Test void openSellTicketCannotChangeItsBookButCanChangePrice() {
-        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell Dune","Pre-owned copy",null,null,null,"9780441172719",new BigDecimal("15")));
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell Dune",null,null,null,null,"9780441172719",new BigDecimal("15")));
         var open = service.submit(1,draft.id(),draft.version());
         assertThatThrownBy(() -> service.edit(1,open.id(),new TicketRequests.Edit(open.version(),"Sell","Updated",null,"9781234567897",BigDecimal.TEN))).hasMessageContaining("cannot be changed");
-        assertThat(service.edit(1,open.id(),new TicketRequests.Edit(open.version(),"Sell","Updated",null,open.isbn(),BigDecimal.TEN)).price()).isEqualByComparingTo("10.00");
+        assertThat(service.edit(1,open.id(),new TicketRequests.Edit(open.version(),"Sell"," ",null,open.isbn(),BigDecimal.TEN)).price()).isEqualByComparingTo("10.00");
     }
     @Test void refundWorkersRunOutsideDecisionTransactionAndRetainTheirProviderReferences() throws Exception {
         var closed = approve(open(Ticket.Type.REFUND,2),"12.34",false);
