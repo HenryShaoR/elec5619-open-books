@@ -6,6 +6,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,18 +32,15 @@ public class BookAiEnrichmentService {
 	private final BookDescriptionFeature descriptionFeature;
 	private final BookTagClassificationFeature tagClassificationFeature;
 
-	/**
-	 * Spring-managed model clients are injected and bridged into the features directly.
-	 * Uses ChatGPT for book description generation, and Gemini for book tag classification.
-	 */
 	@Autowired
 	public BookAiEnrichmentService(
 			BookEditionRepository editions,
-			GeminiModelClient geminiClient,
-			ChatGptModelClient chatGptClient) {
+			AiModelClientResolver resolver,
+			@Value("${app.ai.features.description-provider:gemini}") String descriptionProvider,
+			@Value("${app.ai.features.tag-classification-provider:gemini}") String tagProvider) {
 		this(editions,
-				new BookDescriptionFeature(chatGptClient),
-				new BookTagClassificationFeature(geminiClient));
+				new BookDescriptionFeature(resolver.resolve(descriptionProvider)),
+				new BookTagClassificationFeature(resolver.resolve(tagProvider)));
 	}
 
 	BookAiEnrichmentService(
