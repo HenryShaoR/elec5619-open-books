@@ -391,6 +391,11 @@ public class BookAdminService {
 
 	@Transactional
 	public BookEdition update(long editionId, BookRequest request) {
+		return update(editionId, request, null);
+	}
+
+	@Transactional
+	public BookEdition update(long editionId, BookRequest request, User adminUser) {
 		BookEdition edition = editions.findById(editionId)
 				.orElseThrow(BookAdminException::notFound);
 
@@ -467,6 +472,16 @@ public class BookAdminService {
 				elec5619_lab07_group02.bookStore.model.BookTag.fromString(rawTag).ifPresent(resolvedTags::add);
 			}
 			edition.setTags(resolvedTags);
+		}
+
+		if (request.copies() != null && !request.copies().isEmpty()) {
+			validateNotDigital(edition);
+			User uploader = adminUser;
+			if (uploader == null) {
+				uploader = users.findFirstByRole(User.Role.ADMIN)
+						.orElseThrow(() -> new IllegalStateException("No ADMIN user found in database to assign as platform uploader."));
+			}
+			bookCopyService.createCopies(edition, uploader, request.copies());
 		}
 
 		try {
