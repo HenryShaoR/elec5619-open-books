@@ -43,6 +43,7 @@ type Book {
     recommendations: [Book!]!
     comments(page: Int, size: Int, sort: String): CommentPage!
     hasOrdered: Boolean!
+    tags: [String!]!
 }
 
 type AvailableCopyGroup {

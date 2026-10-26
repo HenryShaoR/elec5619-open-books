@@ -22,6 +22,15 @@ public record AiRequest(
 		String responseMimeType,
 		boolean webSearchEnabled) {
 
+	public AiRequest(
+			String systemInstruction,
+			List<AiMessage> messages,
+			Double temperature,
+			Integer maxOutputTokens,
+			String responseMimeType) {
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, false);
+	}
+
 	public AiRequest {
 		messages = (messages == null) ? List.of() : List.copyOf(messages);
 		if (temperature == null) {
@@ -33,6 +42,13 @@ public record AiRequest(
 		if (responseMimeType == null || responseMimeType.isBlank()) {
 			responseMimeType = "text/plain";
 		}
+	}
+
+	/**
+	 * Convenience factory for a standard single-turn text prompt with an optional system instruction.
+	 */
+	public static AiRequest singleTurn(String systemInstruction, String userPrompt) {
+		return singleTurn(systemInstruction, userPrompt, false);
 	}
 
 	/**
@@ -50,6 +66,13 @@ public record AiRequest(
 
 	/**
 	 * Convenience factory for a single-turn prompt requesting structured JSON output.
+	 */
+	public static AiRequest singleTurnJson(String systemInstruction, String userPrompt) {
+		return singleTurnJson(systemInstruction, userPrompt, false);
+	}
+
+	/**
+	 * Convenience factory for a single-turn prompt requesting structured JSON output with optional search grounding.
 	 */
 	public static AiRequest singleTurnJson(String systemInstruction, String userPrompt, boolean webSearchEnabled) {
 		return new AiRequest(

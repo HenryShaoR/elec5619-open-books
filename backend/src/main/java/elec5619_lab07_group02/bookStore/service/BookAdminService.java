@@ -168,7 +168,8 @@ public class BookAdminService {
 		BookRequest request = new BookRequest(metadata.title(), metadata.authors(), isbn,
 				metadata.buyPrice(), derivedBookType, metadata.pageNumber(),
 				metadata.description(), metadata.coverImage(), metadata.publishYear(),
-				metadata.publisher(), List.of());
+				metadata.publisher(), List.of(),
+				metadata.tags() != null ? metadata.tags() : List.of());
 		BookEdition edition = add(request, adminUser);
 		edition.setUrl(key);
 		return editions.saveAndFlush(edition);
@@ -244,6 +245,10 @@ public class BookAdminService {
 			year = String.valueOf(edition.getPublishDate().atZone(java.time.ZoneOffset.UTC).getYear());
 		}
 
+		List<String> tags = (edition.getTags() != null)
+				? edition.getTags().stream().map(elec5619_lab07_group02.bookStore.model.BookTag::name).toList()
+				: List.of();
+
 		return new BookCandidateDto(
 				edition.getTitle(),
 				authors,
@@ -253,7 +258,8 @@ public class BookAdminService {
 				edition.getCoverImage(),
 				year,
 				edition.getPublisher(),
-				"Local Database");
+				"Local Database",
+				tags);
 	}
 
 	@Transactional(readOnly = true)
@@ -338,6 +344,14 @@ public class BookAdminService {
 			String publisher = blankToNull(request.publisher());
 			if (publisher != null) {
 				edition.setPublisher(formatPublisherJson(publisher));
+			}
+
+			if (request.tags() != null && !request.tags().isEmpty()) {
+				java.util.Set<elec5619_lab07_group02.bookStore.model.BookTag> resolvedTags = new java.util.LinkedHashSet<>();
+				for (String rawTag : request.tags()) {
+					elec5619_lab07_group02.bookStore.model.BookTag.fromString(rawTag).ifPresent(resolvedTags::add);
+				}
+				edition.setTags(resolvedTags);
 			}
 		}
 
@@ -429,6 +443,14 @@ public class BookAdminService {
 		String publisher = blankToNull(request.publisher());
 		if (publisher != null) {
 			edition.setPublisher(formatPublisherJson(publisher));
+		}
+
+		if (request.tags() != null) {
+			java.util.Set<elec5619_lab07_group02.bookStore.model.BookTag> resolvedTags = new java.util.LinkedHashSet<>();
+			for (String rawTag : request.tags()) {
+				elec5619_lab07_group02.bookStore.model.BookTag.fromString(rawTag).ifPresent(resolvedTags::add);
+			}
+			edition.setTags(resolvedTags);
 		}
 
 		try {

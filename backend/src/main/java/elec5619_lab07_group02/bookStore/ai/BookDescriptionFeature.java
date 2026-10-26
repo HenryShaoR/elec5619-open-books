@@ -79,6 +79,15 @@ public class BookDescriptionFeature extends AiFeature<BookDescriptionInput, Stri
 			text = text.substring(1, text.length() - 1).trim();
 		}
 
+		// Remove common leading labels or conversational prefixes
+		text = text.replaceAll("(?i)^(Here is a (brief |compelling |concise )?(synopsis|description|summary)( of the book)?:\\s*)", "");
+		text = text.replaceAll("(?i)^(Synopsis|Description|Summary):\\s*", "");
+
+		// In case quotes were inside
+		if (text.startsWith("\"") && text.endsWith("\"") && text.length() > 2) {
+			text = text.substring(1, text.length() - 1).trim();
+		}
+
 		return text.isBlank() ? Optional.empty() : Optional.of(text.trim());
 	}
 
