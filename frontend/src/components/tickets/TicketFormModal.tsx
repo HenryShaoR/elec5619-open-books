@@ -202,7 +202,9 @@ export function TicketFormModal({
               />
             </label>
             <p className="text-sm text-openbook-600">
-              Your pre-owned copy will appear in the store after admin approval.
+              The bookstore buys your pre-owned copy for the requested amount
+              after approval. Complete Stripe payout setup on the Sell page to
+              receive a test transfer.
             </p>
           </>
         )}

@@ -13,6 +13,7 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { useAuth } from "../hooks/useAuth";
 import { BackButton } from "../components/BackButton";
 import { normalizeToIsbn13 } from "../utils/isbn";
+import { SellerPayoutSetup } from "../components/tickets/SellerPayoutSetup";
 import { TicketFormModal } from "../components/tickets/TicketFormModal";
 import type { TicketInput } from "../api/tickets";
 
@@ -135,11 +136,13 @@ export default function SellPage() {
           List a Pre-Owned Book
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-openbook-600">
-          Look up your copy by ISBN and set your asking price. An admin reviews
-          your request before the copy appears in the store.
+          Offer your copy to the bookstore. If approved, the bookstore pays your
+          requested amount through Stripe test mode and sets its own resale
+          price.
         </p>
       </div>
 
+      <SellerPayoutSetup accountId={user.id} />
       {error && (
         <p
           role="alert"
@@ -238,7 +241,7 @@ export default function SellPage() {
               <form onSubmit={handleRequest} className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="sell-price" className="field-label">
-                    Your asking price (AUD)
+                    Amount you want to receive (AUD)
                   </label>
                   <input
                     id="sell-price"
@@ -270,7 +273,7 @@ export default function SellPage() {
             <div>
               <p className="eyebrow">Inventory</p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-openbook-900">
-                My listings
+                Existing seller listings
               </h2>
             </div>
             <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
@@ -287,10 +290,11 @@ export default function SellPage() {
             <div className="my-8 rounded-xl border border-dashed border-openbook-line bg-paper-50 p-8 text-center">
               <Tag className="mx-auto h-8 w-8 text-paper-300" />
               <p className="mt-3 text-sm font-semibold text-openbook-800">
-                You have no listings yet.
+                You have no existing seller listings.
               </p>
               <p className="mt-1 text-xs text-openbook-500">
-                Search for an ISBN above to list your first book.
+                New bookstore purchase requests and payments appear in My
+                Tickets.
               </p>
             </div>
           ) : (

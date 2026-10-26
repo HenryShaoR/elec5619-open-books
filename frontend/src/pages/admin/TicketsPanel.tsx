@@ -11,6 +11,8 @@ import {
   type TicketResolution,
   type TicketType,
 } from "../../api/tickets";
+import { AddCopiesModal } from "../../components/admin/AddCopiesModal";
+import type { CopyRequest } from "../../types/book";
 import { TicketDetails } from "../../components/tickets/TicketDetails";
 import TabSelector from "../../components/TabSelector";
 
@@ -160,6 +162,7 @@ function TicketReview({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [sellModal, setSellModal] = useState(false);
   const load = useCallback(
     () =>
       getAdminTicket(initial.id)
@@ -196,12 +199,15 @@ function TicketReview({
   useEffect(() => {
     void load();
   }, [load]);
+  const sellerPaymentStatus = ticket.sellerPayment?.status;
   useEffect(() => {
-    if (
-      !ticket.refundStatus ||
-      !["REQUESTED", "PROCESSING", "PENDING"].includes(ticket.refundStatus)
-    )
-      return;
+    const refundPending =
+      ticket.refundStatus &&
+      ["REQUESTED", "PROCESSING", "PENDING"].includes(ticket.refundStatus);
+    const sellerPending =
+      sellerPaymentStatus &&
+      ["REQUESTED", "PROCESSING"].includes(sellerPaymentStatus);
+    if (!refundPending && !sellerPending) return;
     let active = true;
     const timer = window.setInterval(() => {
       getAdminTicket(ticket.id)
@@ -214,9 +220,9 @@ function TicketReview({
       active = false;
       window.clearInterval(timer);
     };
-  }, [ticket.id, ticket.refundStatus]);
+  }, [ticket.id, ticket.refundStatus, sellerPaymentStatus]);
 
-  async function resolve(resolution: TicketResolution) {
+  async function resolve(resolution: TicketResolution, copy?: CopyRequest) {
     setBusy(true);
     setError("");
     try {
@@ -227,7 +233,7 @@ function TicketReview({
             ? amountCents / 100
             : undefined;
       onUpdated(
-        await resolveTicket(ticket, resolution, note, amount, received),
+        await resolveTicket(ticket, resolution, note, amount, received, copy),
       );
     } catch (failure) {
       setError(
@@ -236,6 +242,7 @@ function TicketReview({
           : "Could not resolve this ticket.",
       );
       await load();
+      if (copy) throw failure;
     } finally {
       setBusy(false);
     }
@@ -244,7 +251,8 @@ function TicketReview({
     loading ||
     busy ||
     ((ticket.type === "RETURN" || ticket.type === "REFUND") && !preview) ||
-    (ticket.type === "RETURN" && !received);
+    (ticket.type === "RETURN" && !received) ||
+    (ticket.type === "SELL" && !ticket.sellerPayoutReady);
   return (
     <div className="surface-card p-6 sm:p-7">
       <TicketDetails ticket={ticket} />
@@ -317,8 +325,15 @@ function TicketReview({
           )}
           {ticket.type === "SELL" && (
             <p className="rounded-xl bg-paper-100 p-4 text-sm text-openbook-600">
-              Approval publishes one pre-owned copy at the requested price,
-              grouped with the same ISBN.
+              The bookstore pays the seller {money.format(ticket.price ?? 0)}.
+              Use Add Copies to set the resale and rental prices for one
+              pre-owned copy.
+              {!ticket.sellerPayoutReady && (
+                <span className="mt-2 block font-semibold text-amber-800">
+                  The seller must finish Stripe payout setup on the Sell page
+                  before approval. Refresh after setup.
+                </span>
+              )}
             </p>
           )}
           <label className="block">
@@ -342,9 +357,11 @@ function TicketReview({
               className="btn btn-primary"
               disabled={approvalBlocked}
               onClick={() =>
-                void resolve(
-                  ticket.type === "GENERAL" ? "RESOLVED" : "APPROVED",
-                )
+                ticket.type === "SELL"
+                  ? setSellModal(true)
+                  : void resolve(
+                      ticket.type === "GENERAL" ? "RESOLVED" : "APPROVED",
+                    )
               }
             >
               {busy
@@ -355,10 +372,35 @@ function TicketReview({
                     ? "Confirm return"
                     : ticket.type === "REFUND"
                       ? "Approve refund"
-                      : "Approve listing"}
+                      : "Approve & add copy"}
             </button>
           </div>
         </div>
+      )}
+      {sellModal && (
+        <AddCopiesModal
+          title="Approve purchase & add copy"
+          confirmText="Approve, pay & add copy"
+          buyPriceLabel="Resale Price (AUD)"
+          initialValues={{
+            isNew: false,
+            buyPrice: ticket.price,
+            rentPrice: null,
+            amount: 1,
+          }}
+          fixedQuantity={1}
+          fixedCondition={false}
+          onClose={() => setSellModal(false)}
+          onSubmit={(copy) => resolve("APPROVED", copy)}
+        >
+          <p>
+            Pay the seller <strong>{money.format(ticket.price ?? 0)}</strong>{" "}
+            through Stripe test mode and add this copy to bookstore inventory.
+          </p>
+          <p className="mt-2">
+            ISBN: {ticket.isbn}. Set the price customers will pay below.
+          </p>
+        </AddCopiesModal>
       )}
     </div>
   );

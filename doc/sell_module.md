@@ -1,6 +1,8 @@
 # Sell module
 
-This module lets a signed-in user request approval to list one second-hand physical copy of a book. It lives in
+This module lets a signed-in user offer one second-hand physical copy to the bookstore.
+The seller's requested payment and the bookstore's resale/rental prices are separate.
+See [Seller payouts](seller_payouts.md) for Stripe Connect setup and the buyout flow. It lives in
 `backend/.../bookStore/sell/`, `frontend/src/api/sell.ts`, and
 `frontend/src/pages/SellPage.tsx`. The `/sell` page opens a Sell ticket form; admins approve it under **Sell Book**.
 
@@ -21,10 +23,10 @@ read-only and needs no sign-in.
 
 Ticket approval performs its own ISBN lookup, so book metadata cannot be forged by the
 browser. It reuses `BookEdition` for shared metadata and stores ownership,
-used condition, and asking price in `BookCopy`. V21 stores the approval request.
+used condition, and the admin's resale/rental prices in `BookCopy`. V21 stores the approval request; V22 records the seller's requested payment and Connect destination.
 Only approved copies appear in the public catalogue; existing listings remain available.
 The former `POST /api/sell/listings` endpoint is removed. See [Tickets](tickets.md) for the API.
-The seller's ISBN input is a search key. The server fills the catalogue edition's
+New approved copies belong to the bookstore's approving administrator; the seller receives a test Stripe Connect transfer for the requested amount. Existing seller-owned listings remain unchanged. The seller's ISBN input is a search key. The server fills the catalogue edition's
 ISBN from the matched book record and generates a separate ID for the seller's
 listing; the seller does not choose either stored ID.
 

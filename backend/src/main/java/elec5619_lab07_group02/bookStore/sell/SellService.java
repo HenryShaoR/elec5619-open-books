@@ -74,6 +74,25 @@ public class SellService {
 		return SellListingResponse.from(copy);
 	}
 
+    /** A bookstore buyout uses admin-owned inventory and the admin's resale/rental prices. */
+    @Transactional
+    public SellListingResponse acquire(User admin, String rawIsbn,
+            elec5619_lab07_group02.bookStore.dto.request.CopyRequest request) {
+        if (admin == null || admin.getRole() != User.Role.ADMIN || admin.getStatus() != User.Status.ACTIVE)
+            throw elec5619_lab07_group02.bookStore.exception.LoginException.adminOnly();
+        String isbn = normalizeIsbn(rawIsbn);
+        requirePhysical(isbn);
+        BookCandidateDto candidate = findCandidate(isbn);
+        BookEdition edition = editions.findByIsbnAny(isbn)
+                .or(() -> candidate.isbn13() == null ? java.util.Optional.empty() : editions.findByIsbn13(candidate.isbn13()))
+                .orElseGet(() -> bookAdminService.add(new BookRequest(candidate.title(), candidate.authors(),
+                    candidate.isbn13() == null ? "" : candidate.isbn13(), request.buyPrice(), "PHYSICAL",
+                    candidate.pageNumber(), candidate.description(), candidate.coverImage(), candidate.publishYear(),
+                    candidate.publisher(), List.of()), admin));
+        BookCopy copy = listings.saveAndFlush(new BookCopy(edition, admin, false, request.buyPrice(), request.rentPrice()));
+        return SellListingResponse.from(copy);
+    }
+
 	@Transactional(readOnly = true)
 	public List<SellListingResponse> mine(Long sellerId) {
 		loginService.requireAccount(sellerId);

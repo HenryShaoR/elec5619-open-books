@@ -3,13 +3,18 @@ package elec5619_lab07_group02.bookStore.ticket;
 import org.springframework.stereotype.Component;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.sell.SellService;
-import elec5619_lab07_group02.bookStore.sell.SellCreateRequest;
+import elec5619_lab07_group02.bookStore.sell.SellerConnectService;
+import elec5619_lab07_group02.bookStore.sell.SellerPaymentRepository;
 import static elec5619_lab07_group02.bookStore.ticket.TicketErrors.*;
 
 @Component
 public class SellBookTicketHandler implements TicketHandler {
     private final SellService sell;
-    public SellBookTicketHandler(SellService sell) { this.sell = sell; }
+    private final SellerConnectService connect;
+    private final SellerPaymentRepository payments;
+    public SellBookTicketHandler(SellService sell, SellerConnectService connect, SellerPaymentRepository payments) {
+        this.sell = sell; this.connect = connect; this.payments = payments;
+    }
     public Ticket.Type type() { return Ticket.Type.SELL; }
     public void validate(Ticket ticket, boolean submitting) {
         var request = (SellBookTicket) ticket;
@@ -24,6 +29,13 @@ public class SellBookTicketHandler implements TicketHandler {
     public void approve(Ticket ticket, User admin, TicketRequests.Resolve decision) {
         validate(ticket, true);
         var request = (SellBookTicket) ticket;
-        request.listingId = sell.publish(ticket.requester.getId(), new SellCreateRequest(request.isbn, request.price, false)).id();
+        var copy = decision.copy();
+        if (copy == null) throw bad("Set the resale and borrowing details in Add Copies before approving.");
+        if (copy.amount() != 1 || copy.isNew()) throw bad("A Sell ticket adds exactly one pre-owned copy.");
+        request.resalePrice = PhysicalTicketSupport.money(copy.buyPrice(), true);
+        request.rentPrice = PhysicalTicketSupport.money(copy.rentPrice(), false);
+        String destination = connect.requireReady(ticket.requester.getId());
+        request.listingId = sell.acquire(admin, request.isbn, copy).id();
+        payments.enqueue(ticket.id, ticket.requester.getId(), destination, request.price.movePointRight(2).longValueExact());
     }
 }

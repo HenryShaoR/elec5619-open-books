@@ -46,7 +46,7 @@ class TicketIntegrationTest {
     @EnableJpaRepositories(basePackageClasses = {UserRepository.class, TicketRepository.class, SellListingRepository.class})
     @Import({TicketService.class, TicketDataRepository.class, BookReturnRepository.class,
         BookReturnTicketHandler.class, BookRefundTicketHandler.class, SellBookTicketHandler.class,
-        GeneralTicketHandler.class, SellService.class})
+        GeneralTicketHandler.class, SellService.class, SellerConnectService.class, SellerPaymentRepository.class})
     static class TestApp {}
 
     static PostgreSQLContainer<?> postgres;
@@ -82,13 +82,16 @@ class TicketIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @MockitoBean LoginService accounts;
     @MockitoBean StripeGateway stripe;
+    @MockitoBean StripeConnectGateway connect;
+    @Autowired SellerPaymentRepository sellerPayments;
+    @Autowired SellerConnectService connectService;
     @MockitoBean BookAdminService catalogue;
     @MockitoBean BookFormatService formats;
     @MockitoBean Clock clock;
     static final Instant NOW = Instant.now();
     User admin;
 
-    @BeforeEach void seed() {
+    @BeforeEach void seed() throws Exception {
         when(clock.instant()).thenReturn(NOW);
         when(clock.getZone()).thenReturn(ZoneOffset.UTC);
         jdbc.execute("TRUNCATE users, book_edition, authors, stripe_webhook_events RESTART IDENTITY CASCADE");
@@ -116,6 +119,9 @@ class TicketIntegrationTest {
             return user;
         });
         admin = users.findById(3L).orElseThrow();
+        jdbc.update("INSERT INTO seller_connect_accounts(user_id,request_id,account_id,ready) VALUES (1,?,'acct_seller',true)", UUID.randomUUID());
+        when(connect.enabled()).thenReturn(true);
+        when(connect.ready("acct_seller",1)).thenReturn(true);
         when(formats.classifyIsbn(anyString())).thenReturn("PAPER");
         when(catalogue.lookupCandidateByIsbn(anyString())).thenReturn(Optional.of(new BookCandidateDto(
             "Dune", List.of("Frank Herbert"), "9780441172719", 400, "A book", null, "1965", "Publisher", "local")));
@@ -129,7 +135,8 @@ class TicketIntegrationTest {
     }
     TicketResponse approve(TicketResponse ticket, String amount, boolean received) {
         return service.resolve(ticket.id(), admin, new TicketRequests.Resolve(ticket.version(), Ticket.Resolution.APPROVED,
-                "Reviewed", amount == null ? null : new BigDecimal(amount), received));
+                "Reviewed", amount == null ? null : new BigDecimal(amount), received,
+                ticket.type() == Ticket.Type.SELL ? new elec5619_lab07_group02.bookStore.dto.request.CopyRequest(false, new BigDecimal("24.50"), new BigDecimal("3.50"), 1) : null));
     }
     long count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class); }
     String string(String sql) { return jdbc.queryForObject(sql, String.class); }
@@ -283,7 +290,7 @@ class TicketIntegrationTest {
             assertThat(count("tickets")).isEqualTo(1);
         } finally { executor.shutdownNow(); }
     }
-    @Test void sellApprovalCreatesOneCopyForSellerAndReusesIsbn() {
+    @Test void sellApprovalBuysOneStoreOwnedCopyAtSeparateResalePricesAndReusesIsbn() {
         var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell Dune","Pre-owned copy",null,null,null,"0441172717",new BigDecimal("15")));
         var open = service.submit(1,draft.id(),draft.version());
         assertThat(count("book_copies")).isEqualTo(4);
@@ -291,8 +298,12 @@ class TicketIntegrationTest {
         assertThat(closed.listingId()).isNotNull();
         assertThat(count("book_copies")).isEqualTo(5);
         assertThat(count("book_edition")).isEqualTo(3);
-        assertThat(jdbc.queryForMap("SELECT edition_id, uploaded_by, status FROM book_copies WHERE copy_id = ?",closed.listingId()))
-            .containsEntry("edition_id",1L).containsEntry("uploaded_by",1L).containsEntry("status","AVAILABLE");
+        assertThat(jdbc.queryForMap("SELECT edition_id, uploaded_by, status, buy_price, rent_price FROM book_copies WHERE copy_id = ?",closed.listingId()))
+            .containsEntry("edition_id",1L).containsEntry("uploaded_by",3L).containsEntry("status","AVAILABLE")
+            .containsEntry("buy_price",new BigDecimal("24.50")).containsEntry("rent_price",new BigDecimal("3.50"));
+        assertThat(closed.sellerPayment().amount()).isEqualByComparingTo("15.00");
+        assertThat(closed.sellerPayment().status()).isEqualTo("REQUESTED");
+        assertThat(count("seller_payments")).isEqualTo(1);
         assertThatThrownBy(() -> approve(open,null,false)).isInstanceOf(ResponseStatusException.class);
         assertThat(count("book_copies")).isEqualTo(5);
     }
@@ -327,4 +338,96 @@ class TicketIntegrationTest {
         new BookReturnRefundWorker(returns,stripe,clock).refunds();
         assertThat(service.get(1,open.id()).refundStatus()).isEqualTo("SUCCEEDED");
     }
+    @Test void sellApprovalRequiresReadyAccountAndOnePreOwnedCopy() throws Exception {
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell",null,null,null,null,"9780441172719",new BigDecimal("15")));
+        var open = service.submit(1,draft.id(),draft.version());
+        assertThatThrownBy(() -> service.resolve(open.id(),admin,new TicketRequests.Resolve(open.version(),Ticket.Resolution.APPROVED,null,null,null)))
+            .hasMessageContaining("Add Copies");
+        var two = new elec5619_lab07_group02.bookStore.dto.request.CopyRequest(false,BigDecimal.TEN,null,2);
+        assertThatThrownBy(() -> service.resolve(open.id(),admin,new TicketRequests.Resolve(open.version(),Ticket.Resolution.APPROVED,null,null,null,two)))
+            .hasMessageContaining("exactly one pre-owned");
+        var brandNew = new elec5619_lab07_group02.bookStore.dto.request.CopyRequest(true,BigDecimal.TEN,null,1);
+        assertThatThrownBy(() -> service.resolve(open.id(),admin,new TicketRequests.Resolve(open.version(),Ticket.Resolution.APPROVED,null,null,null,brandNew)))
+            .hasMessageContaining("exactly one pre-owned");
+        when(connect.ready("acct_seller",1)).thenReturn(false);
+        assertThatThrownBy(() -> approve(open,null,false)).hasMessageContaining("finish Stripe payout setup");
+        assertThat(count("seller_payments")).isZero();
+        assertThat(count("book_copies")).isEqualTo(4);
+        assertThat(service.get(1,open.id()).state()).isEqualTo(Ticket.State.OPEN);
+    }
+    @Test void sellerTransferRunsAfterCommitAndConcurrentRetriesPayOnlyOnce() throws Exception {
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell",null,null,null,null,"9780441172719",new BigDecimal("15")));
+        var open = service.submit(1,draft.id(),draft.version());
+        approve(open,null,false);
+        when(connect.transfer(any())).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(count("seller_payments")).isEqualTo(1);
+            assertThat(count("book_copies")).isEqualTo(5);
+            var payment = invocation.getArgument(0,SellerPaymentRepository.Payment.class);
+            assertThat(payment.cents()).isEqualTo(1500);
+            assertThat(payment.destination()).isEqualTo("acct_seller");
+            return "tr_seller";
+        });
+        var processor = new SellerPaymentProcessor(sellerPayments,connect,clock);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var latch = new CountDownLatch(1);
+            var a = pool.submit(() -> { latch.await(); processor.payNow(open.id()); return true; });
+            var b = pool.submit(() -> { latch.await(); processor.payNow(open.id()); return true; });
+            latch.countDown(); a.get(10,TimeUnit.SECONDS); b.get(10,TimeUnit.SECONDS);
+        } finally { pool.shutdownNow(); }
+        verify(connect,times(1)).transfer(any());
+        assertThat(service.get(1,open.id()).sellerPayment().status()).isEqualTo("SUCCEEDED");
+        assertThat(service.get(1,open.id()).sellerPayment().transferId()).isEqualTo("tr_seller");
+    }
+    @Test void lostSellerTransferResponseRetriesTheSameFrozenPayment() throws Exception {
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell",null,null,null,null,"9780441172719",new BigDecimal("15")));
+        var open = service.submit(1,draft.id(),draft.version()); approve(open,null,false);
+        var processor = new SellerPaymentProcessor(sellerPayments,connect,clock);
+        when(connect.transfer(any())).thenThrow(new IllegalStateException("Response lost"));
+        processor.payNow(open.id());
+        var original = sellerPayments.forTicket(open.id()).orElseThrow();
+        assertThat(original.status()).isEqualTo("REQUESTED");
+        assertThat(original.error()).isNotBlank();
+        jdbc.update("UPDATE seller_payments SET next_attempt_at = now() - INTERVAL '1 second'");
+        doAnswer(invocation -> {
+            var retried = invocation.getArgument(0,SellerPaymentRepository.Payment.class);
+            assertThat(retried.id()).isEqualTo(original.id());
+            assertThat(retried.cents()).isEqualTo(original.cents());
+            assertThat(retried.destination()).isEqualTo(original.destination());
+            return "tr_recovered";
+        }).when(connect).transfer(any());
+        processor.recover();
+        assertThat(count("seller_payments")).isEqualTo(1);
+        assertThat(count("book_copies")).isEqualTo(5);
+        assertThat(sellerPayments.forTicket(open.id()).orElseThrow().status()).isEqualTo("SUCCEEDED");
+    }
+    @Test void oldUnknownSellerTransfersAreHeldForReview() throws Exception {
+        var draft = service.create(1,new TicketRequests.Create(Ticket.Type.SELL,"Sell",null,null,null,null,"9780441172719",new BigDecimal("15")));
+        var open = service.submit(1,draft.id(),draft.version()); approve(open,null,false);
+        jdbc.update("UPDATE seller_payments SET first_attempt_at = ?, next_attempt_at = now() - INTERVAL '1 second'",Timestamp.from(NOW.minusSeconds(24 * 3600)));
+        new SellerPaymentProcessor(sellerPayments,connect,clock).recover();
+        assertThat(sellerPayments.forTicket(open.id()).orElseThrow().status()).isEqualTo("REVIEW");
+        verify(connect,never()).transfer(any());
+    }
+    @Test void connectReturnParametersAreNeverAcceptedAsProofOfReadiness() throws Exception {
+        when(connect.ready("acct_seller",1)).thenReturn(false);
+        assertThat(connectService.status(1).ready()).isFalse();
+        assertThat(sellerPayments.account(1).orElseThrow().ready()).isFalse();
+        assertThatThrownBy(() -> connectService.requireReady(1)).hasMessageContaining("finish Stripe payout setup");
+    }
+
+    @Test void onboardingCreatesOneAccountForTheSessionUserAndReusesIt() throws Exception {
+        when(connect.createAccount(argThat(user -> user.getId().equals(2L)),any())).thenReturn("acct_other");
+        when(connect.onboarding("acct_other")).thenReturn("https://connect.stripe.com/setup/other");
+        assertThat(connectService.onboarding(2).url()).isEqualTo("https://connect.stripe.com/setup/other");
+        var prepared = sellerPayments.account(2).orElseThrow();
+        assertThat(prepared.accountId()).isEqualTo("acct_other");
+        connectService.onboarding(2);
+        assertThat(sellerPayments.account(2).orElseThrow().requestId()).isEqualTo(prepared.requestId());
+        verify(connect,times(1)).createAccount(argThat(user -> user.getId().equals(2L)),any());
+        verify(connect,times(2)).onboarding("acct_other");
+        assertThat(sellerPayments.account(1).orElseThrow().accountId()).isEqualTo("acct_seller");
+    }
+
 }

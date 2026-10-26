@@ -76,11 +76,18 @@ the ticket. Existing `book_returns` records and pending refunds continue to work
 
 ## Sell approval
 
-Approving a Sell ticket creates one pre-owned physical copy owned by the requester.
-The service verifies ISBN/format and obtains catalogue metadata itself. It reuses
-the matching ISBN edition, so copies aggregate in the existing public catalogue.
-Concurrent approvals of the same ticket cannot publish twice. Digital formats
-cannot be listed through this physical-copy flow.
+Sell tickets now offer a copy to the bookstore. Before approving, the seller must
+finish Stripe Connect test-mode payout setup from the Sell page. The admin opens
+**Approve & add copy** and uses the shared inventory modal to set resale and
+optional rental prices for exactly one pre-owned copy. The seller receives the
+amount requested on the ticket, independently of the admin's resale price.
+
+Approval creates platform-owned inventory and a durable seller-payment request in
+one transaction. The admin endpoint immediately attempts the Stripe transfer
+after commit; background retries recover interruptions without creating another
+copy or payment. Existing listings and historical approvals are preserved without
+retroactive payments. See [Seller payouts](seller_payouts.md) for setup, API payloads,
+and payment semantics. Digital formats remain ineligible for physical resale.
 
 ## API
 
@@ -113,7 +120,7 @@ Example refund draft:
 }
 ```
 
-For Sell tickets use `type: "SELL"`, `isbn`, and `price`, with no order item.
+For Sell tickets use `type: "SELL"`, `isbn`, and `price` (the amount the seller wants to receive), with no order item.
 For General tickets use `type: "GENERAL"`, subject, and description.
 For Return tickets use `type: "RETURN"` and the exact order/copy IDs.
 
@@ -129,13 +136,13 @@ Example admin decision:
 ```
 
 Return approval additionally requires `received: true`, and `refundAmount` must
-match the preview. Rejections require no payment amount. An outdated version or
+match the preview. Sell approval additionally requires the one-copy inventory payload documented in [Seller payouts](seller_payouts.md#api). Rejections require no payment amount. An outdated version or
 changed preview returns 409 without executing the decision.
 
 ## Migration and replaced routes
 
 V21 adds `tickets`, four joined subtype tables, and the purchased-item refund
-queue `ticket_refunds`. It retains historical return and payment data. Flyway
+queue `ticket_refunds`. V22 adds Connect account identities and seller buyout payments. It retains historical return and payment data. Flyway
 applies the migration on backend startup; no previous migration is rewritten.
 The old `/api/admin/orders/{id}/returns` endpoints and standalone Book Return UI
 are removed. `POST /api/sell/listings` is also removed; lookup, existing-listing

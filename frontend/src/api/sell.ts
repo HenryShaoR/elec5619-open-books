@@ -44,3 +44,13 @@ export function fetchMyListings(): Promise<SellListing[]> {
 export function withdrawListing(id: number): Promise<void> {
   return send<void>("DELETE", `/api/sell/listings/${id}`);
 }
+
+export interface SellerPayoutAccount {
+  enabled: boolean;
+  connected: boolean;
+  ready: boolean;
+}
+export const getSellerPayoutAccount = () =>
+  send<SellerPayoutAccount>("GET", "/api/sell/payout-account");
+export const startSellerOnboarding = () =>
+  send<{ url: string }>("POST", "/api/sell/payout-account/onboarding");

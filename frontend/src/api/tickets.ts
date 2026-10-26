@@ -1,4 +1,5 @@
 import { send } from "./auth";
+import type { CopyRequest } from "../types/book";
 
 export type TicketType = "RETURN" | "REFUND" | "SELL" | "GENERAL";
 export type TicketState = "DRAFT" | "OPEN" | "CLOSED";
@@ -31,6 +32,15 @@ export interface Ticket {
   refundableAmount: number | null;
   refundStatus: string | null;
   listingId: number | null;
+  resalePrice: number | null;
+  rentPrice: number | null;
+  sellerPayoutReady: boolean | null;
+  sellerPayment: {
+    amount: number;
+    status: string;
+    transferId: string | null;
+    error: string | null;
+  } | null;
 }
 export interface TicketInput {
   type: TicketType;
@@ -87,6 +97,7 @@ export const resolveTicket = (
   adminNote: string,
   refundAmount?: number,
   received?: boolean,
+  copy?: CopyRequest,
 ) =>
   send<Ticket>("POST", `/api/admin/tickets/${ticket.id}/resolve`, {
     version: ticket.version,
@@ -94,4 +105,5 @@ export const resolveTicket = (
     adminNote,
     refundAmount,
     received,
+    copy,
   });

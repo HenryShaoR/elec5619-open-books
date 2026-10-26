@@ -21,11 +21,14 @@ public class TicketService {
     private final BookReturnRepository returns;
     private final LoginService accounts;
     private final Clock clock;
+    private final elec5619_lab07_group02.bookStore.sell.SellerPaymentRepository sellerPayments;
     private final Map<Ticket.Type, TicketHandler> handlers;
 
     public TicketService(TicketRepository tickets, TicketDataRepository data, BookReturnRepository returns,
-            LoginService accounts, Clock clock, List<TicketHandler> handlers) {
+            LoginService accounts, Clock clock, List<TicketHandler> handlers,
+            elec5619_lab07_group02.bookStore.sell.SellerPaymentRepository sellerPayments) {
         this.tickets = tickets; this.data = data; this.returns = returns; this.accounts = accounts; this.clock = clock;
+        this.sellerPayments = sellerPayments;
         this.handlers = handlers.stream().collect(Collectors.toMap(TicketHandler::type, Function.identity()));
     }
     public TicketResponse create(long userId, TicketRequests.Create request) {
@@ -172,6 +175,9 @@ public class TicketService {
         String title = null, isbn = null, status = null;
         BigDecimal price = null, expected = null, approved = null, paid = null, refunded = null, remaining = null;
         Long listingId = null;
+        BigDecimal resalePrice = null, rentPrice = null;
+        Boolean payoutReady = null;
+        TicketResponse.SellerPayment sellerPayment = null;
         if (ticket.orderId != null) {
             var item = data.item(ticket.orderId, ticket.bookCopyId, false);
             title = item.title(); isbn = item.isbn(); paid = item.paid();
@@ -187,10 +193,17 @@ public class TicketService {
             approved = BigDecimal.valueOf(record.refundCents(), 2); status = record.status();
         } else if (ticket instanceof SellBookTicket sell) {
             isbn = sell.isbn; price = sell.price; listingId = sell.listingId;
+            resalePrice = sell.resalePrice; rentPrice = sell.rentPrice;
+            payoutReady = sellerPayments.account(ticket.requester.getId()).map(a -> a.ready()).orElse(false);
+            var payment = sellerPayments.forTicket(ticket.id);
+            if (payment.isPresent()) {
+                var record = payment.get();
+                sellerPayment = new TicketResponse.SellerPayment(BigDecimal.valueOf(record.cents(), 2), record.status(), record.transferId(), record.error());
+            }
         }
         return new TicketResponse(ticket.id, ticket.type, ticket.state, ticket.resolution, ticket.requester.getId(),
                 ticket.requester.getUsername(), ticket.subject, ticket.description, ticket.adminNote,
                 ticket.createdAt, ticket.updatedAt, ticket.submittedAt, ticket.closedAt, ticket.version,
-                ticket.orderId, ticket.bookCopyId, title, isbn, price, expected, approved, paid, refunded, remaining, status, listingId);
+                ticket.orderId, ticket.bookCopyId, title, isbn, price, expected, approved, paid, refunded, remaining, status, listingId, resalePrice, rentPrice, payoutReady, sellerPayment);
     }
 }

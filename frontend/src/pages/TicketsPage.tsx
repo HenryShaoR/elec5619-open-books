@@ -62,11 +62,14 @@ export default function TicketsPage() {
   }, [user, id, revision]);
 
   useEffect(() => {
-    if (
-      !selected?.refundStatus ||
-      !["REQUESTED", "PROCESSING", "PENDING"].includes(selected.refundStatus)
-    )
-      return;
+    if (!selected) return;
+    const refundPending =
+      selected.refundStatus &&
+      ["REQUESTED", "PROCESSING", "PENDING"].includes(selected.refundStatus);
+    const sellerPending =
+      selected.sellerPayment &&
+      ["REQUESTED", "PROCESSING"].includes(selected.sellerPayment.status);
+    if (!refundPending && !sellerPending) return;
     let active = true;
     const timer = window.setInterval(() => {
       getTicket(selected.id)
@@ -79,7 +82,7 @@ export default function TicketsPage() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [selected?.id, selected?.refundStatus]);
+  }, [selected, selected?.refundStatus, selected?.sellerPayment?.status]);
 
   function refreshed(ticket: Ticket) {
     setEditing(false);

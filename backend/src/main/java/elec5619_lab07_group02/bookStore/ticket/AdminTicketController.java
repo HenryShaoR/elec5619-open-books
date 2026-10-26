@@ -10,7 +10,11 @@ import elec5619_lab07_group02.bookStore.security.AdminAccess;
 public class AdminTicketController {
     private final TicketService tickets;
     private final AdminAccess access;
-    public AdminTicketController(TicketService tickets, AdminAccess access) { this.tickets = tickets; this.access = access; }
+    private final elec5619_lab07_group02.bookStore.sell.SellerPaymentProcessor sellerPayments;
+    public AdminTicketController(TicketService tickets, AdminAccess access,
+            elec5619_lab07_group02.bookStore.sell.SellerPaymentProcessor sellerPayments) {
+        this.tickets = tickets; this.access = access; this.sellerPayments = sellerPayments;
+    }
     @GetMapping public List<TicketResponse> list(@RequestParam(required = false) Ticket.Type type,
             @RequestParam(required = false) Ticket.State state, HttpServletRequest request) {
         access.require(request); return tickets.adminList(type, state);
@@ -23,6 +27,12 @@ public class AdminTicketController {
     }
     @PostMapping("/{id}/resolve") public TicketResponse resolve(@PathVariable long id,
             @Valid @RequestBody TicketRequests.Resolve body, HttpServletRequest request) {
-        return tickets.resolve(id, access.require(request), body);
+        var resolved = tickets.resolve(id, access.require(request), body);
+        if (resolved.type() == Ticket.Type.SELL && resolved.resolution() == Ticket.Resolution.APPROVED) {
+            // resolve() has committed before any transfer to Stripe is attempted.
+            sellerPayments.payNow(id);
+            return tickets.adminGet(id);
+        }
+        return resolved;
     }
 }

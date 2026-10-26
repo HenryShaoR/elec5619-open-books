@@ -59,7 +59,7 @@ export function TicketDetails({ ticket }: { ticket: Ticket }) {
         )}
         {ticket.price != null && (
           <div>
-            <dt className="text-openbook-500">Asking price</dt>
+            <dt className="text-openbook-500">Requested seller payment</dt>
             <dd className="mt-1">{money.format(ticket.price)}</dd>
           </div>
         )}
@@ -104,6 +104,54 @@ export function TicketDetails({ ticket }: { ticket: Ticket }) {
           </div>
         )}
       </dl>
+      {ticket.sellerPayment && (
+        <section
+          className="rounded-xl border border-openbook-line bg-paper-50 p-4"
+          aria-label="Seller payment"
+        >
+          <p className="text-sm font-semibold">
+            Seller transfer · Stripe test mode
+          </p>
+          <p className="mt-2 text-sm">
+            {money.format(ticket.sellerPayment.amount)} ·{" "}
+            {ticket.sellerPayment.status}
+          </p>
+          {ticket.sellerPayment.status === "SUCCEEDED" ? (
+            <p className="mt-2 text-sm text-emerald-700">
+              Transferred to the seller’s connected Stripe account. Bank payout
+              timing is separate.
+            </p>
+          ) : ticket.sellerPayment.status === "REVIEW" ? (
+            <p className="mt-2 text-sm text-amber-800">
+              The transfer needs admin attention. Payment has not been
+              confirmed.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-openbook-600">
+              The approved payment is being processed. The status updates
+              automatically.
+            </p>
+          )}
+          {ticket.sellerPayment.error && (
+            <p role="status" className="mt-2 text-sm text-amber-800">
+              {ticket.sellerPayment.error}
+            </p>
+          )}
+          {ticket.sellerPayment.transferId && (
+            <p className="mt-2 break-all font-mono text-xs text-openbook-500">
+              Transfer: {ticket.sellerPayment.transferId}
+            </p>
+          )}
+        </section>
+      )}
+      {ticket.resalePrice != null && (
+        <p className="text-sm text-openbook-600">
+          Store resale price: {money.format(ticket.resalePrice)}
+          {ticket.rentPrice != null
+            ? ` · Weekly rent: ${money.format(ticket.rentPrice)}`
+            : ""}
+        </p>
+      )}
       {ticket.adminNote && (
         <div className="rounded-xl border border-openbook-line p-4">
           <p className="text-sm font-semibold">Admin note</p>
