@@ -79,6 +79,33 @@ class GeminiModelClientTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	void configuresGoogleSearchToolWhenWebSearchEnabled() throws Exception {
+		Client mockClient = mock(Client.class);
+		Models mockModels = mock(Models.class);
+		org.springframework.test.util.ReflectionTestUtils.setField(mockClient, "models", mockModels);
+
+		GenerateContentResponse mockResponse = mock(GenerateContentResponse.class);
+		when(mockResponse.text()).thenReturn("Found grounded answer.");
+
+		org.mockito.ArgumentCaptor<GenerateContentConfig> configCaptor =
+				org.mockito.ArgumentCaptor.forClass(GenerateContentConfig.class);
+
+		when(mockModels.generateContent(eq("gemini-2.5-flash"), any(List.class), configCaptor.capture()))
+				.thenReturn(mockResponse);
+
+		GeminiModelClient client = new GeminiModelClient(mockClient, "gemini-2.5-flash");
+		AiRequest request = AiRequest.singleTurn("System", "Prompt", true);
+		Optional<AiResponse> response = client.generate(request);
+
+		assertThat(response).isPresent();
+		GenerateContentConfig captured = configCaptor.getValue();
+		assertThat(captured.tools()).isPresent();
+		assertThat(captured.tools().get()).hasSize(1);
+		assertThat(captured.tools().get().get(0).googleSearch()).isPresent();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	void handlesExceptionGracefullyReturningEmpty() throws Exception {
 		Client mockClient = mock(Client.class);
 		Models mockModels = mock(Models.class);

@@ -13,7 +13,9 @@ import com.google.genai.Client;
 import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
+import com.google.genai.types.GoogleSearch;
 import com.google.genai.types.Part;
+import com.google.genai.types.Tool;
 
 /**
  * Concrete {@link AiModelClient} implementation for Google Gemini models.
@@ -99,6 +101,12 @@ public class GeminiModelClient implements AiModelClient {
 			}
 			if (request.responseMimeType() != null && !request.responseMimeType().isBlank()) {
 				configBuilder.responseMimeType(request.responseMimeType());
+			}
+			if (request.webSearchEnabled()) {
+				Tool searchTool = Tool.builder()
+						.googleSearch(GoogleSearch.builder().build())
+						.build();
+				configBuilder.tools(List.of(searchTool));
 			}
 
 			List<Content> contents = new ArrayList<>();

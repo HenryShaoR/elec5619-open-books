@@ -12,13 +12,15 @@ import java.util.List;
  * @param temperature        sampling temperature (0.0 = deterministic, 1.0 = creative)
  * @param maxOutputTokens    maximum tokens to generate
  * @param responseMimeType   expected output MIME type (e.g. "text/plain" or "application/json")
+ * @param webSearchEnabled   whether to enable web search grounding (e.g. Google Search tool)
  */
 public record AiRequest(
 		String systemInstruction,
 		List<AiMessage> messages,
 		Double temperature,
 		Integer maxOutputTokens,
-		String responseMimeType) {
+		String responseMimeType,
+		boolean webSearchEnabled) {
 
 	public AiRequest {
 		messages = (messages == null) ? List.of() : List.copyOf(messages);
@@ -34,27 +36,29 @@ public record AiRequest(
 	}
 
 	/**
-	 * Convenience factory for a standard single-turn text prompt with an optional system instruction.
+	 * Convenience factory for a single-turn text prompt with optional web search grounding.
 	 */
-	public static AiRequest singleTurn(String systemInstruction, String userPrompt) {
+	public static AiRequest singleTurn(String systemInstruction, String userPrompt, boolean webSearchEnabled) {
 		return new AiRequest(
 				systemInstruction,
 				List.of(AiMessage.user(userPrompt)),
 				0.4,
 				512,
-				"text/plain");
+				"text/plain",
+				webSearchEnabled);
 	}
 
 	/**
 	 * Convenience factory for a single-turn prompt requesting structured JSON output.
 	 */
-	public static AiRequest singleTurnJson(String systemInstruction, String userPrompt) {
+	public static AiRequest singleTurnJson(String systemInstruction, String userPrompt, boolean webSearchEnabled) {
 		return new AiRequest(
 				systemInstruction,
 				List.of(AiMessage.user(userPrompt)),
 				0.2,
 				512,
-				"application/json");
+				"application/json",
+				webSearchEnabled);
 	}
 }
 

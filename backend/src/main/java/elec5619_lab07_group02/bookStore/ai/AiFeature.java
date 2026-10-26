@@ -47,7 +47,8 @@ public abstract class AiFeature<I, O> {
 				buildMessages(input),
 				getTemperature(),
 				getMaxOutputTokens(),
-				getResponseMimeType());
+				getResponseMimeType(),
+				isWebSearchEnabled());
 	}
 
 	/**
@@ -90,6 +91,13 @@ public abstract class AiFeature<I, O> {
 	 */
 	protected String getResponseMimeType() {
 		return "text/plain";
+	}
+
+	/**
+	 * Whether web search grounding (e.g. Google Search) is enabled for this feature. Defaults to false.
+	 */
+	protected boolean isWebSearchEnabled() {
+		return false;
 	}
 }
 
