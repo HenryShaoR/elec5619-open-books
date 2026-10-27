@@ -5,12 +5,14 @@ import { BooksPanel } from "./BooksPanel";
 import { UsersPanel } from "./UsersPanel";
 import { TicketsPanel } from "./TicketsPanel";
 import TabSelector from "../../components/TabSelector.tsx";
+import { ticketLabels, type TicketType } from "../../api/tickets";
 
-type Tab = "books" | "users" | "RETURN" | "REFUND" | "SELL" | "GENERAL";
+type Tab = "books" | "users" | "tickets";
 
 export default function AdminPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("books");
+  const [ticketType, setTicketType] = useState<TicketType>("RETURN");
 
   if (!user) return <Navigate to="/signin" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
@@ -23,10 +25,7 @@ export default function AdminPage() {
         options={[
           { label: "Books", value: "books" },
           { label: "Users", value: "users" },
-          { label: "Return Book", value: "RETURN" },
-          { label: "Refund Book", value: "REFUND" },
-          { label: "Sell Book", value: "SELL" },
-          { label: "Ticket", value: "GENERAL" },
+          { label: "Tickets", value: "tickets" },
         ]}
         value={tab}
         setValue={setTab}
@@ -39,7 +38,18 @@ export default function AdminPage() {
         ) : tab === "users" ? (
           <UsersPanel />
         ) : (
-          <TicketsPanel type={tab} />
+          <>
+            <nav aria-label="Ticket types" className="pt-5">
+              <TabSelector<TicketType>
+                options={(["RETURN", "REFUND", "SELL", "GENERAL"] as const).map(
+                  (value) => ({ label: ticketLabels[value], value }),
+                )}
+                value={ticketType}
+                setValue={setTicketType}
+              />
+            </nav>
+            <TicketsPanel key={ticketType} type={ticketType} />
+          </>
         )}
       </div>
     </>

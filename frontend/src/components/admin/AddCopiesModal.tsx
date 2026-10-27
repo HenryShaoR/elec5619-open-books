@@ -128,27 +128,29 @@ export function AddCopiesModal({
         </p>
       )}
       <form onSubmit={(event) => void submit(event)} className="mt-4 space-y-4">
-        <fieldset disabled={busy || fixedCondition != null}>
-          <legend className="mb-1 text-xs font-semibold text-openbook-700">
-            Condition
-          </legend>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { label: "Brand New", value: true },
-              { label: "Pre-Owned", value: false },
-            ].map((condition) => (
-              <button
-                key={condition.label}
-                type="button"
-                aria-pressed={isNew === condition.value}
-                onClick={() => setIsNew(condition.value)}
-                className={`rounded-xl border py-2 text-xs font-semibold transition disabled:cursor-default ${isNew === condition.value ? "border-openbook-600 bg-openbook-50 text-openbook-900" : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"}`}
-              >
-                {condition.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {fixedCondition == null && (
+          <fieldset disabled={busy}>
+            <legend className="mb-1 text-xs font-semibold text-openbook-700">
+              Condition
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Brand New", value: true },
+                { label: "Pre-Owned", value: false },
+              ].map((condition) => (
+                <button
+                  key={condition.label}
+                  type="button"
+                  aria-pressed={isNew === condition.value}
+                  onClick={() => setIsNew(condition.value)}
+                  className={`rounded-xl border py-2 text-xs font-semibold transition disabled:cursor-default ${isNew === condition.value ? "border-openbook-600 bg-openbook-50 text-openbook-900" : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"}`}
+                >
+                  {condition.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-openbook-700">
             {buyPriceLabel}
