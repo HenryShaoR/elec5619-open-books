@@ -140,7 +140,7 @@ public class ChatGptModelClient implements AiModelClient {
 				for (ResponseFunctionToolCall call : toolCalls) {
 					conversationItems.add(ResponseInputItem.ofFunctionCall(call));
 					Optional<ToolExecutionResult<ResponseInputItem>> execResult =
-							toolAdapter.executeToolCall(call, request.tools(), frontendRpcs);
+							toolAdapter.executeToolCall(call, request.tools(), request.userId(), frontendRpcs);
 					if (execResult.isPresent()) {
 						conversationItems.add(execResult.get().vendorResponseItem());
 						executedAny = true;

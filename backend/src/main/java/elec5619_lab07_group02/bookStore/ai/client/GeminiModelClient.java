@@ -175,7 +175,7 @@ public class GeminiModelClient implements AiModelClient {
 				List<Part> functionResponseParts = new ArrayList<>();
 				for (FunctionCall call : functionCalls) {
 					Optional<ToolExecutionResult<Part>> execResult =
-							toolAdapter.executeToolCall(call, request.tools(), frontendRpcs);
+							toolAdapter.executeToolCall(call, request.tools(), request.userId(), frontendRpcs);
 					execResult.ifPresent(res -> functionResponseParts.add(res.vendorResponseItem()));
 				}
 
