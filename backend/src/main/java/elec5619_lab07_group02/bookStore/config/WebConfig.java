@@ -1,8 +1,11 @@
 package elec5619_lab07_group02.bookStore.config;
 
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
 
@@ -13,6 +16,11 @@ public class WebConfig implements WebMvcConfigurer {
 
 	public WebConfig(SessionInterceptor sessionInterceptor) {
 		this.sessionInterceptor = sessionInterceptor;
+	}
+
+	@Bean
+	public ObjectMapper objectMapper() {
+		return new ObjectMapper();
 	}
 
 	@Override

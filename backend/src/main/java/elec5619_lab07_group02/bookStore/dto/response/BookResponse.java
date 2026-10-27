@@ -29,7 +29,8 @@ public record BookResponse(
 		Instant publishDate,
 		List<CopyGroupResponse> availableCopies,
 		List<BookResponse> recommendations,
-		Boolean hasOrdered) {
+		Boolean hasOrdered,
+		List<String> tags) {
 
 	public BookResponse(
 			Long id,
@@ -48,15 +49,40 @@ public record BookResponse(
 			Instant publishDate,
 			List<CopyGroupResponse> availableCopies,
 			List<BookResponse> recommendations) {
-		this(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, null);
+		this(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, null, List.of());
+	}
+
+	public BookResponse(
+			Long id,
+			String title,
+			List<String> authors,
+			String isbn13,
+			BigDecimal price,
+			String bookType,
+			Integer pageNumber,
+			String description,
+			String coverImage,
+			BigDecimal rating,
+			Integer ratingNumber,
+			Instant createdAt,
+			String publisher,
+			Instant publishDate,
+			List<CopyGroupResponse> availableCopies,
+			List<BookResponse> recommendations,
+			Boolean hasOrdered) {
+		this(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, hasOrdered, List.of());
 	}
 
 	public BookResponse withRecommendations(List<BookResponse> newRecommendations) {
-		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations, hasOrdered);
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, newRecommendations, hasOrdered, tags);
 	}
 
 	public BookResponse withHasOrdered(Boolean newHasOrdered) {
-		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, newHasOrdered);
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, newHasOrdered, tags);
+	}
+
+	public BookResponse withTags(List<String> newTags) {
+		return new BookResponse(id, title, authors, isbn13, price, bookType, pageNumber, description, coverImage, rating, ratingNumber, createdAt, publisher, publishDate, availableCopies, recommendations, hasOrdered, newTags);
 	}
 
 	public static BookResponse from(BookEdition edition) {
@@ -87,6 +113,10 @@ public record BookResponse(
 			}
 		}
 
+		List<String> tags = (edition.getTags() != null)
+				? edition.getTags().stream().map(elec5619_lab07_group02.bookStore.model.BookTag::name).toList()
+				: List.of();
+
 		return new BookResponse(
 				edition.getId(),
 				edition.getTitle(),
@@ -103,6 +133,8 @@ public record BookResponse(
 				edition.getPublisher(),
 				edition.getPublishDate(),
 				availableCopies,
-				null);
+				null,
+				null,
+				tags);
 	}
 }

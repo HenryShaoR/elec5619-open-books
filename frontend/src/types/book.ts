@@ -7,6 +7,42 @@ export type Category =
   | "Biography"
   | "Self-Help";
 
+export const BOOK_TAGS = [
+  { key: "FICTION", label: "Fiction" },
+  { key: "NON_FICTION", label: "Non-Fiction" },
+  { key: "SCIENCE_FICTION", label: "Science Fiction" },
+  { key: "FANTASY", label: "Fantasy" },
+  { key: "MYSTERY", label: "Mystery" },
+  { key: "THRILLER", label: "Thriller" },
+  { key: "ROMANCE", label: "Romance" },
+  { key: "HORROR", label: "Horror" },
+  { key: "HISTORICAL", label: "Historical" },
+  { key: "BIOGRAPHY", label: "Biography" },
+  { key: "HISTORY", label: "History" },
+  { key: "SCIENCE", label: "Science" },
+  { key: "TECHNOLOGY", label: "Technology" },
+  { key: "SELF_HELP", label: "Self-Help" },
+  { key: "BUSINESS", label: "Business" },
+  { key: "PHILOSOPHY", label: "Philosophy" },
+  { key: "POETRY", label: "Poetry" },
+  { key: "YOUNG_ADULT", label: "Young Adult" },
+  { key: "CHILDREN", label: "Children" },
+  { key: "COMICS", label: "Comics" },
+] as const;
+
+export type BookTagKey = (typeof BOOK_TAGS)[number]["key"];
+
+export function formatBookTag(tag: string): string {
+  const match = BOOK_TAGS.find(
+    (t) => t.key.toUpperCase() === tag.toUpperCase(),
+  );
+  if (match) return match.label;
+  return tag
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export type Badge = "BESTSELLER" | "STAFF PICK" | "PULITZER" | "NEW" | "AWARD";
 
 export type SortKey =
@@ -53,6 +89,7 @@ export interface BookResponse {
   recommendations?: BookResponse[];
   comments?: PageResponse<CommentResponse> | CommentResponse[];
   hasOrdered?: boolean;
+  tags?: string[];
 }
 
 export interface PageResponse<T> {
@@ -111,6 +148,7 @@ export interface BookPayload {
   publishYear: string | null;
   publisher: string | null;
   copies: CopyRequest[];
+  tags?: string[];
 }
 
 export interface BookCandidate {
@@ -123,6 +161,7 @@ export interface BookCandidate {
   publishYear: string | null;
   publisher: string | null;
   provider: string;
+  tags?: string[];
 }
 
 export type GroupedCopy = AdminCopyResponse & {

@@ -124,8 +124,7 @@ public class S3StorageService {
 		}
 
 		// Don't re-upload if it's already an S3/internal URL
-		if (sourceUrl.startsWith("/api/books/covers/")
-				|| (publicUrlBase != null && sourceUrl.startsWith(publicUrlBase))) {
+		if (isInternalOrPublicUrl(sourceUrl)) {
 			return sourceUrl;
 		}
 
@@ -155,6 +154,35 @@ public class S3StorageService {
 	}
 
 	/**
+	 * Checks if a given image URL already points to our own internal S3 proxy or public S3 bucket.
+	 */
+	public boolean isInternalOrPublicUrl(String url) {
+		if (url == null || url.isBlank()) {
+			return false;
+		}
+		if (url.startsWith("/api/books/covers/")) {
+			return true;
+		}
+		return publicUrlBase != null && !publicUrlBase.isBlank() && url.startsWith(publicUrlBase);
+	}
+
+	/**
+	 * Computes the public or proxy URL for a given S3 key.
+	 */
+	public String getPublicOrProxyUrl(String key) {
+		if (key == null || key.isBlank()) {
+			return null;
+		}
+		if (publicUrlBase != null && !publicUrlBase.isBlank()) {
+			String base = publicUrlBase.endsWith("/") ? publicUrlBase.substring(0, publicUrlBase.length() - 1) : publicUrlBase;
+			String cleanKey = key.startsWith("/") ? key.substring(1) : key;
+			return base + "/" + cleanKey;
+		}
+		String cleanFilename = key.startsWith("covers/") ? key.substring("covers/".length()) : key;
+		return "/api/books/covers/" + cleanFilename;
+	}
+
+	/**
 	 * Uploads byte content directly to S3 under the specified key.
 	 */
 	public String uploadBytes(String key, byte[] content, String contentType) {
@@ -171,13 +199,7 @@ public class S3StorageService {
 		s3Client.putObject(request, RequestBody.fromBytes(content));
 		log.info("Successfully uploaded image to S3 bucket '{}' with key '{}' ({} bytes)", bucketName, key, content.length);
 
-		if (publicUrlBase != null && !publicUrlBase.isBlank()) {
-			return publicUrlBase + "/" + key;
-		}
-
-		// Default to proxy endpoint (/api/books/covers/<filename>)
-		String cleanFilename = key.startsWith("covers/") ? key.substring("covers/".length()) : key;
-		return "/api/books/covers/" + cleanFilename;
+		return getPublicOrProxyUrl(key);
 	}
 
 	/** Stores a private object and returns only its key, never a public URL. */

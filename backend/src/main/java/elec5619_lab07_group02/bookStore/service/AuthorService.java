@@ -26,7 +26,7 @@ public class AuthorService {
 	@Transactional
 	public Set<Author> resolveAuthors(List<String> names) {
 		if (names == null || names.isEmpty()) {
-			return Set.of();
+			return new LinkedHashSet<>();
 		}
 		Set<Author> resolved = new LinkedHashSet<>();
 		for (String raw : names) {

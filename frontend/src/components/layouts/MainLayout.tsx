@@ -11,7 +11,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useAudioPlayer } from "../../hooks/useAudioPlayer";
 import { AudioPlayerPill } from "../AudioPlayerPill";
-import { Search, ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag, ScanBarcode } from "lucide-react";
+import { BarcodeScannerModal } from "../common/BarcodeScannerModal";
 
 function CartButton({ count }: { count: number }) {
   return (
@@ -55,6 +56,7 @@ export default function MainLayout() {
 
   const [inputValue, setInputValue] = useState(query);
   const [prevQuery, setPrevQuery] = useState(query);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   if (query !== prevQuery) {
     setPrevQuery(query);
     setInputValue(query);
@@ -73,6 +75,18 @@ export default function MainLayout() {
     if (pathname !== "/gallery") {
       const searchStr = next.toString();
       navigate(searchStr ? `/gallery?${searchStr}` : "/gallery");
+    } else {
+      setSearchParams(next);
+    }
+  };
+
+  const handleBarcodeScan = (scannedIsbn: string) => {
+    setInputValue(scannedIsbn);
+    const next = new URLSearchParams(searchParams);
+    next.set("q", scannedIsbn);
+    next.delete("page");
+    if (pathname !== "/gallery") {
+      navigate(`/gallery?${next.toString()}`);
     } else {
       setSearchParams(next);
     }
@@ -119,8 +133,17 @@ export default function MainLayout() {
                     value={inputValue}
                     onChange={(event) => setInputValue(event.target.value)}
                     placeholder="Search by title, author, or ISBN..."
-                    className="w-full rounded-full border border-openbook-line bg-white py-2.5 pr-5 pl-10 text-[14px] text-openbook-900 shadow-card placeholder:text-openbook-500/70 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
+                    className="w-full rounded-full border border-openbook-line bg-white py-2.5 pr-11 pl-10 text-[14px] text-openbook-900 shadow-card placeholder:text-openbook-500/70 focus:border-openbook-600 focus:ring-2 focus:ring-openbook-500/20 focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setIsScannerOpen(true)}
+                    title="Scan book barcode"
+                    aria-label="Scan book barcode"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-openbook-400 hover:bg-paper-100 hover:text-openbook-700 transition-colors cursor-pointer"
+                  >
+                    <ScanBarcode className="h-4 w-4" />
+                  </button>
                 </label>
               </form>
             </div>
@@ -254,6 +277,14 @@ export default function MainLayout() {
       </header>
       <div className="w-full">
         <Outlet />
+
+        <BarcodeScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onScan={handleBarcodeScan}
+          title="Scan Book Barcode"
+          description="Scan an ISBN barcode to search our catalog."
+        />
       </div>
       <AudioPlayerPill />
     </div>

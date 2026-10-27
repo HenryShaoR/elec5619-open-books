@@ -59,6 +59,12 @@ class BookAdminServiceTest {
 	@Mock
 	private BookFormatService formats;
 
+	@Mock
+	private elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService;
+
+	@Mock
+	private BookCoverStorageService coverStorageService;
+
 	private AuthorService authorService;
 	private BookCopyService bookCopyService;
 	private BookAdminService service;
@@ -67,7 +73,7 @@ class BookAdminServiceTest {
 	void setUp() {
 		authorService = new AuthorService(authors);
 		bookCopyService = new BookCopyService(copies);
-		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users, formats);
+		service = new BookAdminService(editions, bookCopyService, authorService, provider, s3StorageService, users, formats, aiEnrichmentService, coverStorageService);
 	}
 
 	private static BookRequest request(String title, String isbn13, String... authorNames) {
@@ -76,7 +82,13 @@ class BookAdminServiceTest {
 	}
 
 	private void savesWhateverItIsGiven() {
-		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> {
+			BookEdition ed = c.getArgument(0);
+			if (ed.getId() == null) {
+				ReflectionTestUtils.setField(ed, "id", 1L);
+			}
+			return ed;
+		});
 	}
 
 	@Test
@@ -177,6 +189,29 @@ class BookAdminServiceTest {
 		assertThat(updated.getPrice()).isEqualTo(new BigDecimal("29.99"));
 		assertThat(updated.getPageNumber()).isEqualTo(400);
 		assertThat(updated.getDescription()).isEqualTo("Updated description");
+		assertThat(updated.getPublishDate()).isEqualTo(java.time.Instant.parse("2024-01-01T00:00:00Z"));
+		assertThat(updated.getPublisher()).isEqualTo("\"Doubleday\"");
+		verify(editions).saveAndFlush(edition);
+	}
+
+	@Test
+	void updatesBookClearsPublisherPublishDateAndAuthors() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		edition.setPublishDate(java.time.Instant.parse("2020-01-01T00:00:00Z"));
+		edition.setPublisher("\"Original Publisher\"");
+		edition.setAuthors(new java.util.LinkedHashSet<>(List.of(new Author("Original Author"))));
+
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getAuthors()).isEmpty();
+		assertThat(updated.getPublisher()).isNull();
+		assertThat(updated.getPublishDate()).isNull();
 		verify(editions).saveAndFlush(edition);
 	}
 
@@ -288,23 +323,22 @@ class BookAdminServiceTest {
 	}
 
 	@Test
-	void addUploadsCoverToS3WhenProvided() {
+	void addTriggersBackgroundCoverStorageWhenProvided() {
 		when(s3StorageService.isConfigured()).thenReturn(true);
 		when(editions.existsByIsbn13("9780593135204")).thenReturn(false);
 		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
 		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
 		savesWhateverItIsGiven();
 
-		when(s3StorageService.uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204"))
-				.thenReturn("/api/books/covers/9780593135204.jpg");
-
 		BookRequest req = new BookRequest("James", List.of("Everett"), "9780593135204",
 				new BigDecimal("19.99"), "HARDCOVER", 320, "Retelling", "https://covers.openlibrary.org/b/id/123-L.jpg", "", "", java.util.List.of());
 
 		BookEdition saved = service.add(req);
 
-		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/9780593135204.jpg");
-		verify(s3StorageService).uploadImageFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg", "9780593135204");
+		assertThat(saved.getCoverImage()).isEqualTo("https://covers.openlibrary.org/b/id/123-L.jpg");
+		verify(coverStorageService).storeExternalCoverAsync(org.mockito.ArgumentMatchers.eq(1L),
+				org.mockito.ArgumentMatchers.eq("https://covers.openlibrary.org/b/id/123-L.jpg"),
+				org.mockito.ArgumentMatchers.eq("9780593135204"));
 	}
 
 	@Test
@@ -521,8 +555,6 @@ class BookAdminServiceTest {
 		when(authors.findByNameIgnoringCase(any())).thenReturn(Optional.empty());
 		when(authors.save(any(Author.class))).thenAnswer(c -> c.getArgument(0));
 		when(s3StorageService.isConfigured()).thenReturn(true);
-		when(s3StorageService.uploadImageFromUrl(org.mockito.ArgumentMatchers.eq("https://example.com/cover.jpg"), org.mockito.ArgumentMatchers.startsWith("book_")))
-				.thenReturn("/api/books/covers/book_123.jpg");
 
 		BookRequest req = new BookRequest(
 				"Custom Book",
@@ -541,7 +573,10 @@ class BookAdminServiceTest {
 		BookEdition saved = service.add(req);
 
 		assertThat(saved.getPublishDate()).isEqualTo(java.time.Instant.parse("2022-01-01T00:00:00Z"));
-		assertThat(saved.getCoverImage()).isEqualTo("/api/books/covers/book_123.jpg");
+		assertThat(saved.getCoverImage()).isEqualTo("https://example.com/cover.jpg");
+		verify(coverStorageService).storeExternalCoverAsync(org.mockito.ArgumentMatchers.eq(1L),
+				org.mockito.ArgumentMatchers.eq("https://example.com/cover.jpg"),
+				org.mockito.ArgumentMatchers.isNull());
 	}
 
 	@Test
@@ -626,6 +661,59 @@ class BookAdminServiceTest {
 		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
 
 		assertThatThrownBy(() -> service.batchDeleteCopies(42L, List.of(1L)))
+				.isInstanceOf(BookAdminException.class)
+				.hasMessageContaining("eBooks do not have physical copies");
+	}
+
+	@Test
+	void updateWithNoCopiesSucceeds() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of());
+		BookEdition updated = service.update(1L, req);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getCopies()).isEmpty();
+	}
+
+	@Test
+	void updateWithCopiesCreatesCopies() {
+		BookEdition edition = new BookEdition("Original Title");
+		edition.setIsbn13("9780593135204");
+		edition.setBookType("PAPERBACK");
+		User admin = new User("admin@bookstore.com", "hash", "salt", "admin");
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		when(editions.findById(1L)).thenReturn(Optional.of(edition));
+		when(editions.saveAndFlush(any(BookEdition.class))).thenAnswer(c -> c.getArgument(0));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 2);
+		BookRequest req = new BookRequest("Updated Title", List.of(), "9780593135204",
+				new BigDecimal("29.99"), "PAPERBACK", 400, "Updated description", "", "", "", List.of(copyReq));
+		BookEdition updated = service.update(1L, req, admin);
+
+		assertThat(updated.getTitle()).isEqualTo("Updated Title");
+		assertThat(updated.getCopies()).hasSize(2);
+		for (BookCopy c : updated.getCopies()) {
+			assertThat(c.getEdition()).isSameAs(updated);
+			assertThat(c.getUploadedBy()).isSameAs(admin);
+		}
+	}
+
+	@Test
+	void updateWithCopiesThrowsWhenBookIsEbook() {
+		BookEdition ebook = new BookEdition("Digital World");
+		ebook.setBookType("EBOOK");
+		when(editions.findById(42L)).thenReturn(Optional.of(ebook));
+
+		CopyRequest copyReq = new CopyRequest(true, new BigDecimal("20.00"), new BigDecimal("5.00"), 1);
+		BookRequest req = new BookRequest("Digital World", List.of(), "9780593135204",
+				new BigDecimal("19.99"), "EBOOK", 320, "Retelling", "", "", "", List.of(copyReq));
+
+		assertThatThrownBy(() -> service.update(42L, req))
 				.isInstanceOf(BookAdminException.class)
 				.hasMessageContaining("eBooks do not have physical copies");
 	}

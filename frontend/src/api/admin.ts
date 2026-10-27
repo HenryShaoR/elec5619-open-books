@@ -51,6 +51,25 @@ export function addBook(book: BookPayload): Promise<BookResponse> {
   return post<BookResponse>("/api/admin/books", book);
 }
 
+export interface PresignedUploadResponse {
+  uploadUrl: string;
+  storageKey: string;
+  publicUrl?: string;
+  expiresInSeconds: number;
+}
+
+export function createPresignedUpload(
+  assetType: "EBOOK" | "AUDIOBOOK" | "COVER",
+  filename: string,
+  contentType: string,
+): Promise<PresignedUploadResponse> {
+  return post<PresignedUploadResponse>("/api/admin/books/upload-url", {
+    assetType,
+    filename,
+    contentType,
+  });
+}
+
 export function updateBook(
   id: number,
   book: BookPayload,

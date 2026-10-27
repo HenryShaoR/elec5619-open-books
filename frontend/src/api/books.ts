@@ -33,6 +33,7 @@ const BOOK_CARD_FIELDS = `
   publisher
   publishDate
   hasOrdered
+  tags
   availableCopies {
     isNew
     buyPrice

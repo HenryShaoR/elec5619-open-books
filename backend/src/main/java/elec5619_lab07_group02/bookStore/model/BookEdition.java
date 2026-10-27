@@ -10,8 +10,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -93,6 +97,12 @@ public class BookEdition {
 			joinColumns = @JoinColumn(name = "edition_id"),
 			inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private Set<Author> authors = new LinkedHashSet<>();
+
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "book_tags", joinColumns = @JoinColumn(name = "edition_id"))
+	@Column(name = "tag", length = 50, nullable = false)
+	@Enumerated(EnumType.STRING)
+	private Set<BookTag> tags = new LinkedHashSet<>();
 
 	@OneToMany(mappedBy = "edition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
 	private java.util.List<BookCopy> copies = new java.util.ArrayList<>();
@@ -238,7 +248,16 @@ public class BookEdition {
 	}
 
 	public void setAuthors(Set<Author> authors) {
-		this.authors = authors;
+		if (this.authors == null) {
+			this.authors = (authors == null) ? new LinkedHashSet<>() : new LinkedHashSet<>(authors);
+			return;
+		}
+		if (this.authors != authors) {
+			this.authors.clear();
+			if (authors != null) {
+				this.authors.addAll(authors);
+			}
+		}
 	}
 
 	public java.util.List<BookCopy> getCopies() {
@@ -246,6 +265,32 @@ public class BookEdition {
 	}
 
 	public void setCopies(java.util.List<BookCopy> copies) {
-		this.copies = copies;
+		if (this.copies == null) {
+			this.copies = (copies == null) ? new java.util.ArrayList<>() : new java.util.ArrayList<>(copies);
+			return;
+		}
+		if (this.copies != copies) {
+			this.copies.clear();
+			if (copies != null) {
+				this.copies.addAll(copies);
+			}
+		}
+	}
+
+	public Set<BookTag> getTags() {
+		return tags;
+	}
+
+	public void setTags(Set<BookTag> tags) {
+		if (this.tags == null) {
+			this.tags = (tags == null) ? new LinkedHashSet<>() : new LinkedHashSet<>(tags);
+			return;
+		}
+		if (this.tags != tags) {
+			this.tags.clear();
+			if (tags != null) {
+				this.tags.addAll(tags);
+			}
+		}
 	}
 }
