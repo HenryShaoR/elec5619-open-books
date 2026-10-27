@@ -22,6 +22,7 @@ import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseInputItem;
 import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseOutputText;
+import com.openai.models.responses.ResponseReasoningItem;
 import com.openai.models.responses.ResponseTextConfig;
 import com.openai.models.responses.WebSearchTool;
 
@@ -136,9 +137,15 @@ public class ChatGptModelClient implements AiModelClient {
 				}
 				iterations++;
 
+				// Preserve model output items in exact sequence so OpenAI Responses API
+				// receives required reasoning items ('rs_...') directly before their
+				// associated function call items ('fc_...').
+				for (ResponseOutputItem item : response.output()) {
+					toInputItem(item).ifPresent(conversationItems::add);
+				}
+
 				boolean executedAny = false;
 				for (ResponseFunctionToolCall call : toolCalls) {
-					conversationItems.add(ResponseInputItem.ofFunctionCall(call));
 					Optional<ToolExecutionResult<ResponseInputItem>> execResult =
 							toolAdapter.executeToolCall(call, request.tools(), request.userId(), frontendRpcs);
 					if (execResult.isPresent()) {
@@ -243,5 +250,27 @@ public class ChatGptModelClient implements AiModelClient {
 			}
 		}
 		return calls;
+	}
+
+	private Optional<ResponseInputItem> toInputItem(ResponseOutputItem outputItem) {
+		if (outputItem == null) {
+			return Optional.empty();
+		}
+		if (outputItem.isReasoning()) {
+			return Optional.of(ResponseInputItem.ofReasoning(outputItem.asReasoning()));
+		}
+		if (outputItem.isFunctionCall()) {
+			return Optional.of(ResponseInputItem.ofFunctionCall(outputItem.asFunctionCall()));
+		}
+		if (outputItem.isMessage()) {
+			return Optional.of(ResponseInputItem.ofResponseOutputMessage(outputItem.asMessage()));
+		}
+		if (outputItem.isWebSearchCall()) {
+			return Optional.of(ResponseInputItem.ofWebSearchCall(outputItem.asWebSearchCall()));
+		}
+		if (outputItem.isFileSearchCall()) {
+			return Optional.of(ResponseInputItem.ofFileSearchCall(outputItem.asFileSearchCall()));
+		}
+		return Optional.empty();
 	}
 }

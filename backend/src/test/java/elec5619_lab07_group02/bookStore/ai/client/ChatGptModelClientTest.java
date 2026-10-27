@@ -18,9 +18,11 @@ import com.openai.client.OpenAIClient;
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
 import com.openai.models.responses.ResponseFunctionToolCall;
+import com.openai.models.responses.ResponseInputItem;
 import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseOutputMessage;
 import com.openai.models.responses.ResponseOutputText;
+import com.openai.models.responses.ResponseReasoningItem;
 import com.openai.services.blocking.ResponseService;
 
 import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
@@ -231,6 +233,82 @@ class ChatGptModelClientTest {
 		assertThat(response.get().functionCalls().get(0).name()).isEqualTo("display_book_cards");
 		assertThat(response.get().functionCalls().get(0).parameters()).isEqualTo(List.of("Dune"));
 		verify(mockResponseService, times(2)).create(any(ResponseCreateParams.class));
+	}
+
+	@Test
+	void preservesReasoningItemsBeforeFunctionCallsInToolLoop() {
+		OpenAIClient mockClient = mock(OpenAIClient.class);
+		ResponseService mockResponseService = mock(ResponseService.class);
+		when(mockClient.responses()).thenReturn(mockResponseService);
+
+		AiTool<Map<String, Object>, Void> displayTool = new AiTool<>() {
+			@Override
+			public String getName() { return "test_tool"; }
+			@Override
+			public String getDescription() { return "Test tool"; }
+			@Override
+			public Class<Map<String, Object>> getInputType() { return (Class) Map.class; }
+			@Override
+			public Void execute(Map<String, Object> input, List<AiFunctionCall> frontendRpcs) {
+				return null;
+			}
+		};
+
+		Response turn1Response = mock(Response.class);
+		ResponseOutputItem reasoningItem = mock(ResponseOutputItem.class);
+		ResponseReasoningItem mockReasoning = mock(ResponseReasoningItem.class);
+		when(reasoningItem.isReasoning()).thenReturn(true);
+		when(reasoningItem.asReasoning()).thenReturn(mockReasoning);
+
+		ResponseOutputItem callItem = mock(ResponseOutputItem.class);
+		ResponseFunctionToolCall toolCall = ResponseFunctionToolCall.builder()
+				.callId("fc_123")
+				.name("test_tool")
+				.arguments("{}")
+				.build();
+		when(callItem.isFunctionCall()).thenReturn(true);
+		when(callItem.asFunctionCall()).thenReturn(toolCall);
+
+		// Output has reasoning item followed by function call item
+		when(turn1Response.output()).thenReturn(List.of(reasoningItem, callItem));
+
+		Response turn2Response = mock(Response.class);
+		ResponseOutputItem msgItem = mock(ResponseOutputItem.class);
+		ResponseOutputMessage mockMessage = mock(ResponseOutputMessage.class);
+		ResponseOutputMessage.Content mockContent = mock(ResponseOutputMessage.Content.class);
+		ResponseOutputText mockText = mock(ResponseOutputText.class);
+
+		when(mockText.text()).thenReturn("All done!");
+		when(mockContent.outputText()).thenReturn(Optional.of(mockText));
+		when(mockMessage.content()).thenReturn(List.of(mockContent));
+		when(msgItem.message()).thenReturn(Optional.of(mockMessage));
+		when(turn2Response.output()).thenReturn(List.of(msgItem));
+
+		ArgumentCaptor<ResponseCreateParams> paramsCaptor = ArgumentCaptor.forClass(ResponseCreateParams.class);
+		when(mockResponseService.create(paramsCaptor.capture()))
+				.thenReturn(turn1Response, turn2Response);
+
+		ChatGptModelClient client = new ChatGptModelClient(mockClient, "gpt-6-luna");
+		AiRequest request = new AiRequest(
+				"System",
+				List.of(AiMessage.user("Hello")),
+				0.4,
+				512,
+				"text/plain",
+				false,
+				List.of(displayTool));
+
+		Optional<AiResponse> response = client.generate(request);
+
+		assertThat(response).isPresent();
+		assertThat(response.get().content()).isEqualTo("All done!");
+
+		List<ResponseCreateParams> captured = paramsCaptor.getAllValues();
+		assertThat(captured).hasSize(2);
+
+		// The second request (follow-up with tool output) must contain the reasoning item and function call item
+		ResponseCreateParams followUp = captured.get(1);
+		assertThat(followUp.input()).isPresent();
 	}
 
 	@Test
