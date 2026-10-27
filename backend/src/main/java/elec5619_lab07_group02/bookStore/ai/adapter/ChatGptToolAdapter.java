@@ -99,8 +99,12 @@ public class ChatGptToolAdapter {
 			return Optional.empty();
 		}
 
+		String normalizedName = callName.contains(":")
+				? callName.substring(callName.lastIndexOf(':') + 1)
+				: callName;
+
 		AiTool<?, ?> matchedTool = tools.stream()
-				.filter(t -> callName.equalsIgnoreCase(t.getName()))
+				.filter(t -> normalizedName.equalsIgnoreCase(t.getName()))
 				.findFirst()
 				.orElse(null);
 

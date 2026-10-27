@@ -185,10 +185,6 @@ public class ChatGptModelClient implements AiModelClient {
 			paramsBuilder.instructions(request.systemInstruction().trim());
 		}
 
-		if (request.temperature() != null) {
-			paramsBuilder.temperature(request.temperature());
-		}
-
 		if (request.maxOutputTokens() != null) {
 			paramsBuilder.maxOutputTokens(request.maxOutputTokens().longValue());
 		}
