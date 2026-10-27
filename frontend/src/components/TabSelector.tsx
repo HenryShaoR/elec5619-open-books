@@ -42,9 +42,12 @@ export default function TabSelector<T extends string>({
     case "full":
       return (
         <div className="border-b border-openbook-line">
-          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Tabs">
             {options.map((option) => (
               <button
+                key={option.value}
+                type="button"
+                aria-pressed={value === option.value}
                 onClick={() => setValue(option.value as T)}
                 className={`whitespace-nowrap border-b-2 py-2 px-1 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
                   value === option.value

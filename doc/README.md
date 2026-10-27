@@ -4,6 +4,9 @@ Welcome to the OpenBook developer documentation.
 
 ## Documentation Index
 
+- **[Seller payouts](seller_payouts.md)**: Stripe Connect test onboarding, bookstore buyouts, and shared inventory approval.
+- **[Tickets](tickets.md)**: Return, refund, sell approval, and General requests; lifecycle, APIs, migrations, and tests.
+
 - **[Stripe Payments](stripe.md)**: Checkout setup, payment APIs, webhook processing, tests, and recovery.
 - **[Order Model](order_model.md)**: Orders, payments, purchased or borrowed copies, and schema migrations.
 - **[API Documentation](api_documentation.md)**: Full REST API specification detailing all endpoints, authentication flows, request/response models, query parameters, error handling, and permission tiers.

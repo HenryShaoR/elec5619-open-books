@@ -41,3 +41,5 @@ Junyao Wang | Developer, Tester | Responsible for development and testing
 
 
 Stripe checkout setup, API behavior, and recovery instructions are in [doc/stripe.md](doc/stripe.md).
+
+User requests, return/refund rules, sell approval, and ticket APIs are documented in [doc/tickets.md](doc/tickets.md).

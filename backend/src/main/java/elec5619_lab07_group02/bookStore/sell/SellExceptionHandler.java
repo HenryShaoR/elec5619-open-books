@@ -11,8 +11,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import elec5619_lab07_group02.bookStore.exception.BookAdminException;
 import elec5619_lab07_group02.bookStore.exception.LoginException;
 
-@RestControllerAdvice(assignableTypes = SellController.class)
+@RestControllerAdvice(assignableTypes = {SellController.class, SellerConnectController.class})
 public class SellExceptionHandler {
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleStatus(org.springframework.web.server.ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(Map.of("message", exception.getReason() == null ? "Seller operation failed." : exception.getReason()));
+    }
 	@ExceptionHandler(SellException.class)
 	public ResponseEntity<Map<String, String>> handleSell(SellException exception) {
 		return ResponseEntity.status(exception.getStatus()).body(Map.of("message", exception.getMessage()));

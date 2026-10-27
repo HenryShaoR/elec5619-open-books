@@ -218,6 +218,15 @@ export default function MainLayout() {
                         Purchase History
                       </Link>
 
+                      <Link
+                        to="/tickets"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
+                      >
+                        My Tickets
+                      </Link>
+
                       {user.role === "ADMIN" && (
                         <Link
                           to="/admin"

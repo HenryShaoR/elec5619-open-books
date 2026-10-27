@@ -41,6 +41,7 @@ interface OrderCardProps {
   order: PurchaseOrder;
   renderBookAction?: (book: PurchaseHistoryGroup) => ReactNode;
   returnStatusDisplay?: "badge" | "quantity";
+  individualItems?: boolean;
 }
 
 /** Concise order card displaying books as gallery-style cards. */
@@ -48,11 +49,22 @@ export function OrderCard({
   order,
   renderBookAction,
   returnStatusDisplay = "badge",
+  individualItems = false,
 }: OrderCardProps) {
-  const groupedBooks = groupPurchasedBooks(order.books);
+  const groupedBooks = individualItems
+    ? order.books.map((book, index) => ({
+        ...groupPurchasedBooks([book])[0],
+        key:
+          book.bookCopyId != null
+            ? `copy-${book.bookCopyId}`
+            : `digital-${index}`,
+      }))
+    : groupPurchasedBooks(order.books);
   const totalItems = order.books.length;
-  const visibleBooks = groupedBooks.slice(0, 10);
-  const hasMore = groupedBooks.length > 10;
+  const visibleBooks = individualItems
+    ? groupedBooks
+    : groupedBooks.slice(0, 10);
+  const hasMore = !individualItems && groupedBooks.length > 10;
   const remainingCount = groupedBooks.length - 10;
   const detailsUrl = `/order-detail?order_id=${order.orderId}`;
 
@@ -129,17 +141,17 @@ export function OrderCard({
                 </span>
               ) : null;
 
-              const action = renderBookAction ? (
-                renderBookAction(book)
-              ) : isDigital && book.editionId && book.orderStatus === "PAID" ? (
-                <ConsumeDigitalBookBtn
-                  editionId={book.editionId}
-                  bookType={
-                    book.bookType || (!book.bookCopyId ? "EBOOK" : undefined)
-                  }
-                  title={book.bookTitle}
-                />
-              ) : null;
+              const action =
+                renderBookAction?.(book) ??
+                (isDigital && book.editionId && book.orderStatus === "PAID" ? (
+                  <ConsumeDigitalBookBtn
+                    editionId={book.editionId}
+                    bookType={
+                      book.bookType || (!book.bookCopyId ? "EBOOK" : undefined)
+                    }
+                    title={book.bookTitle}
+                  />
+                ) : null);
 
               return (
                 <BookCard

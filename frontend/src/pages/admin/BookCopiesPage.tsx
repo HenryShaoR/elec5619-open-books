@@ -4,6 +4,7 @@ import { BackButton } from "../../components/BackButton";
 import { Pagination } from "../../components/Pagination";
 import { Loading } from "../../components/Loading";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { AddCopiesModal } from "../../components/admin/AddCopiesModal";
 import {
   getBook,
   listEditionCopies,
@@ -60,13 +61,6 @@ export default function BookCopiesPage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [modalError, setModalError] = useState("");
-
-  // Add Copy Form State
-  const [addCondition, setAddCondition] = useState<boolean>(true);
-  const [addBuyPrice, setAddBuyPrice] = useState<string>("");
-  const [addCanBorrow, setAddCanBorrow] = useState<boolean>(false);
-  const [addRentPrice, setAddRentPrice] = useState<string>("");
-  const [addAmount, setAddAmount] = useState<number>(1);
 
   // Batch Update Form State
   const [updateStatus, setUpdateStatus] = useState<
@@ -192,52 +186,12 @@ export default function BookCopiesPage() {
     setPage(0);
   };
 
-  // Add copies action
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setModalError("");
-    const buyPriceNum = parseFloat(addBuyPrice);
-    if (isNaN(buyPriceNum) || buyPriceNum < 0) {
-      setModalError("Please enter a valid buy price.");
-      return;
-    }
-
-    let rentPriceNum: number | null = null;
-    if (addCanBorrow) {
-      rentPriceNum = parseFloat(addRentPrice);
-      if (isNaN(rentPriceNum) || rentPriceNum < 0) {
-        setModalError("Please enter a valid rent price for borrowing.");
-        return;
-      }
-    }
-
-    const payload: CopyRequest[] = [
-      {
-        isNew: addCondition,
-        buyPrice: buyPriceNum,
-        rentPrice: rentPriceNum,
-        amount: addAmount > 0 ? addAmount : 1,
-      },
-    ];
-
-    setActionLoading(true);
-    try {
-      await addEditionCopies(editionId, payload);
-      setShowAddModal(false);
-      // Reset form
-      setAddBuyPrice("");
-      setAddRentPrice("");
-      setAddCanBorrow(false);
-      setAddAmount(1);
-      setLoading(true);
-      setRefreshTrigger((prev) => prev + 1);
-    } catch (err: unknown) {
-      setModalError(
-        err instanceof Error ? err.message : "Failed to add copies.",
-      );
-    } finally {
-      setActionLoading(false);
-    }
+  // Shared modal validates the copy payload and presents API errors.
+  const handleAddSubmit = async (copy: CopyRequest) => {
+    await addEditionCopies(editionId, [copy]);
+    setShowAddModal(false);
+    setLoading(true);
+    setRefreshTrigger((prev) => prev + 1);
   };
 
   // Batch update action
@@ -744,149 +698,15 @@ export default function BookCopiesPage() {
         </div>
       )}
 
-      {/* Modal: Add Copies */}
-      {book?.bookType !== "EBOOK" && showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="surface-card w-full max-w-md p-6 shadow-pop space-y-4">
-            <div className="flex items-center justify-between border-b border-openbook-line pb-3">
-              <h3 className="text-base font-bold text-openbook-900">
-                Add Copies
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="text-openbook-400 hover:text-openbook-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {modalError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                {modalError}
-              </div>
-            )}
-
-            <form onSubmit={handleAddSubmit} className="space-y-4">
-              {/* Condition */}
-              <div>
-                <label className="block text-xs font-semibold text-openbook-700 mb-1">
-                  Condition
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAddCondition(true)}
-                    className={`cursor-pointer rounded-xl border py-2 text-xs font-semibold transition ${
-                      addCondition
-                        ? "border-openbook-600 bg-openbook-50 text-openbook-900"
-                        : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"
-                    }`}
-                  >
-                    Brand New
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAddCondition(false)}
-                    className={`cursor-pointer rounded-xl border py-2 text-xs font-semibold transition ${
-                      !addCondition
-                        ? "border-openbook-600 bg-openbook-50 text-openbook-900"
-                        : "border-openbook-line bg-white text-openbook-600 hover:bg-openbook-50/50"
-                    }`}
-                  >
-                    Pre-Owned
-                  </button>
-                </div>
-              </div>
-
-              {/* Buy Price */}
-              <div>
-                <label className="block text-xs font-semibold text-openbook-700 mb-1">
-                  Buy Price ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={addBuyPrice}
-                  onChange={(e) => setAddBuyPrice(e.target.value)}
-                  placeholder="e.g. 19.99"
-                  className="w-full rounded-xl border border-openbook-line px-3 py-2 text-xs text-openbook-900 focus:border-openbook-600 focus:outline-hidden"
-                />
-              </div>
-
-              {/* Borrowing */}
-              <div className="space-y-2 rounded-xl border border-openbook-line/80 bg-openbook-50/40 p-3">
-                <label className="flex items-center gap-2 text-xs font-semibold text-openbook-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={addCanBorrow}
-                    onChange={(e) => setAddCanBorrow(e.target.checked)}
-                    className="h-4 w-4 rounded border-openbook-300 text-openbook-600 focus:ring-openbook-500"
-                  />
-                  <span>Allow Borrowing / Renting</span>
-                </label>
-
-                {addCanBorrow && (
-                  <div className="pt-1">
-                    <label className="block text-[11px] font-semibold text-openbook-700 mb-1">
-                      Rent Price ($)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required={addCanBorrow}
-                      value={addRentPrice}
-                      onChange={(e) => setAddRentPrice(e.target.value)}
-                      placeholder="e.g. 4.99"
-                      className="w-full rounded-xl border border-openbook-line bg-white px-3 py-2 text-xs text-openbook-900 focus:border-openbook-600 focus:outline-hidden"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Quantity */}
-              <div>
-                <label className="block text-xs font-semibold text-openbook-700 mb-1">
-                  Number of Copies to Add
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="100"
-                  required
-                  value={addAmount}
-                  onChange={(e) =>
-                    setAddAmount(parseInt(e.target.value, 10) || 1)
-                  }
-                  className="w-full rounded-xl border border-openbook-line px-3 py-2 text-xs text-openbook-900 focus:border-openbook-600 focus:outline-hidden"
-                />
-              </div>
-
-              {/* Actions */}
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  disabled={actionLoading}
-                  className="cursor-pointer rounded-xl border border-openbook-line px-4 py-2 text-xs font-semibold text-openbook-700 hover:bg-openbook-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="cursor-pointer rounded-xl bg-openbook-600 px-4 py-2 text-xs font-semibold text-white hover:bg-openbook-700 shadow-xs disabled:opacity-50"
-                >
-                  {actionLoading ? "Adding..." : "Add Copies"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {book &&
+        book.bookType !== "EBOOK" &&
+        book.bookType !== "AUDIOBOOK" &&
+        showAddModal && (
+          <AddCopiesModal
+            onSubmit={handleAddSubmit}
+            onClose={() => setShowAddModal(false)}
+          />
+        )}
 
       {/* Modal: Batch Update Selected Copies */}
       {showUpdateModal && (

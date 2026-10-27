@@ -6,7 +6,6 @@ import { ApiError } from "../api/auth";
 import {
   fetchMyListings,
   lookupSellBook,
-  publishListing,
   withdrawListing,
   type SellCandidate,
   type SellListing,
@@ -15,6 +14,9 @@ import { ConfirmModal } from "../components/ConfirmModal";
 import { useAuth } from "../hooks/useAuth";
 import { BackButton } from "../components/BackButton";
 import { normalizeToIsbn13 } from "../utils/isbn";
+import { SellerPayoutSetup } from "../components/tickets/SellerPayoutSetup";
+import { TicketFormModal } from "../components/tickets/TicketFormModal";
+import type { TicketInput } from "../api/tickets";
 
 const money = new Intl.NumberFormat("en-AU", {
   style: "currency",
@@ -34,8 +36,8 @@ export default function SellPage() {
   const [listings, setListings] = useState<SellListing[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
   const [lookingUp, setLookingUp] = useState(false);
+  const [ticketForm, setTicketForm] = useState<TicketInput | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [publishing, setPublishing] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -80,41 +82,19 @@ export default function SellPage() {
 
   function handleBarcodeScan(scannedIsbn: string) {
     setIsbn(scannedIsbn);
-    handleLookup(undefined, scannedIsbn);
+    void handleLookup(undefined, scannedIsbn);
   }
 
-  async function handlePublish(event: FormEvent) {
+  function handleRequest(event: FormEvent) {
     event.preventDefault();
     if (!candidate) return;
-    const amount = Number(price);
-    if (
-      !Number.isFinite(amount) ||
-      amount <= 0 ||
-      !/^\d{1,8}(\.\d{1,2})?$/.test(price)
-    ) {
-      setError(
-        "Enter a price greater than zero, with at most eight digits and two decimal places.",
-      );
-      return;
-    }
-    setError("");
-    setNotice("");
-    setPublishing(true);
-    try {
-      const listing = await publishListing({
-        isbn: candidate.isbn13 || normalizeToIsbn13(isbn),
-        price: amount,
-      });
-      setListings((current) => [listing, ...current]);
-      setNotice(`Your copy of "${listing.title}" is now listed for sale.`);
-      setCandidate(null);
-      setIsbn("");
-      setPrice("");
-    } catch (err) {
-      setError(errorMessage(err, "Could not publish your listing."));
-    } finally {
-      setPublishing(false);
-    }
+    setTicketForm({
+      type: "SELL",
+      subject: `Sell: ${candidate.title}`.slice(0, 200),
+      description: "",
+      isbn: candidate.isbn13 || normalizeToIsbn13(isbn),
+      price: price === "" ? null : Number(price),
+    });
   }
 
   async function handleWithdraw() {
@@ -166,11 +146,13 @@ export default function SellPage() {
           List a Pre-Owned Book
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-openbook-600">
-          Look up your copy by ISBN, set your asking price, and publish it
-          directly to the store.
+          Offer your copy to the bookstore. If approved, the bookstore pays your
+          requested amount through Stripe test mode and sets its own resale
+          price.
         </p>
       </div>
 
+      <SellerPayoutSetup accountId={user.id} />
       {error && (
         <p
           role="alert"
@@ -188,6 +170,12 @@ export default function SellPage() {
         </p>
       )}
 
+      <Link
+        to="/tickets"
+        className="mt-5 inline-block text-sm font-semibold text-openbook-600 underline"
+      >
+        View my requests and drafts
+      </Link>
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Step 1: Find book */}
         <section className="surface-card h-fit p-6 sm:p-7 shadow-card">
@@ -279,10 +267,10 @@ export default function SellPage() {
                 </div>
               </div>
 
-              <form onSubmit={handlePublish} className="mt-6 space-y-4">
+              <form onSubmit={handleRequest} className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="sell-price" className="field-label">
-                    Your asking price (AUD)
+                    Amount you want to receive (AUD)
                   </label>
                   <input
                     id="sell-price"
@@ -299,10 +287,9 @@ export default function SellPage() {
                 </div>
                 <button
                   type="submit"
-                  disabled={publishing}
                   className="btn btn-primary w-full py-2.5 text-xs font-semibold"
                 >
-                  {publishing ? "Publishing…" : "Publish listing"}
+                  Continue to sell request
                 </button>
               </form>
             </div>
@@ -315,7 +302,7 @@ export default function SellPage() {
             <div>
               <p className="eyebrow">Inventory</p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-openbook-900">
-                My listings
+                Existing seller listings
               </h2>
             </div>
             <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
@@ -332,10 +319,11 @@ export default function SellPage() {
             <div className="my-8 rounded-xl border border-dashed border-openbook-line bg-paper-50 p-8 text-center">
               <Tag className="mx-auto h-8 w-8 text-paper-300" />
               <p className="mt-3 text-sm font-semibold text-openbook-800">
-                You have no listings yet.
+                You have no existing seller listings.
               </p>
               <p className="mt-1 text-xs text-openbook-500">
-                Search for an ISBN above to list your first book.
+                New bookstore purchase requests and payments appear in My
+                Tickets.
               </p>
             </div>
           ) : (
@@ -405,6 +393,21 @@ export default function SellPage() {
         </section>
       </div>
 
+      {ticketForm && (
+        <TicketFormModal
+          initial={ticketForm}
+          onClose={() => setTicketForm(null)}
+          onSaved={(ticket) => {
+            setTicketForm(null);
+            setNotice(
+              `Sell ticket #${ticket.id} ${ticket.state === "DRAFT" ? "saved as a draft" : "submitted for admin approval"}.`,
+            );
+            setCandidate(null);
+            setIsbn("");
+            setPrice("");
+          }}
+        />
+      )}
       <ConfirmModal
         isOpen={confirmId !== null}
         title="Unlist this book?"
