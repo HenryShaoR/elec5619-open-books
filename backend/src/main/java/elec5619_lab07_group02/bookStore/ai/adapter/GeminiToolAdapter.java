@@ -19,6 +19,7 @@ import com.google.genai.types.Part;
 import com.google.genai.types.Schema;
 import com.google.genai.types.Tool;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 /**
@@ -78,7 +79,20 @@ public class GeminiToolAdapter {
 	/**
 	 * Executes a Gemini {@link FunctionCall} against the registered tools and packages the result into a Gemini {@link Part}.
 	 */
-	public Optional<ToolExecutionResult<Part>> executeToolCall(FunctionCall functionCall, List<AiTool<?, ?>> tools) {
+	public Optional<ToolExecutionResult<Part>> executeToolCall(
+			FunctionCall functionCall,
+			List<AiTool<?, ?>> tools) {
+		return executeToolCall(functionCall, tools, new ArrayList<>());
+	}
+
+	/**
+	 * Executes a Gemini {@link FunctionCall} against the registered tools, passing the request-scoped
+	 * {@code frontendRpcs} collecting parameter, and packages the result into a Gemini {@link Part}.
+	 */
+	public Optional<ToolExecutionResult<Part>> executeToolCall(
+			FunctionCall functionCall,
+			List<AiTool<?, ?>> tools,
+			List<AiFunctionCall> frontendRpcs) {
 		if (functionCall == null || tools == null || tools.isEmpty()) {
 			return Optional.empty();
 		}
@@ -100,10 +114,10 @@ public class GeminiToolAdapter {
 
 		try {
 			Map<String, Object> args = functionCall.args().orElse(Map.of());
-			Object domainOutput = matchedTool.executeFromMap(args);
+			Object domainOutput = matchedTool.executeFromMap(args, frontendRpcs);
 			Object serializedOutput = (domainOutput != null)
 					? objectMapper.convertValue(domainOutput, new TypeReference<Object>() {})
-					: "";
+					: "ok";
 
 			String callId = functionCall.id().orElse(null);
 			FunctionResponse.Builder responseBuilder = FunctionResponse.builder()
@@ -135,4 +149,3 @@ public class GeminiToolAdapter {
 		}
 	}
 }
-

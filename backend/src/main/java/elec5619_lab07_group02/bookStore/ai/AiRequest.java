@@ -2,17 +2,20 @@ package elec5619_lab07_group02.bookStore.ai;
 
 import java.util.List;
 
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
+
 /**
  * Model-agnostic request parameters passed across the Bridge to {@link AiModelClient}.
  *
- * <p>Supports single-turn prompts as well as multi-turn conversation history for future chatbot extensions.
+ * <p>Supports single-turn prompts as well as multi-turn conversation history and custom {@link AiTool}s.
  *
  * @param systemInstruction optional system prompt guiding model behavior and tone
- * @param messages           ordered list of conversation messages (user / model turns)
- * @param temperature        sampling temperature (0.0 = deterministic, 1.0 = creative)
- * @param maxOutputTokens    maximum tokens to generate
- * @param responseMimeType   expected output MIME type (e.g. "text/plain" or "application/json")
- * @param webSearchEnabled   whether to enable web search grounding (e.g. Google Search tool)
+ * @param messages          ordered list of conversation messages (user / model turns)
+ * @param temperature       sampling temperature (0.0 = deterministic, 1.0 = creative)
+ * @param maxOutputTokens   maximum tokens to generate
+ * @param responseMimeType  expected output MIME type (e.g. "text/plain" or "application/json")
+ * @param webSearchEnabled  whether to enable web search grounding (e.g. Google Search tool)
+ * @param tools             list of custom domain tools exposed to the model for function calling
  */
 public record AiRequest(
 		String systemInstruction,
@@ -20,7 +23,8 @@ public record AiRequest(
 		Double temperature,
 		Integer maxOutputTokens,
 		String responseMimeType,
-		boolean webSearchEnabled) {
+		boolean webSearchEnabled,
+		List<AiTool<?, ?>> tools) {
 
 	public AiRequest(
 			String systemInstruction,
@@ -28,7 +32,17 @@ public record AiRequest(
 			Double temperature,
 			Integer maxOutputTokens,
 			String responseMimeType) {
-		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, false);
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, false, List.of());
+	}
+
+	public AiRequest(
+			String systemInstruction,
+			List<AiMessage> messages,
+			Double temperature,
+			Integer maxOutputTokens,
+			String responseMimeType,
+			boolean webSearchEnabled) {
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, webSearchEnabled, List.of());
 	}
 
 	public AiRequest {
@@ -42,6 +56,7 @@ public record AiRequest(
 		if (responseMimeType == null || responseMimeType.isBlank()) {
 			responseMimeType = "text/plain";
 		}
+		tools = (tools == null) ? List.of() : List.copyOf(tools);
 	}
 
 	/**
@@ -61,7 +76,8 @@ public record AiRequest(
 				0.4,
 				512,
 				"text/plain",
-				webSearchEnabled);
+				webSearchEnabled,
+				List.of());
 	}
 
 	/**
@@ -81,7 +97,7 @@ public record AiRequest(
 				0.2,
 				512,
 				"application/json",
-				webSearchEnabled);
+				webSearchEnabled,
+				List.of());
 	}
 }
-

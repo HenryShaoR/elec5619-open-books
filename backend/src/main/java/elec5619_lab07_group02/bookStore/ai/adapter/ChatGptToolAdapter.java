@@ -1,5 +1,6 @@
 package elec5619_lab07_group02.bookStore.ai.adapter;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import com.openai.models.responses.FunctionTool;
 import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseInputItem;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 /**
@@ -77,6 +79,17 @@ public class ChatGptToolAdapter {
 	public Optional<ToolExecutionResult<ResponseInputItem>> executeToolCall(
 			ResponseFunctionToolCall toolCall,
 			List<AiTool<?, ?>> tools) {
+		return executeToolCall(toolCall, tools, new ArrayList<>());
+	}
+
+	/**
+	 * Executes an OpenAI {@link ResponseFunctionToolCall} against registered tools, passing the request-scoped
+	 * {@code frontendRpcs} collecting parameter, and returns a {@link ResponseInputItem}.
+	 */
+	public Optional<ToolExecutionResult<ResponseInputItem>> executeToolCall(
+			ResponseFunctionToolCall toolCall,
+			List<AiTool<?, ?>> tools,
+			List<AiFunctionCall> frontendRpcs) {
 		if (toolCall == null || tools == null || tools.isEmpty()) {
 			return Optional.empty();
 		}
@@ -98,9 +111,9 @@ public class ChatGptToolAdapter {
 
 		try {
 			String argsJson = toolCall.arguments();
-			Object domainOutput = matchedTool.executeFromJson(argsJson);
+			Object domainOutput = matchedTool.executeFromJson(argsJson, frontendRpcs);
 
-			String outputJson = objectMapper.writeValueAsString(Map.of("result", domainOutput != null ? domainOutput : ""));
+			String outputJson = objectMapper.writeValueAsString(Map.of("result", domainOutput != null ? domainOutput : "ok"));
 
 			ResponseInputItem item = ResponseInputItem.ofFunctionCallOutput(
 					ResponseInputItem.FunctionCallOutput.builder()
@@ -128,4 +141,3 @@ public class ChatGptToolAdapter {
 		}
 	}
 }
-

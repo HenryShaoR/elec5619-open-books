@@ -13,6 +13,7 @@ import com.openai.models.responses.FunctionTool;
 import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseInputItem;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 class ChatGptToolAdapterTest {
@@ -54,7 +55,7 @@ class ChatGptToolAdapterTest {
 		}
 
 		@Override
-		public String execute(DummyInput input) {
+		public String execute(DummyInput input, List<AiFunctionCall> frontendRpcs) {
 			return "Processed: " + (input != null ? input.getQuery() : null);
 		}
 	}
@@ -105,4 +106,3 @@ class ChatGptToolAdapterTest {
 		assertThat(resultOpt).isEmpty();
 	}
 }
-

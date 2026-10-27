@@ -3,6 +3,8 @@ package elec5619_lab07_group02.bookStore.ai;
 import java.util.List;
 import java.util.Optional;
 
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
+
 /**
  * Abstraction base class in the Bridge Pattern.
  *
@@ -48,7 +50,8 @@ public abstract class AiFeature<I, O> {
 				getTemperature(),
 				getMaxOutputTokens(),
 				getResponseMimeType(),
-				isWebSearchEnabled());
+				isWebSearchEnabled(),
+				getTools());
 	}
 
 	/**
@@ -99,5 +102,11 @@ public abstract class AiFeature<I, O> {
 	protected boolean isWebSearchEnabled() {
 		return false;
 	}
-}
 
+	/**
+	 * Returns the list of custom {@link AiTool}s available to the model for this feature. Defaults to empty.
+	 */
+	protected List<AiTool<?, ?>> getTools() {
+		return List.of();
+	}
+}

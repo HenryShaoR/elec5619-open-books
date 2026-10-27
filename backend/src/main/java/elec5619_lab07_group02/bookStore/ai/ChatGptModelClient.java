@@ -18,35 +18,47 @@ import com.openai.models.responses.EasyInputMessage;
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
 import com.openai.models.responses.ResponseFormatTextConfig;
+import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseInputItem;
+import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseOutputText;
 import com.openai.models.responses.ResponseTextConfig;
 import com.openai.models.responses.WebSearchTool;
+
+import elec5619_lab07_group02.bookStore.ai.adapter.ChatGptToolAdapter;
+import elec5619_lab07_group02.bookStore.ai.adapter.ToolExecutionResult;
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 /**
  * Concrete {@link AiModelClient} implementation for OpenAI ChatGPT models using the Responses API.
  *
  * <p>Uses the official OpenAI Java SDK ({@code com.openai:openai-java}) to communicate
- * with OpenAI endpoints. Built-in web search grounding is enabled via {@link WebSearchTool}
- * when requested. If no API key is configured or an external service error occurs,
- * this client logs a warning and returns {@link Optional#empty()} gracefully so that background tasks
- * and standard book management flows never fail catastrophically.
+ * with OpenAI endpoints. Supports multi-turn tool calling via {@link ChatGptToolAdapter} and collects
+ * frontend-targeted RPCs into {@link AiResponse#functionCalls()}.
  */
 @Component
 public class ChatGptModelClient implements AiModelClient {
 
 	private static final Logger log = LoggerFactory.getLogger(ChatGptModelClient.class);
 	private static final String PROVIDER_NAME = "ChatGPT";
+	private static final int MAX_TOOL_ITERATIONS = 5;
 
 	private final String modelName;
 	private final OpenAIClient client;
+	private final ChatGptToolAdapter toolAdapter;
 	private final boolean configured;
+
+	public ChatGptModelClient(String apiKey, String modelName) {
+		this(apiKey, modelName, new ChatGptToolAdapter());
+	}
 
 	@Autowired
 	public ChatGptModelClient(
 			@Value("${app.ai.openai.api-key:}") String apiKey,
-			@Value("${app.ai.openai.model:gpt-6-luna}") String modelName) {
+			@Value("${app.ai.openai.model:gpt-6-luna}") String modelName,
+			ChatGptToolAdapter toolAdapter) {
 		this.modelName = (modelName == null || modelName.isBlank()) ? "gpt-6-luna" : modelName.trim();
+		this.toolAdapter = (toolAdapter != null) ? toolAdapter : new ChatGptToolAdapter();
 		if (apiKey != null && !apiKey.isBlank()) {
 			OpenAIClient builtClient = null;
 			try {
@@ -63,10 +75,15 @@ public class ChatGptModelClient implements AiModelClient {
 		}
 	}
 
-	// Constructor for unit tests to inject a mock or configured Client
+	// Constructors for unit tests to inject a mock or configured Client
 	ChatGptModelClient(OpenAIClient client, String modelName) {
+		this(client, modelName, new ChatGptToolAdapter());
+	}
+
+	ChatGptModelClient(OpenAIClient client, String modelName, ChatGptToolAdapter toolAdapter) {
 		this.client = client;
 		this.modelName = (modelName == null || modelName.isBlank()) ? "gpt-6-luna" : modelName.trim();
+		this.toolAdapter = (toolAdapter != null) ? toolAdapter : new ChatGptToolAdapter();
 		this.configured = (client != null);
 	}
 
@@ -92,56 +109,50 @@ public class ChatGptModelClient implements AiModelClient {
 		}
 
 		try {
-			ResponseCreateParams.Builder paramsBuilder = ResponseCreateParams.builder()
-					.model(modelName);
+			List<AiFunctionCall> frontendRpcs = new ArrayList<>();
+			boolean hasCustomTools = request.tools() != null && !request.tools().isEmpty();
+			List<ResponseInputItem> conversationItems = buildInputItems(request.messages());
 
-			if (request.systemInstruction() != null && !request.systemInstruction().isBlank()) {
-				paramsBuilder.instructions(request.systemInstruction().trim());
-			}
+			boolean useSingleTurnString = !hasCustomTools
+					&& request.messages().size() == 1
+					&& request.messages().get(0).role() == AiMessage.Role.USER;
 
-			if (request.temperature() != null) {
-				paramsBuilder.temperature(request.temperature());
-			}
-
-			if (request.maxOutputTokens() != null) {
-				paramsBuilder.maxOutputTokens(request.maxOutputTokens().longValue());
-			}
-
-			if ("application/json".equalsIgnoreCase(request.responseMimeType())) {
-				paramsBuilder.text(ResponseTextConfig.builder()
-						.format(ResponseFormatTextConfig.ofJsonObject(ResponseFormatJsonObject.builder().build()))
-						.build());
-			}
-
-			if (request.webSearchEnabled()) {
-				paramsBuilder.addTool(WebSearchTool.builder()
-						.type(WebSearchTool.Type.WEB_SEARCH)
-						.build());
-			}
-
-			// Single-turn optimization vs multi-turn conversation messages
-			if (request.messages().size() == 1 && request.messages().get(0).role() == AiMessage.Role.USER) {
-				String content = request.messages().get(0).content();
-				paramsBuilder.input(content != null ? content : "");
-			} else {
-				List<ResponseInputItem> inputItems = new ArrayList<>();
-				for (AiMessage msg : request.messages()) {
-					EasyInputMessage.Role role = (msg.role() == AiMessage.Role.MODEL)
-							? EasyInputMessage.Role.ASSISTANT
-							: EasyInputMessage.Role.USER;
-					inputItems.add(ResponseInputItem.ofEasyInputMessage(
-							EasyInputMessage.builder()
-									.role(role)
-									.content(EasyInputMessage.Content.ofTextInput(msg.content() != null ? msg.content() : ""))
-									.build()));
-				}
-				paramsBuilder.inputOfResponse(inputItems);
-			}
-
-			Response response = client.responses().create(paramsBuilder.build());
+			ResponseCreateParams initialParams = buildCreateParams(request, conversationItems, useSingleTurnString);
+			Response response = client.responses().create(initialParams);
 			if (response == null || response.output() == null) {
 				log.warn("Received null Response from ChatGPT model '{}'", modelName);
 				return Optional.empty();
+			}
+
+			int iterations = 0;
+			while (hasCustomTools && iterations < MAX_TOOL_ITERATIONS) {
+				List<ResponseFunctionToolCall> toolCalls = extractFunctionCalls(response.output());
+				if (toolCalls.isEmpty()) {
+					break;
+				}
+				iterations++;
+
+				boolean executedAny = false;
+				for (ResponseFunctionToolCall call : toolCalls) {
+					conversationItems.add(ResponseInputItem.ofFunctionCall(call));
+					Optional<ToolExecutionResult<ResponseInputItem>> execResult =
+							toolAdapter.executeToolCall(call, request.tools(), frontendRpcs);
+					if (execResult.isPresent()) {
+						conversationItems.add(execResult.get().vendorResponseItem());
+						executedAny = true;
+					}
+				}
+
+				if (!executedAny) {
+					break;
+				}
+
+				ResponseCreateParams followUpParams = buildCreateParams(request, conversationItems, false);
+				response = client.responses().create(followUpParams);
+				if (response == null || response.output() == null) {
+					log.warn("Received null Response during tool loop from ChatGPT model '{}'", modelName);
+					return Optional.empty();
+				}
 			}
 
 			// Extract output text across output items as documented in web-search.md
@@ -152,10 +163,85 @@ public class ChatGptModelClient implements AiModelClient {
 					.map(ResponseOutputText::text)
 					.collect(Collectors.joining());
 
-			return Optional.of(new AiResponse(generatedText, modelName));
+			return Optional.of(new AiResponse(generatedText, modelName, frontendRpcs));
 		} catch (Exception e) {
 			log.warn("ChatGPT generation failed for model '{}': {}", modelName, e.getMessage());
 			return Optional.empty();
 		}
+	}
+
+	private ResponseCreateParams buildCreateParams(
+			AiRequest request,
+			List<ResponseInputItem> conversationItems,
+			boolean useSingleTurnString) {
+		ResponseCreateParams.Builder paramsBuilder = ResponseCreateParams.builder()
+				.model(modelName);
+
+		if (request.systemInstruction() != null && !request.systemInstruction().isBlank()) {
+			paramsBuilder.instructions(request.systemInstruction().trim());
+		}
+
+		if (request.temperature() != null) {
+			paramsBuilder.temperature(request.temperature());
+		}
+
+		if (request.maxOutputTokens() != null) {
+			paramsBuilder.maxOutputTokens(request.maxOutputTokens().longValue());
+		}
+
+		if ("application/json".equalsIgnoreCase(request.responseMimeType())) {
+			paramsBuilder.text(ResponseTextConfig.builder()
+					.format(ResponseFormatTextConfig.ofJsonObject(ResponseFormatJsonObject.builder().build()))
+					.build());
+		}
+
+		if (request.webSearchEnabled()) {
+			paramsBuilder.addTool(WebSearchTool.builder()
+					.type(WebSearchTool.Type.WEB_SEARCH)
+					.build());
+		}
+
+		if (request.tools() != null && !request.tools().isEmpty()) {
+			for (AiTool<?, ?> tool : request.tools()) {
+				toolAdapter.toOpenAiTool(tool).ifPresent(paramsBuilder::addTool);
+			}
+		}
+
+		if (useSingleTurnString) {
+			String content = request.messages().get(0).content();
+			paramsBuilder.input(content != null ? content : "");
+		} else {
+			paramsBuilder.inputOfResponse(List.copyOf(conversationItems));
+		}
+
+		return paramsBuilder.build();
+	}
+
+	private List<ResponseInputItem> buildInputItems(List<AiMessage> messages) {
+		List<ResponseInputItem> inputItems = new ArrayList<>();
+		for (AiMessage msg : messages) {
+			EasyInputMessage.Role role = (msg.role() == AiMessage.Role.MODEL)
+					? EasyInputMessage.Role.ASSISTANT
+					: EasyInputMessage.Role.USER;
+			inputItems.add(ResponseInputItem.ofEasyInputMessage(
+					EasyInputMessage.builder()
+							.role(role)
+							.content(EasyInputMessage.Content.ofTextInput(msg.content() != null ? msg.content() : ""))
+							.build()));
+		}
+		return inputItems;
+	}
+
+	private List<ResponseFunctionToolCall> extractFunctionCalls(List<ResponseOutputItem> outputItems) {
+		if (outputItems == null || outputItems.isEmpty()) {
+			return List.of();
+		}
+		List<ResponseFunctionToolCall> calls = new ArrayList<>();
+		for (ResponseOutputItem item : outputItems) {
+			if (item != null && item.isFunctionCall()) {
+				calls.add(item.asFunctionCall());
+			}
+		}
+		return calls;
 	}
 }

@@ -13,6 +13,7 @@ import com.google.genai.types.FunctionCall;
 import com.google.genai.types.Part;
 import com.google.genai.types.Tool;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 class GeminiToolAdapterTest {
@@ -54,7 +55,7 @@ class GeminiToolAdapterTest {
 		}
 
 		@Override
-		public String execute(DummyInput input) {
+		public String execute(DummyInput input, List<AiFunctionCall> frontendRpcs) {
 			return "Processed: " + (input != null ? input.getQuery() : null);
 		}
 	}
@@ -106,4 +107,3 @@ class GeminiToolAdapterTest {
 		assertThat(resultOpt).isEmpty();
 	}
 }
-

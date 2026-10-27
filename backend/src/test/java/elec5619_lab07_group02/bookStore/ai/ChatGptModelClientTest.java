@@ -3,9 +3,12 @@ package elec5619_lab07_group02.bookStore.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -14,11 +17,13 @@ import org.mockito.ArgumentCaptor;
 import com.openai.client.OpenAIClient;
 import com.openai.models.responses.Response;
 import com.openai.models.responses.ResponseCreateParams;
+import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseOutputMessage;
 import com.openai.models.responses.ResponseOutputText;
-import com.openai.models.responses.WebSearchTool;
 import com.openai.services.blocking.ResponseService;
+
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 class ChatGptModelClientTest {
 
@@ -85,6 +90,7 @@ class ChatGptModelClientTest {
 		assertThat(response).isPresent();
 		assertThat(response.get().content()).isEqualTo("This is a ChatGPT generated book description.");
 		assertThat(response.get().modelName()).isEqualTo("gpt-6-luna");
+		assertThat(response.get().functionCalls()).isEmpty();
 	}
 
 	@Test
@@ -139,6 +145,88 @@ class ChatGptModelClientTest {
 		assertThat(captured.text()).isPresent();
 		assertThat(captured.text().get().format()).isPresent();
 		assertThat(captured.text().get().format().get().isJsonObject()).isTrue();
+	}
+
+	@Test
+	void executesToolCallsAndCollectsFrontendRpcs() {
+		OpenAIClient mockClient = mock(OpenAIClient.class);
+		ResponseService mockResponseService = mock(ResponseService.class);
+		when(mockClient.responses()).thenReturn(mockResponseService);
+
+		AiTool<Map<String, Object>, Void> displayTool = new AiTool<>() {
+			@Override
+			public String getName() {
+				return "display_book_cards";
+			}
+
+			@Override
+			public String getDescription() {
+				return "Displays book cards";
+			}
+
+			@Override
+			public Map<String, Object> getParameterSchema() {
+				return Map.of("type", "object", "properties", Map.of());
+			}
+
+			@Override
+			@SuppressWarnings("rawtypes")
+			public Class<Map<String, Object>> getInputType() {
+				return (Class) Map.class;
+			}
+
+			@Override
+			public Void execute(Map<String, Object> input, List<AiFunctionCall> frontendRpcs) {
+				frontendRpcs.add(new AiFunctionCall("display_book_cards", List.of("Dune")));
+				return null;
+			}
+		};
+
+		Response turn1Response = mock(Response.class);
+		ResponseOutputItem callItem = mock(ResponseOutputItem.class);
+		ResponseFunctionToolCall toolCall = ResponseFunctionToolCall.builder()
+				.callId("call_999")
+				.name("display_book_cards")
+				.arguments("{\"bookIds\":[10]}")
+				.build();
+		when(callItem.isFunctionCall()).thenReturn(true);
+		when(callItem.asFunctionCall()).thenReturn(toolCall);
+		when(turn1Response.output()).thenReturn(List.of(callItem));
+
+		Response turn2Response = mock(Response.class);
+		ResponseOutputItem msgItem = mock(ResponseOutputItem.class);
+		ResponseOutputMessage mockMessage = mock(ResponseOutputMessage.class);
+		ResponseOutputMessage.Content mockContent = mock(ResponseOutputMessage.Content.class);
+		ResponseOutputText mockText = mock(ResponseOutputText.class);
+
+		when(msgItem.isFunctionCall()).thenReturn(false);
+		when(mockText.text()).thenReturn("I found Dune for you!");
+		when(mockContent.outputText()).thenReturn(Optional.of(mockText));
+		when(mockMessage.content()).thenReturn(List.of(mockContent));
+		when(msgItem.message()).thenReturn(Optional.of(mockMessage));
+		when(turn2Response.output()).thenReturn(List.of(msgItem));
+
+		when(mockResponseService.create(any(ResponseCreateParams.class)))
+				.thenReturn(turn1Response, turn2Response);
+
+		ChatGptModelClient client = new ChatGptModelClient(mockClient, "gpt-6-luna");
+		AiRequest request = new AiRequest(
+				"System",
+				List.of(AiMessage.user("Find sci-fi books")),
+				0.4,
+				512,
+				"text/plain",
+				false,
+				List.of(displayTool));
+
+		Optional<AiResponse> response = client.generate(request);
+
+		assertThat(response).isPresent();
+		assertThat(response.get().content()).isEqualTo("I found Dune for you!");
+		assertThat(response.get().functionCalls()).hasSize(1);
+		assertThat(response.get().functionCalls().get(0).name()).isEqualTo("display_book_cards");
+		assertThat(response.get().functionCalls().get(0).parameters()).isEqualTo(List.of("Dune"));
+		verify(mockResponseService, times(2)).create(any(ResponseCreateParams.class));
 	}
 
 	@Test

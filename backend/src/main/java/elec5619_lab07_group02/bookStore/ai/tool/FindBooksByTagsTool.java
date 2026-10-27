@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
@@ -86,7 +87,7 @@ public class FindBooksByTagsTool extends AiTool<FindBooksByTagsInput, List<BookT
 	}
 
 	@Override
-	public List<BookToolResult> execute(FindBooksByTagsInput input) {
+	public List<BookToolResult> execute(FindBooksByTagsInput input, List<AiFunctionCall> frontendRpcs) {
 		if (input == null || input.tags() == null || input.tags().isEmpty()) {
 			return List.of();
 		}
@@ -135,4 +136,3 @@ public class FindBooksByTagsTool extends AiTool<FindBooksByTagsInput, List<BookT
 				.count();
 	}
 }
-
