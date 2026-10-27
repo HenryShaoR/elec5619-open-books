@@ -53,7 +53,21 @@ public abstract class AiTool<I, O> {
 	 * @param frontendRpcs collecting list for tools that emit frontend function calls (e.g. UI card rendering)
 	 * @return tool execution result returned to the model (or {@code null} for {@link Void} tools)
 	 */
-	public abstract O execute(I input, List<AiFunctionCall> frontendRpcs);
+	public O execute(I input, List<AiFunctionCall> frontendRpcs) {
+		return execute(input, null, frontendRpcs);
+	}
+
+	/**
+	 * Executes the tool with strongly-typed domain input, authenticated user ID, and a request-scoped list of frontend RPCs.
+	 *
+	 * @param input        tool parameters
+	 * @param userId       authenticated user ID (or {@code null} if unauthenticated/public)
+	 * @param frontendRpcs collecting list for tools that emit frontend function calls (e.g. UI card rendering)
+	 * @return tool execution result returned to the model (or {@code null} for {@link Void} tools)
+	 */
+	public O execute(I input, Long userId, List<AiFunctionCall> frontendRpcs) {
+		return execute(input, frontendRpcs);
+	}
 
 	/**
 	 * Convenience overload for standalone execution or unit tests without a shared frontend RPC list.
@@ -66,6 +80,10 @@ public abstract class AiTool<I, O> {
 	 * Deserializes raw JSON string arguments into {@link I} and executes the tool.
 	 */
 	public O executeFromJson(String jsonArgs, List<AiFunctionCall> frontendRpcs) {
+		return executeFromJson(jsonArgs, null, frontendRpcs);
+	}
+
+	public O executeFromJson(String jsonArgs, Long userId, List<AiFunctionCall> frontendRpcs) {
 		try {
 			I input;
 			if (jsonArgs == null || jsonArgs.isBlank() || "{}".equals(jsonArgs.trim())) {
@@ -73,7 +91,7 @@ public abstract class AiTool<I, O> {
 			} else {
 				input = objectMapper.readValue(jsonArgs, getInputType());
 			}
-			return execute(input, frontendRpcs != null ? frontendRpcs : new ArrayList<>());
+			return execute(input, userId, frontendRpcs != null ? frontendRpcs : new ArrayList<>());
 		} catch (Exception e) {
 			throw new IllegalArgumentException("Failed to parse tool arguments for " + getName() + ": " + e.getMessage(), e);
 		}
@@ -87,11 +105,15 @@ public abstract class AiTool<I, O> {
 	 * Deserializes argument map into {@link I} and executes the tool.
 	 */
 	public O executeFromMap(Map<String, Object> argsMap, List<AiFunctionCall> frontendRpcs) {
+		return executeFromMap(argsMap, null, frontendRpcs);
+	}
+
+	public O executeFromMap(Map<String, Object> argsMap, Long userId, List<AiFunctionCall> frontendRpcs) {
 		try {
 			I input = (argsMap == null || argsMap.isEmpty())
 					? objectMapper.readValue("{}", getInputType())
 					: objectMapper.convertValue(argsMap, getInputType());
-			return execute(input, frontendRpcs != null ? frontendRpcs : new ArrayList<>());
+			return execute(input, userId, frontendRpcs != null ? frontendRpcs : new ArrayList<>());
 		} catch (Exception e) {
 			throw new IllegalArgumentException("Failed to convert tool arguments for " + getName() + ": " + e.getMessage(), e);
 		}
