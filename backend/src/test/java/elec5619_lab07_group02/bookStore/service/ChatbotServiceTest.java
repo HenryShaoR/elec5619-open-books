@@ -80,5 +80,18 @@ class ChatbotServiceTest {
 		ChatRequest request = new ChatRequest(List.of(new ChatMessageDto("user", "Hello")));
 		assertThat(service.chat(request)).isEmpty();
 	}
+
+	@Test
+	void passesUserIdToChatbotInputWhenProvided() {
+		when(mockFeature.execute(any(ChatbotInput.class)))
+				.thenReturn(Optional.of(new ChatbotOutput("Response", List.of())));
+
+		ChatRequest request = new ChatRequest(List.of(new ChatMessageDto("user", "Hello")));
+		service.chat(100L, request);
+
+		ArgumentCaptor<ChatbotInput> captor = ArgumentCaptor.forClass(ChatbotInput.class);
+		verify(mockFeature).execute(captor.capture());
+		assertThat(captor.getValue().userId()).isEqualTo(100L);
+	}
 }
 

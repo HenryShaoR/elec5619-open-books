@@ -92,5 +92,39 @@ class ChatbotFeatureTest {
 		assertThat(capturedRequest.temperature()).isEqualTo(0.7);
 		assertThat(capturedRequest.maxOutputTokens()).isEqualTo(1024);
 	}
+
+	@Test
+	void passesUserIdAndAllFiveToolsToAiRequest() {
+		when(mockModelClient.isAvailable()).thenReturn(true);
+		when(mockModelClient.generate(any(AiRequest.class)))
+				.thenReturn(Optional.of(new AiResponse("Ok", "model", List.of())));
+
+		elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool mockProposeTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool mockFindTicketsTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool mockDisplayTicketsTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool.class);
+
+		ChatbotFeature fullFeature = new ChatbotFeature(
+				mockModelClient,
+				mockFindBooksTool,
+				mockDisplayCardsTool,
+				mockProposeTool,
+				mockFindTicketsTool,
+				mockDisplayTicketsTool);
+
+		ChatbotInput input = new ChatbotInput(100L, List.of(AiMessage.user("Help with ticket")));
+		fullFeature.execute(input);
+
+		ArgumentCaptor<AiRequest> captor = ArgumentCaptor.forClass(AiRequest.class);
+		verify(mockModelClient).generate(captor.capture());
+
+		AiRequest request = captor.getValue();
+		assertThat(request.userId()).isEqualTo(100L);
+		assertThat(request.tools()).hasSize(5);
+		assertThat(request.systemInstruction()).contains("Raising Support Tickets");
+		assertThat(request.systemInstruction()).contains("Following Up on Tickets");
+	}
 }
 

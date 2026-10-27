@@ -55,7 +55,15 @@ public abstract class AiFeature<I, O> {
 				getMaxOutputTokens(),
 				getResponseMimeType(),
 				isWebSearchEnabled(),
-				getTools());
+				getTools(),
+				getUserId(input));
+	}
+
+	/**
+	 * Optional hook for features that operate on behalf of an authenticated user.
+	 */
+	protected Long getUserId(I input) {
+		return null;
 	}
 
 	/**

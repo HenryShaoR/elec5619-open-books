@@ -24,7 +24,19 @@ public record AiRequest(
 		Integer maxOutputTokens,
 		String responseMimeType,
 		boolean webSearchEnabled,
-		List<AiTool<?, ?>> tools) {
+		List<AiTool<?, ?>> tools,
+		Long userId) {
+
+	public AiRequest(
+			String systemInstruction,
+			List<AiMessage> messages,
+			Double temperature,
+			Integer maxOutputTokens,
+			String responseMimeType,
+			boolean webSearchEnabled,
+			List<AiTool<?, ?>> tools) {
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, webSearchEnabled, tools, null);
+	}
 
 	public AiRequest(
 			String systemInstruction,
@@ -32,7 +44,7 @@ public record AiRequest(
 			Double temperature,
 			Integer maxOutputTokens,
 			String responseMimeType) {
-		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, false, List.of());
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, false, List.of(), null);
 	}
 
 	public AiRequest(
@@ -42,7 +54,7 @@ public record AiRequest(
 			Integer maxOutputTokens,
 			String responseMimeType,
 			boolean webSearchEnabled) {
-		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, webSearchEnabled, List.of());
+		this(systemInstruction, messages, temperature, maxOutputTokens, responseMimeType, webSearchEnabled, List.of(), null);
 	}
 
 	public AiRequest {

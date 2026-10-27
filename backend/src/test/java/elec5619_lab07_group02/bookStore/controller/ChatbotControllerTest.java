@@ -1,7 +1,7 @@
 package elec5619_lab07_group02.bookStore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,7 +44,7 @@ class ChatbotControllerTest {
 		ResponseEntity<ChatResponse> response = controller.chat(request, httpRequest);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-		verify(chatbotService, never()).chat(any());
+		verify(chatbotService, never()).chat(any(), any());
 	}
 
 	@Test
@@ -53,7 +53,7 @@ class ChatbotControllerTest {
 
 		AiFunctionCall bookCall = new AiFunctionCall("display_book_cards", List.of(1L));
 		ChatResponse serviceResponse = new ChatResponse("I found this book!", List.of(bookCall));
-		when(chatbotService.chat(any(ChatRequest.class))).thenReturn(Optional.of(serviceResponse));
+		when(chatbotService.chat(eq(42L), any(ChatRequest.class))).thenReturn(Optional.of(serviceResponse));
 
 		ChatRequest request = new ChatRequest(List.of(new ChatMessageDto("user", "Find Dune")));
 		ResponseEntity<ChatResponse> response = controller.chat(request, httpRequest);
@@ -67,7 +67,7 @@ class ChatbotControllerTest {
 	@Test
 	void returnsServiceUnavailableWhenChatbotServiceFails() {
 		httpRequest.setAttribute(SessionInterceptor.USER_ID_ATTRIBUTE, 42L);
-		when(chatbotService.chat(any(ChatRequest.class))).thenReturn(Optional.empty());
+		when(chatbotService.chat(eq(42L), any(ChatRequest.class))).thenReturn(Optional.empty());
 
 		ChatRequest request = new ChatRequest(List.of(new ChatMessageDto("user", "Hello")));
 		ResponseEntity<ChatResponse> response = controller.chat(request, httpRequest);

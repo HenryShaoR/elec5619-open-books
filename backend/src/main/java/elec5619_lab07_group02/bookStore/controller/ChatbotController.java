@@ -42,7 +42,7 @@ public class ChatbotController {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 		}
 
-		return chatbotService.chat(request)
+		return chatbotService.chat(userId, request)
 				.map(ResponseEntity::ok)
 				.orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
 	}

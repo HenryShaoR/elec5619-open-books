@@ -16,7 +16,10 @@ import elec5619_lab07_group02.bookStore.ai.feature.ChatbotFeature;
 import elec5619_lab07_group02.bookStore.ai.feature.ChatbotInput;
 import elec5619_lab07_group02.bookStore.ai.feature.ChatbotOutput;
 import elec5619_lab07_group02.bookStore.ai.tool.DisplayBookCardsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.FindBooksByTagsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool;
 import elec5619_lab07_group02.bookStore.dto.request.ChatMessageDto;
 import elec5619_lab07_group02.bookStore.dto.request.ChatRequest;
 import elec5619_lab07_group02.bookStore.dto.response.ChatResponse;
@@ -39,8 +42,17 @@ public class ChatbotService {
 			AiModelClientResolver resolver,
 			FindBooksByTagsTool findBooksTool,
 			DisplayBookCardsTool displayCardsTool,
+			ProposeTicketTool proposeTicketTool,
+			FindUserTicketsTool findUserTicketsTool,
+			DisplayTicketCardsTool displayTicketCardsTool,
 			@Value("${app.ai.features.chatbot-provider:gemini}") String chatbotProvider) {
-		this(new ChatbotFeature(resolver.resolve(chatbotProvider), findBooksTool, displayCardsTool));
+		this(new ChatbotFeature(
+				resolver.resolve(chatbotProvider),
+				findBooksTool,
+				displayCardsTool,
+				proposeTicketTool,
+				findUserTicketsTool,
+				displayTicketCardsTool));
 	}
 
 	public ChatbotService(ChatbotFeature chatbotFeature) {
@@ -48,12 +60,20 @@ public class ChatbotService {
 	}
 
 	/**
-	 * Processes a chat interaction turn.
+	 * Processes a chat interaction turn without authenticated user context.
+	 */
+	public Optional<ChatResponse> chat(ChatRequest request) {
+		return chat(null, request);
+	}
+
+	/**
+	 * Processes a chat interaction turn with authenticated user context.
 	 *
+	 * @param userId  authenticated user ID
 	 * @param request conversation messages from the user
 	 * @return chat response with assistant reply and frontend RPC calls, or empty if generation fails
 	 */
-	public Optional<ChatResponse> chat(ChatRequest request) {
+	public Optional<ChatResponse> chat(Long userId, ChatRequest request) {
 		if (request == null || request.messages() == null || request.messages().isEmpty()) {
 			return Optional.empty();
 		}
@@ -76,7 +96,7 @@ public class ChatbotService {
 		}
 
 		try {
-			Optional<ChatbotOutput> outputOpt = chatbotFeature.execute(new ChatbotInput(aiMessages));
+			Optional<ChatbotOutput> outputOpt = chatbotFeature.execute(new ChatbotInput(userId, aiMessages));
 			return outputOpt.map(output -> new ChatResponse(output.reply(), output.functionCalls()));
 		} catch (Exception e) {
 			log.error("Error executing ChatbotFeature: {}", e.getMessage(), e);
