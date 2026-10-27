@@ -44,7 +44,7 @@ public class FindUserTicketsTool extends AiTool<FindUserTicketsInput, List<Ticke
 	}
 
 	public FindUserTicketsTool(TicketService ticketService, TicketToolCache ticketToolCache) {
-		this(ticketService, ticketToolCache, new ObjectMapper());
+		this(ticketService, ticketToolCache, AiTool.createDefaultObjectMapper());
 	}
 
 	@Override

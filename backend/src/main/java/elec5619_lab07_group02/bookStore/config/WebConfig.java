@@ -7,6 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
 
 @Configuration
@@ -20,7 +21,7 @@ public class WebConfig implements WebMvcConfigurer {
 
 	@Bean
 	public ObjectMapper objectMapper() {
-		return new ObjectMapper();
+		return AiTool.createDefaultObjectMapper();
 	}
 
 	@Override

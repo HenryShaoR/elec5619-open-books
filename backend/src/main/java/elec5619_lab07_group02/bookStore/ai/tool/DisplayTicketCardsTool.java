@@ -33,7 +33,7 @@ public class DisplayTicketCardsTool extends AiTool<DisplayTicketCardsInput, Void
 	}
 
 	public DisplayTicketCardsTool(TicketToolCache ticketToolCache) {
-		this(ticketToolCache, new ObjectMapper());
+		this(ticketToolCache, AiTool.createDefaultObjectMapper());
 	}
 
 	@Override

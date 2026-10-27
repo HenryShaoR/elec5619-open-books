@@ -33,7 +33,7 @@ public class DisplayBookCardsTool extends AiTool<DisplayBookCardsInput, Void> {
 	}
 
 	public DisplayBookCardsTool(BookToolCache bookToolCache) {
-		this(bookToolCache, new ObjectMapper());
+		this(bookToolCache, AiTool.createDefaultObjectMapper());
 	}
 
 	@Override

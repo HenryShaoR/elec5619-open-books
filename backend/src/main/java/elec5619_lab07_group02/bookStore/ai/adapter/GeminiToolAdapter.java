@@ -37,12 +37,12 @@ public class GeminiToolAdapter {
 	private final ObjectMapper objectMapper;
 
 	public GeminiToolAdapter() {
-		this(new ObjectMapper());
+		this(AiTool.createDefaultObjectMapper());
 	}
 
 	@Autowired
 	public GeminiToolAdapter(ObjectMapper objectMapper) {
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
 	}
 
 	/**

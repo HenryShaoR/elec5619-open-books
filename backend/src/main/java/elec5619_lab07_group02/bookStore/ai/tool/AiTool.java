@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
 
@@ -18,12 +20,19 @@ public abstract class AiTool<I, O> {
 
 	private final ObjectMapper objectMapper;
 
+	public static ObjectMapper createDefaultObjectMapper() {
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.registerModule(new JavaTimeModule());
+		mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+		return mapper;
+	}
+
 	protected AiTool() {
-		this(new ObjectMapper());
+		this(createDefaultObjectMapper());
 	}
 
 	protected AiTool(ObjectMapper objectMapper) {
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : createDefaultObjectMapper();
 	}
 
 	/**

@@ -52,7 +52,7 @@ public class ProposeTicketTool extends AiTool<ProposeTicketInput, ProposeTicketR
 			TicketRepository ticketRepository,
 			TicketDataRepository dataRepository,
 			BookReturnRepository returnRepository) {
-		this(ticketRepository, dataRepository, returnRepository, new ObjectMapper());
+		this(ticketRepository, dataRepository, returnRepository, AiTool.createDefaultObjectMapper());
 	}
 
 	@Override

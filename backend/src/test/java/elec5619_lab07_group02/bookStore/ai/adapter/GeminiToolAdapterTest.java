@@ -2,6 +2,7 @@ package elec5619_lab07_group02.bookStore.ai.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -122,6 +123,41 @@ class GeminiToolAdapterTest {
 
 		assertThat(result).isPresent();
 		assertThat(result.get().domainOutput()).isEqualTo("User: 42, query: test");
+	}
+
+	record InstantContainer(Instant timestamp, String message) {}
+
+	static class InstantTool extends AiTool<DummyInput, InstantContainer> {
+		@Override
+		public String getName() { return "instant_tool"; }
+		@Override
+		public String getDescription() { return "Tool returning Instant"; }
+		@Override
+		public Map<String, Object> getParameterSchema() { return Map.of(); }
+		@Override
+		public Class<DummyInput> getInputType() { return DummyInput.class; }
+		@Override
+		public InstantContainer execute(DummyInput input, Long userId, List<AiFunctionCall> frontendRpcs) {
+			return new InstantContainer(Instant.parse("2026-10-27T17:00:00Z"), "success");
+		}
+	}
+
+	@Test
+	void executesToolCallWithJavaTimeTypesSuccessfully() {
+		InstantTool instantTool = new InstantTool();
+		FunctionCall functionCall = FunctionCall.builder()
+				.id("call_time")
+				.name("instant_tool")
+				.args(Map.of())
+				.build();
+
+		Optional<ToolExecutionResult<Part>> resultOpt = adapter.executeToolCall(functionCall, List.of(instantTool));
+
+		assertThat(resultOpt).isPresent();
+		assertThat(resultOpt.get().domainOutput()).isInstanceOf(InstantContainer.class);
+		assertThat(resultOpt.get().vendorResponseItem().functionResponse()).isPresent();
+		Map<String, Object> responseMap = resultOpt.get().vendorResponseItem().functionResponse().get().response().orElse(Map.of());
+		assertThat(responseMap).containsKey("result");
 	}
 
 	static class UserScopedTool extends AiTool<DummyInput, String> {

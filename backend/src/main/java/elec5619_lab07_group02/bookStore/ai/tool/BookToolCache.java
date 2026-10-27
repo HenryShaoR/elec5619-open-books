@@ -42,7 +42,7 @@ public class BookToolCache {
 	public BookToolCache(ExpiringStore store, BookEditionRepository editions, ObjectMapper objectMapper) {
 		this.store = store;
 		this.editions = editions;
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
 	}
 
 	public void cacheAll(Collection<BookToolResult> books) {

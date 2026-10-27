@@ -41,11 +41,11 @@ public class TicketToolCache {
 	public TicketToolCache(ExpiringStore store, TicketService ticketService, ObjectMapper objectMapper) {
 		this.store = store;
 		this.ticketService = ticketService;
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
 	}
 
 	public TicketToolCache(ExpiringStore store, TicketService ticketService) {
-		this(store, ticketService, new ObjectMapper());
+		this(store, ticketService, AiTool.createDefaultObjectMapper());
 	}
 
 	public void cacheAll(Long userId, Collection<TicketResponse> tickets) {

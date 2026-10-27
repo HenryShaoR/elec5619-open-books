@@ -34,12 +34,12 @@ public class ChatGptToolAdapter {
 	private final ObjectMapper objectMapper;
 
 	public ChatGptToolAdapter() {
-		this(new ObjectMapper());
+		this(AiTool.createDefaultObjectMapper());
 	}
 
 	@Autowired
 	public ChatGptToolAdapter(ObjectMapper objectMapper) {
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
 	}
 
 	/**

@@ -46,7 +46,7 @@ public class FindBooksByTagsTool extends AiTool<FindBooksByTagsInput, List<BookT
 	}
 
 	public FindBooksByTagsTool(BookEditionRepository editions, BookToolCache bookToolCache) {
-		this(editions, bookToolCache, new ObjectMapper());
+		this(editions, bookToolCache, AiTool.createDefaultObjectMapper());
 	}
 
 	@Override

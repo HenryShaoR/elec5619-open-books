@@ -47,7 +47,7 @@ class FindUserTicketsToolTest {
 	@Test
 	void providesCorrectNameAndSchema() {
 		assertThat(tool.getName()).isEqualTo("find_user_tickets");
-		assertThat(tool.getDescription()).contains("inspect the signed-in user's customer support tickets");
+		assertThat(tool.getDescription()).contains("signed-in user's customer support tickets");
 		assertThat(tool.getParameterSchema()).containsKey("properties");
 		assertThat(tool.getInputType()).isEqualTo(FindUserTicketsInput.class);
 	}

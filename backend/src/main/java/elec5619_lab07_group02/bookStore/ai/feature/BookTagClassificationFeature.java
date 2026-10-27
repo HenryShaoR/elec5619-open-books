@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import elec5619_lab07_group02.bookStore.ai.AiMessage;
 import elec5619_lab07_group02.bookStore.ai.AiResponse;
 import elec5619_lab07_group02.bookStore.ai.client.AiModelClient;
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 
 /**
@@ -30,12 +31,12 @@ public class BookTagClassificationFeature extends AiFeature<BookTagClassificatio
 	private final ObjectMapper objectMapper;
 
 	public BookTagClassificationFeature(AiModelClient modelClient) {
-		this(modelClient, new ObjectMapper());
+		this(modelClient, AiTool.createDefaultObjectMapper());
 	}
 
 	BookTagClassificationFeature(AiModelClient modelClient, ObjectMapper objectMapper) {
 		super(modelClient);
-		this.objectMapper = (objectMapper != null) ? objectMapper : new ObjectMapper();
+		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
 	}
 
 	@Override
