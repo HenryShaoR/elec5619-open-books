@@ -148,7 +148,6 @@ export function ChatbotWidget() {
               <div>
                 <h3 className="text-sm font-semibold leading-tight flex items-center gap-1.5">
                   OpenBook Assistant
-                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
                 </h3>
               </div>
             </div>
@@ -184,17 +183,11 @@ export function ChatbotWidget() {
                   turn.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
-                {turn.role === "assistant" && (
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-openbook-100 text-openbook-800 border border-openbook-200 mt-0.5">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                )}
-
                 <div
-                  className={`max-w-[85%] space-y-2.5 ${
+                  className={`space-y-2.5 ${
                     turn.role === "user"
-                      ? "rounded-2xl rounded-tr-xs bg-openbook-700 px-4 py-2.5 text-white shadow-xs"
-                      : "rounded-2xl rounded-tl-xs bg-white border border-openbook-line px-4 py-2.5 text-openbook-950 shadow-xs"
+                      ? "max-w-[85%] rounded-2xl rounded-tr-xs bg-openbook-700 px-4 py-2.5 text-white shadow-xs"
+                      : "px-2"
                   }`}
                 >
                   {turn.content && (
@@ -280,25 +273,14 @@ export function ChatbotWidget() {
                     </div>
                   )}
                 </div>
-
-                {turn.role === "user" && (
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-openbook-700 text-white mt-0.5">
-                    <User className="h-4 w-4" />
-                  </div>
-                )}
               </div>
             ))}
 
             {/* Typing Indicator */}
             {isLoading && (
               <div className="flex items-center gap-2.5 text-openbook-800">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-openbook-100 text-openbook-800 border border-openbook-200">
-                  <Bot className="h-4 w-4" />
-                </div>
-                <div className="flex items-center gap-2 rounded-2xl rounded-tl-xs bg-white border border-openbook-line px-3.5 py-2 text-xs text-openbook-700 shadow-xs">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-openbook-600" />
-                  <span>Thinking & processing your request...</span>
-                </div>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-openbook-600" />
+                <span>Thinking & processing your request...</span>
               </div>
             )}
 

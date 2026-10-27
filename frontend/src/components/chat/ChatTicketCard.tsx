@@ -227,7 +227,7 @@ export function ChatTicketCard({
   }
 
   return (
-    <div className="rounded-xl border border-openbook-line bg-paper-50 p-3.5 shadow-xs transition hover:border-openbook-400">
+    <div className="rounded-xl border border-openbook-line bg-white p-3.5 shadow-xs transition hover:border-openbook-400">
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-openbook-line/60 pb-2.5">
         <div className="min-w-0">
@@ -304,7 +304,7 @@ export function ChatTicketCard({
               }}
               maxLength={200}
               disabled={busy}
-              className="mt-1 w-full rounded-lg border border-openbook-line bg-white px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+              className="mt-1 w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
             />
           </label>
 
@@ -321,7 +321,7 @@ export function ChatTicketCard({
               maxLength={5000}
               disabled={busy}
               placeholder="Provide details about your request..."
-              className="mt-1 min-h-[56px] w-full rounded-lg border border-openbook-line bg-white px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+              className="mt-1 min-h-[56px] w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
             />
           </label>
 
@@ -344,7 +344,7 @@ export function ChatTicketCard({
                 placeholder={
                   maxRefund != null ? `Up to ${maxRefund.toFixed(2)}` : "0.00"
                 }
-                className="mt-1 w-full rounded-lg border border-openbook-line bg-white px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+                className="mt-1 w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
               />
               <span className="mt-1 block text-[10px] text-openbook-500">
                 {maxRefund != null
@@ -368,7 +368,7 @@ export function ChatTicketCard({
                     setJustSaved(false);
                   }}
                   disabled={busy}
-                  className="mt-1 w-full rounded-lg border border-openbook-line bg-white px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50 read-only:bg-paper-100"
+                  className="mt-1 w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50 read-only:bg-paper-100"
                 />
               </label>
               <label className="block">
@@ -385,7 +385,7 @@ export function ChatTicketCard({
                     setJustSaved(false);
                   }}
                   disabled={busy}
-                  className="mt-1 w-full rounded-lg border border-openbook-line bg-white px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+                  className="mt-1 w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
                 />
               </label>
             </>
