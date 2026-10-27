@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { StarRating } from "../components/StarRating";
 import { getBookPriceInfo } from "../utils/pricing";
 import {
@@ -686,12 +688,20 @@ function BookDetails({ book }: { book: BookResponse }) {
 
         <div className="mt-6">
           {activeTab === "description" && (
-            <p
+            <div
               key="description"
-              className="max-w-3xl leading-relaxed text-openbook-800 whitespace-pre-line text-sm sm:text-base"
+              className="max-w-3xl leading-relaxed text-openbook-800 text-sm sm:text-base prose prose-sm sm:prose-base prose-neutral max-w-none [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:list-decimal [&>ol]:pl-5 [&>li]:my-1 [&_a]:text-openbook-600 [&_a]:underline"
             >
-              {book.description || "No synopsis available for this book."}
-            </p>
+              {book.description ? (
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {book.description}
+                </ReactMarkdown>
+              ) : (
+                <p className="italic text-openbook-500">
+                  No synopsis available for this book.
+                </p>
+              )}
+            </div>
           )}
           {activeTab === "details" && (
             <ul

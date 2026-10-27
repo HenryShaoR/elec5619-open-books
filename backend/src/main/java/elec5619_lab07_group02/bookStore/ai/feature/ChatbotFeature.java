@@ -53,7 +53,7 @@ public class ChatbotFeature extends AiFeature<ChatbotInput, ChatbotOutput> {
 
 			4. Tone & Style:
 			   - Be helpful, empathetic, concise, and professional.
-			   - Output ONLY the plain text conversational response. Do NOT wrap your text in quotes.
+			   - Format your responses using clean Markdown (e.g. bold, italics, bullet points, numbered lists, links, or code blocks where appropriate). Do NOT wrap your entire response in surrounding quotes.
 			""";
 
 	private final List<AiTool<?, ?>> tools;

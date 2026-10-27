@@ -23,8 +23,8 @@ public class BookDescriptionFeature extends AiFeature<BookDescriptionInput, Stri
 			- Write 1 to 2 concise paragraphs (approximately 80 to 200 words).
 			- Focus on the premise, themes, and what makes the book worth reading.
 			- Do NOT include major plot spoilers.
-			- Output ONLY the plain text description.
-			- Do NOT include headers (e.g., "Synopsis:", "About the Book:"), bullet points, or markdown formatting.
+			- Markdown formatting (such as italics for titles or bold for emphasis) is permitted where appropriate.
+			- Do NOT include redundant leading headers (e.g., "Synopsis:", "About the Book:").
 			- Do NOT wrap the entire output in quotation marks.
 			""";
 

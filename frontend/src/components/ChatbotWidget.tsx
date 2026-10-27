@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   X,
   Send,
@@ -191,9 +193,17 @@ export function ChatbotWidget() {
                   }`}
                 >
                   {turn.content && (
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {turn.content}
-                    </p>
+                    turn.role === "user" ? (
+                      <p className="whitespace-pre-wrap leading-relaxed">
+                        {turn.content}
+                      </p>
+                    ) : (
+                      <div className="prose prose-sm max-w-none text-openbook-950 leading-relaxed break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ol]:list-decimal [&>ol]:pl-4 [&>ul]:my-1.5 [&>ol]:my-1.5 [&>li]:my-0.5 [&_a]:text-openbook-600 [&_a]:underline [&_strong]:font-semibold [&_code]:rounded [&_code]:bg-openbook-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-openbook-900 [&_pre]:p-2.5 [&_pre]:text-white">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {turn.content}
+                        </ReactMarkdown>
+                      </div>
+                    )
                   )}
 
                   {/* Render Book & Ticket Cards if present */}
