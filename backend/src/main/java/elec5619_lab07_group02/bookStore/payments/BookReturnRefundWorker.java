@@ -30,7 +30,7 @@ public class BookReturnRefundWorker {
                 // A lost response is retried with the same frozen amount and key.
                 // Stop before Stripe may prune that key, rather than risk paying twice.
                 if (refund.providerId() == null
-                        && Instant.now(clock).isAfter(refund.createdAt().plusSeconds(23 * 3600))) {
+                        && Instant.now(clock).isAfter(refund.firstAttemptAt().plusSeconds(23 * 3600))) {
                     returns.refundResult(refund, null, "REVIEW");
                     continue;
                 }

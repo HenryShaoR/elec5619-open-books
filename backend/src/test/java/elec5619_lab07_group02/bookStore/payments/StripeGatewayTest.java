@@ -131,7 +131,7 @@ class StripeGatewayTest {
         var gateway = new StripeGateway(client, "sk_test_dummy", "whsec_test", false);
         var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
                 new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", null,
-                "PROCESSING", 1, Instant.now());
+                "PROCESSING", 1, Instant.now(), Instant.now());
 
         assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("pending");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
@@ -151,7 +151,7 @@ class StripeGatewayTest {
                 "sk_test_dummy", "whsec_test", false);
         var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
                 new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", "re_return",
-                "PROCESSING", 2, Instant.now());
+                "PROCESSING", 2, Instant.now(), Instant.now());
 
         assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("succeeded");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
@@ -168,7 +168,7 @@ class StripeGatewayTest {
             """.formatted(id)));
         var gateway = new StripeGateway(StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build(),
                 "sk_test_dummy", "whsec_test", false);
-        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid",null,"PROCESSING",1,Instant.now());
+        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid",null,"PROCESSING",1,Instant.now(),Instant.now());
         assertThat(gateway.refundTicket(refund).status()).isEqualTo("pending");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
         verify(http).requestWithRetries(request.capture());
@@ -184,7 +184,7 @@ class StripeGatewayTest {
             """.formatted(id)));
         var gateway = new StripeGateway(StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build(),
                 "sk_test_dummy", "whsec_test", false);
-        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid","re_ticket","PROCESSING",2,Instant.now());
+        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid","re_ticket","PROCESSING",2,Instant.now(),Instant.now());
         assertThatThrownBy(() -> gateway.refundTicket(refund)).isInstanceOf(IllegalStateException.class).hasMessageContaining("does not match");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
         verify(http).requestWithRetries(request.capture());

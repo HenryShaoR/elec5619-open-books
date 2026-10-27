@@ -16,8 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
-import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
 import elec5619_lab07_group02.bookStore.service.BookFormatService;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
@@ -25,6 +23,10 @@ import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.service.BookAdminService;
 import elec5619_lab07_group02.bookStore.service.LoginService;
+import elec5619_lab07_group02.bookStore.dto.request.BookRequest;
+import elec5619_lab07_group02.bookStore.dto.request.CopyRequest;
+import elec5619_lab07_group02.bookStore.dto.response.BookCandidateDto;
+import elec5619_lab07_group02.bookStore.exception.LoginException;
 
 class SellServiceTest {
 	private BookAdminService bookAdminService;
@@ -50,23 +52,63 @@ class SellServiceTest {
 	}
 
 	@Test
-	void rejectsNewBookBeforeLookupOrPublishing() {
-		assertThatThrownBy(() -> service.publish(7L,
-				new SellCreateRequest("9780441172719", new BigDecimal("19.95"), true)))
-				.isInstanceOf(SellException.class)
-				.hasMessageContaining("pre-owned");
+	void acquisitionRequiresAnActiveAdminBeforeLookup() {
+		assertThatThrownBy(() -> service.acquire(seller, "9780441172719", copyRequest()))
+				.isInstanceOf(LoginException.class);
 		verify(bookAdminService, never()).lookupCandidateByIsbn(any());
 		verify(listings, never()).saveAndFlush(any(BookCopy.class));
 	}
 
 	@Test
-	void rejectsEbookIsbnBeforePublishing() {
-		when(formats.classifyIsbn("9780441172719")).thenReturn("EBOOK");
-		assertThatThrownBy(() -> service.publish(7L,
-				new SellCreateRequest("9780441172719", new BigDecimal("19.95"), false)))
-				.isInstanceOf(SellException.class)
-				.hasMessageContaining("eBook");
+	void acquisitionRejectsDigitalIsbn() {
+		when(formats.classifyIsbn("9780441172719")).thenReturn("AUDIOBOOK");
+		assertThatThrownBy(() -> service.acquire(admin(), "9780441172719", copyRequest()))
+				.isInstanceOf(SellException.class).hasMessageContaining("audiobooks");
 		verify(listings, never()).saveAndFlush(any(BookCopy.class));
+	}
+
+	@Test
+	void acquisitionReusesEditionAndCreatesOneAdminOwnedCopyAtResalePrices() {
+		BookEdition edition = edition();
+		User admin = admin();
+		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(edition));
+		when(bookAdminService.lookupCandidateByIsbn("9780441172719")).thenReturn(Optional.of(candidate()));
+		when(listings.saveAndFlush(any(BookCopy.class))).thenAnswer(invocation -> {
+			BookCopy copy = invocation.getArgument(0);
+			assertThat(copy.getEdition()).isSameAs(edition);
+			assertThat(copy.getUploadedBy()).isSameAs(admin);
+			assertThat(copy.isNew()).isFalse();
+			assertThat(copy.getRentPrice()).isEqualByComparingTo("3.50");
+			ReflectionTestUtils.setField(copy, "id", 12L);
+			return copy;
+		});
+
+		var result = service.acquire(admin, "0441172717", copyRequest());
+
+		assertThat(result.editionId()).isEqualTo(3L);
+		assertThat(result.price()).isEqualByComparingTo("24.50");
+		verify(bookAdminService, never()).add(any(BookRequest.class), any(User.class));
+	}
+
+	@Test
+	void acquisitionCreatesMissingEditionFromTrustedLookup() {
+		User admin = admin();
+		when(bookAdminService.lookupCandidateByIsbn("9780441172719")).thenReturn(Optional.of(candidate()));
+		when(bookAdminService.add(any(BookRequest.class), any(User.class))).thenAnswer(invocation -> {
+			BookRequest request = invocation.getArgument(0);
+			assertThat(request.title()).isEqualTo("Dune");
+			assertThat(request.isbn13()).isEqualTo("9780441172719");
+			assertThat(request.copies()).isEmpty();
+			return edition();
+		});
+		when(listings.saveAndFlush(any(BookCopy.class))).thenAnswer(invocation -> {
+			BookCopy copy = invocation.getArgument(0);
+			ReflectionTestUtils.setField(copy, "id", 13L);
+			return copy;
+		});
+
+		assertThat(service.acquire(admin, "9780441172719", copyRequest()).id()).isEqualTo(13L);
+		verify(bookAdminService).add(any(BookRequest.class), org.mockito.ArgumentMatchers.eq(admin));
 	}
 
 	@Test
@@ -75,51 +117,6 @@ class SellServiceTest {
 				.isInstanceOf(SellException.class)
 				.hasMessageContaining("valid ISBN");
 		verify(bookAdminService, never()).lookupCandidateByIsbn(any());
-	}
-
-	@Test
-	void publishesAUserOwnedCopyOfAnExistingEdition() {
-		BookEdition edition = edition();
-		when(bookAdminService.lookupCandidateByIsbn("9780441172719"))
-				.thenReturn(Optional.of(candidate()));
-		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.of(edition));
-		when(listings.saveAndFlush(any(BookCopy.class))).thenAnswer(invocation -> {
-			BookCopy copy = invocation.getArgument(0);
-			ReflectionTestUtils.setField(copy, "id", 12L);
-			return copy;
-		});
-
-		SellListingResponse result = service.publish(7L,
-				new SellCreateRequest("978-0441172719", new BigDecimal("19.95"), false));
-
-		assertThat(result.id()).isEqualTo(12L);
-		assertThat(result.editionId()).isEqualTo(3L);
-		assertThat(result.price()).isEqualByComparingTo("19.95");
-		assertThat(result.isNew()).isFalse();
-		verify(bookAdminService, never()).add(any(BookRequest.class), any(User.class));
-		verify(listings).saveAndFlush(any(BookCopy.class));
-	}
-
-	@Test
-	void createsMissingEditionFromLookupBeforeListing() {
-		BookEdition edition = edition();
-		when(bookAdminService.lookupCandidateByIsbn("9780441172719"))
-				.thenReturn(Optional.of(candidate()));
-		when(editions.findByIsbnAny("9780441172719")).thenReturn(Optional.empty());
-		when(editions.findByIsbn13("9780441172719")).thenReturn(Optional.empty());
-		when(bookAdminService.add(any(BookRequest.class), any(User.class))).thenReturn(edition);
-		when(listings.saveAndFlush(any(BookCopy.class))).thenAnswer(invocation -> {
-			BookCopy copy = invocation.getArgument(0);
-			ReflectionTestUtils.setField(copy, "id", 13L);
-			return copy;
-		});
-
-		SellListingResponse result = service.publish(7L,
-				new SellCreateRequest("9780441172719", new BigDecimal("24.00"), false));
-
-		assertThat(result.id()).isEqualTo(13L);
-		assertThat(result.isNew()).isFalse();
-		verify(bookAdminService).add(any(BookRequest.class), any(User.class));
 	}
 
 	@Test
@@ -152,9 +149,20 @@ class SellServiceTest {
 		return edition;
 	}
 
-	private static BookCandidateDto candidate() {
-		return new BookCandidateDto("Dune", List.of("Frank Herbert"),
-				"9780441172719", 896, null, null,
-				"1965", "Chilton", "OpenLibrary");
+	private static User admin() {
+		User admin = new User("admin@example.com", "hash", "salt", "Admin");
+		ReflectionTestUtils.setField(admin, "id", 9L);
+		ReflectionTestUtils.setField(admin, "role", User.Role.ADMIN);
+		return admin;
 	}
+
+	private static CopyRequest copyRequest() {
+		return new CopyRequest(false, new BigDecimal("24.50"), new BigDecimal("3.50"), 1);
+	}
+
+	private static BookCandidateDto candidate() {
+		return new BookCandidateDto("Dune", List.of("Frank Herbert"), "9780441172719", 896,
+				null, null, "1965", "Chilton", "OpenLibrary");
+	}
+
 }

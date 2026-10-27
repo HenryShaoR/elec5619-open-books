@@ -58,7 +58,7 @@ public class BookReturnTicketHandler implements TicketHandler {
         PhysicalTicketSupport.payment(order, cents, data, stripe);
         var returned = new BookReturnRepository.ReturnRefund(UUID.randomUUID(), ticket.orderId, ticket.bookCopyId,
                 preview.borrowedAt(), returnedAt, preview.paidAmount(), preview.weeklyRent(), preview.borrowedWeeks(),
-                cents, order.currency(), order.chargeId(), null, cents == 0 ? "NO_REFUND" : "REQUESTED", 0, returnedAt);
+                cents, order.currency(), order.chargeId(), null, cents == 0 ? "NO_REFUND" : "REQUESTED", 0, returnedAt, null);
         returns.record(returned, admin.getId());
         ((BookReturnTicket) ticket).returnId = returned.id();
     }

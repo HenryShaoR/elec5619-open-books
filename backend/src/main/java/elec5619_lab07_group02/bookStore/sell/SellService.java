@@ -42,38 +42,6 @@ public class SellService {
 		return findCandidate(isbn);
 	}
 
-	@Transactional
-	public SellListingResponse publish(Long sellerId, SellCreateRequest request) {
-		User seller = loginService.requireAccount(sellerId);
-		if (request.isNew()) {
-			throw SellException.newBookNotAllowed();
-		}
-		String isbn = normalizeIsbn(request.isbn());
-		requirePhysical(isbn);
-		BookCandidateDto candidate = findCandidate(isbn);
-
-		// A title comes from the trusted lookup, not from an editable client payload.
-		BookEdition edition = editions.findByIsbnAny(isbn)
-				.or(() -> candidate.isbn13() == null ? java.util.Optional.empty()
-						: editions.findByIsbn13(candidate.isbn13()))
-				.orElseGet(() -> bookAdminService.add(new BookRequest(
-					candidate.title(),
-					candidate.authors(),
-					candidate.isbn13() == null ? "" : candidate.isbn13(),
-					request.price(),
-					"PHYSICAL",
-					candidate.pageNumber(),
-					candidate.description(),
-					candidate.coverImage(),
-					candidate.publishYear(),
-					candidate.publisher(),
-					List.of()), seller));
-
-		BookCopy copy = listings.saveAndFlush(
-				new BookCopy(edition, seller, false, request.price(), null));
-		return SellListingResponse.from(copy);
-	}
-
     /** A bookstore buyout uses admin-owned inventory and the admin's resale/rental prices. */
     @Transactional
     public SellListingResponse acquire(User admin, String rawIsbn,

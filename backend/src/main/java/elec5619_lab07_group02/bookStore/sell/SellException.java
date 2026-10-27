@@ -26,10 +26,6 @@ public class SellException extends RuntimeException {
 		return new SellException(HttpStatus.BAD_REQUEST, "eBooks and audiobooks cannot be listed for resale; only pre-owned physical books are allowed.");
 	}
 
-	public static SellException newBookNotAllowed() {
-		return new SellException(HttpStatus.BAD_REQUEST, "Only pre-owned books can be listed for sale.");
-	}
-
 	public static SellException listingNotFound() {
 		return new SellException(HttpStatus.NOT_FOUND, "Listing not found.");
 	}

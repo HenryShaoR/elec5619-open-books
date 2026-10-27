@@ -27,6 +27,7 @@ export function TicketFormModal({
   onSaved,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdropPointerDown = useRef(false);
   const [saved, setSaved] = useState(ticket);
   const [subject, setSubject] = useState(initial.subject);
   const [description, setDescription] = useState(initial.description ?? "");
@@ -49,6 +50,14 @@ export function TicketFormModal({
     if (busy || stale) return;
     if ((submit || saved?.state === "OPEN") && !subject.trim()) {
       setError("Enter a subject.");
+      return;
+    }
+    if (
+      initial.type === "REFUND" &&
+      (submit || saved?.state === "OPEN") &&
+      !expected.trim()
+    ) {
+      setError("Enter an expected refund amount.");
       return;
     }
     const payload: TicketInput = {
@@ -92,8 +101,32 @@ export function TicketFormModal({
         event.preventDefault();
         if (!busy) onClose();
       }}
+      onPointerDown={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        backdropPointerDown.current =
+          event.target === event.currentTarget &&
+          (event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom);
+      }}
+      onPointerCancel={() => {
+        backdropPointerDown.current = false;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        // A selection drag can start in an input and produce a click on the dialog.
+        const startedOnBackdrop = backdropPointerDown.current;
+        backdropPointerDown.current = false;
+        if (!startedOnBackdrop || event.target !== event.currentTarget || busy)
+          return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        )
+          onClose();
       }}
       className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-openbook-line bg-paper-50 p-0 text-openbook-900 shadow-pop backdrop:bg-black/50"
     >
@@ -154,10 +187,11 @@ export function TicketFormModal({
         </label>
         {initial.type === "REFUND" && (
           <label className="block">
-            <span className="field-label">Expected refund (AUD)</span>
+            <span className="field-label">Expected refund (AUD, required)</span>
             <input
               className="field-input"
               type="number"
+              required
               min={0}
               max={maxRefund}
               step="0.01"

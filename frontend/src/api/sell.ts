@@ -25,11 +25,6 @@ export interface SellListing {
   createdAt: string;
 }
 
-export interface SellCreatePayload {
-  isbn: string;
-  price: number;
-}
-
 export function lookupSellBook(isbn: string): Promise<SellCandidate> {
   return send<SellCandidate>(
     "GET",

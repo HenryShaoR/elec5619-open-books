@@ -20,7 +20,7 @@ class BookReturnRefundWorkerTest {
     private BookReturnRepository.ReturnRefund refund(String providerId, Instant created) {
         return new BookReturnRepository.ReturnRefund(UUID.randomUUID(), 1, 10, now.minusSeconds(86400), now,
                 new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", providerId,
-                "PROCESSING", 1, created);
+                "PROCESSING", 1, created, created);
     }
 
     @BeforeEach void configured() { when(stripe.configured()).thenReturn(true); }
@@ -77,5 +77,17 @@ class BookReturnRefundWorkerTest {
 
         verify(returns).refundError(refund);
         verify(returns, never()).refundResult(any(), any(), eq("SUCCEEDED"));
+    }
+
+    @Test void firstAttemptCanProcessAReturnQueuedDaysAgo() throws Exception {
+        var refund = new BookReturnRepository.ReturnRefund(UUID.randomUUID(), 1, 10,
+                now.minusSeconds(86400), now, new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500,
+                "aud", "ch_paid", null, "PROCESSING", 1, now.minusSeconds(48 * 3600), now);
+        when(returns.claimRefunds()).thenReturn(List.of(refund));
+        when(stripe.refundBookReturn(refund)).thenReturn(new StripeGateway.RefundResult("re_first", "succeeded"));
+
+        worker.refunds();
+
+        verify(returns).refundResult(refund, "re_first", "SUCCEEDED");
     }
 }

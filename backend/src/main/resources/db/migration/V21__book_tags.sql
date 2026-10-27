@@ -1,5 +1,5 @@
 -- =====================================================================
--- V23 — Book Tags
+-- V21 — Book Tags
 --
 -- Collection table storing genre and thematic tags for each book edition.
 -- Predefined tags are managed in code as the BookTag Java enum.

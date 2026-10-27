@@ -22,7 +22,7 @@ public class TicketRefundWorker {
         if (!stripe.configured()) return;
         for (var refund : data.claimRefunds()) {
             try {
-                if (refund.providerId() == null && Instant.now(clock).isAfter(refund.createdAt().plusSeconds(23 * 3600))) {
+                if (refund.providerId() == null && Instant.now(clock).isAfter(refund.firstAttemptAt().plusSeconds(23 * 3600))) {
                     data.refundResult(refund, null, "REVIEW"); continue;
                 }
                 var result = stripe.refundTicket(refund);

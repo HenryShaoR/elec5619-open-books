@@ -28,6 +28,7 @@ export function AddCopiesModal({
   onClose,
 }: AddCopiesModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdropPointerDown = useRef(false);
   const [isNew, setIsNew] = useState(
     fixedCondition ?? initialValues?.isNew ?? true,
   );
@@ -97,8 +98,31 @@ export function AddCopiesModal({
         event.preventDefault();
         if (!busy) onClose();
       }}
+      onPointerDown={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        backdropPointerDown.current =
+          event.target === event.currentTarget &&
+          (event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom);
+      }}
+      onPointerCancel={() => {
+        backdropPointerDown.current = false;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        const startedOnBackdrop = backdropPointerDown.current;
+        backdropPointerDown.current = false;
+        if (!startedOnBackdrop || event.target !== event.currentTarget || busy)
+          return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        )
+          onClose();
       }}
       className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-openbook-line bg-white p-6 text-openbook-900 shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-xs"
     >

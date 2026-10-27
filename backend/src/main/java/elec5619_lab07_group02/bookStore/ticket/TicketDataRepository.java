@@ -14,7 +14,7 @@ public class TicketDataRepository {
     public record Item(long ownerId, String title, String isbn, String format, String mode,
             String orderStatus, BigDecimal paid, BigDecimal rent, Instant returnedAt) {}
     public record Refund(UUID id, long orderId, long copyId, long amount, String currency,
-            String chargeId, String providerId, String status, int attempts, Instant createdAt) {}
+            String chargeId, String providerId, String status, int attempts, Instant createdAt, Instant firstAttemptAt) {}
 
     public Item item(long orderId, long copyId, boolean lock) {
         return jdbc.query("""
@@ -57,6 +57,7 @@ public class TicketDataRepository {
     public List<Refund> claimRefunds() {
         return jdbc.query("""
             UPDATE ticket_refunds SET status = 'PROCESSING', attempts = attempts + 1,
+                first_attempt_at = COALESCE(first_attempt_at, now()),
                 next_attempt_at = now() + INTERVAL '5 minutes'
             WHERE id IN (SELECT id FROM ticket_refunds WHERE status IN ('REQUESTED', 'PROCESSING', 'PENDING')
                 AND next_attempt_at <= now() ORDER BY created_at LIMIT 10 FOR UPDATE SKIP LOCKED)
@@ -64,7 +65,7 @@ public class TicketDataRepository {
             """, (rs, n) -> new Refund(rs.getObject("id", UUID.class), rs.getLong("order_id"), rs.getLong("book_id"),
                 rs.getLong("refund_cents"), rs.getString("currency"), rs.getString("stripe_charge_id"),
                 rs.getString("stripe_refund_id"), rs.getString("status"), rs.getInt("attempts"),
-                instant(rs.getTimestamp("created_at"))));
+                instant(rs.getTimestamp("created_at")), instant(rs.getTimestamp("first_attempt_at"))));
     }
     public void refundResult(Refund r, String providerId, String status) {
         jdbc.update("""

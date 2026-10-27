@@ -141,6 +141,126 @@ class TicketIntegrationTest {
     long count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class); }
     String string(String sql) { return jdbc.queryForObject(sql, String.class); }
 
+    @Test void upgradesMainV21WithoutRepairAndPreservesTagsAndHistoricalRefunds(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path baseline) throws Exception {
+        // Freeze main's V21 independently of the current migration numbering.
+        // Replacing its file with a different V21 must fail this upgrade test.
+        var resources = new org.springframework.core.io.support.PathMatchingResourcePatternResolver();
+        for (var resource : resources.getResources("classpath:db/migration/V*.sql")) {
+            String name = resource.getFilename();
+            int version = Integer.parseInt(name.substring(1, name.indexOf("__")));
+            if (version <= 20) try (var input = resource.getInputStream()) {
+                java.nio.file.Files.copy(input, baseline.resolve(name));
+            }
+        }
+        try (var input = resources.getResource("classpath:migration/main-v21/V21__book_tags.sql").getInputStream()) {
+            java.nio.file.Files.copy(input, baseline.resolve("V21__book_tags.sql"));
+        }
+        String legacySchema = "ticket_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.execute("CREATE SCHEMA " + legacySchema);
+        try (var connection = jdbc.getDataSource().getConnection()) {
+            String originalSchema = connection.getSchema();
+            try {
+                connection.setSchema(legacySchema);
+                var source = new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true);
+                var old = new JdbcTemplate(source);
+                org.flywaydb.core.Flyway.configure().dataSource(source).schemas(legacySchema).defaultSchema(legacySchema)
+                        .locations("filesystem:" + baseline).load().migrate();
+                old.update("INSERT INTO users(email,username) VALUES ('legacy@test.com','Legacy')");
+                old.update("INSERT INTO book_edition(title,isbn13,book_type) VALUES ('Legacy book','9780441172719','PHYSICAL')");
+                old.update("INSERT INTO book_tags(edition_id,tag) VALUES (1,'FICTION')");
+                old.update("INSERT INTO book_copies(edition_id,uploaded_by,buy_price,rent_price) VALUES (1,1,30,4),(1,1,30,4)");
+                old.update("INSERT INTO orders(user_id,total_amount,order_status) VALUES (1,60,'PAID')");
+                old.update("INSERT INTO order_books(book_id,order_id,actual_price,transaction_mode,borrow_rent_price) VALUES (1,1,30,'borrow',4),(2,1,30,'borrow',4)");
+                for (int copy = 1; copy <= 2; copy++) old.update("""
+                    INSERT INTO book_returns(id,order_id,book_id,returned_by,borrowed_at,returned_at,
+                        book_price,rent_price,borrowed_weeks,refund_cents,currency,stripe_charge_id,status,attempts,created_at)
+                    VALUES (?,1,?,1,now()-interval '3 days',now()-interval '2 days',30,4,1,2600,'aud','ch_legacy','REQUESTED',?,now()-interval '2 days')
+                    """, UUID.randomUUID(), copy, copy == 1 ? 0 : 2);
+
+                org.flywaydb.core.Flyway.configure().dataSource(source).schemas(legacySchema).defaultSchema(legacySchema)
+                        .load().migrate();
+
+                assertThat(old.queryForObject("SELECT description FROM flyway_schema_history WHERE version='21'", String.class))
+                        .isEqualTo("book tags");
+                assertThat(old.queryForObject("SELECT tag FROM book_tags", String.class)).isEqualTo("FICTION");
+                assertThat(old.queryForObject("SELECT count(*) FROM tickets", Long.class)).isZero();
+                assertThat(old.queryForObject("SELECT count(*) FROM seller_payments", Long.class)).isZero();
+                assertThat(old.queryForObject("SELECT count(*) FROM book_returns", Long.class)).isEqualTo(2);
+                assertThat(old.queryForObject("SELECT first_attempt_at IS NULL FROM book_returns WHERE book_id=1", Boolean.class)).isTrue();
+                assertThat(old.queryForObject("SELECT first_attempt_at = created_at FROM book_returns WHERE book_id=2", Boolean.class)).isTrue();
+            } finally {
+                connection.setSchema(originalSchema);
+            }
+        } finally {
+            jdbc.execute("DROP SCHEMA " + legacySchema + " CASCADE");
+        }
+    }
+
+    @Test void delayedFirstRefundAndReturnAttemptsUseClaimTimeAndKeepItOnRetry() throws Exception {
+        var refund = approve(open(Ticket.Type.REFUND, 2), "12.34", false);
+        var returned = approve(open(Ticket.Type.RETURN, 1), "22", true);
+        jdbc.update("UPDATE ticket_refunds SET created_at = now() - interval '2 days'");
+        jdbc.update("UPDATE book_returns SET created_at = now() - interval '2 days'");
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.refundTicket(any())).thenReturn(new StripeGateway.RefundResult("re_delayed_ticket", "pending"));
+        when(stripe.refundBookReturn(any())).thenReturn(new StripeGateway.RefundResult("re_delayed_return", "pending"));
+        var refundWorker = new TicketRefundWorker(data, stripe, clock);
+        var returnWorker = new BookReturnRefundWorker(returns, stripe, clock);
+        refundWorker.refunds();
+        returnWorker.refunds();
+        assertThat(service.get(1, refund.id()).refundStatus()).isEqualTo("PENDING");
+        assertThat(service.get(1, returned.id()).refundStatus()).isEqualTo("PENDING");
+        for (String table : List.of("ticket_refunds", "book_returns")) {
+            assertThat(jdbc.queryForObject("SELECT first_attempt_at > created_at + interval '1 day' FROM " + table, Boolean.class)).isTrue();
+            jdbc.update("UPDATE " + table + " SET next_attempt_at = now() - interval '1 second'");
+        }
+        var refundFirst = jdbc.queryForObject("SELECT first_attempt_at FROM ticket_refunds", Timestamp.class);
+        var returnFirst = jdbc.queryForObject("SELECT first_attempt_at FROM book_returns", Timestamp.class);
+        refundWorker.refunds();
+        returnWorker.refunds();
+        assertThat(jdbc.queryForObject("SELECT first_attempt_at FROM ticket_refunds", Timestamp.class)).isEqualTo(refundFirst);
+        assertThat(jdbc.queryForObject("SELECT first_attempt_at FROM book_returns", Timestamp.class)).isEqualTo(returnFirst);
+        verify(stripe, times(2)).refundTicket(any());
+        verify(stripe, times(2)).refundBookReturn(any());
+    }
+
+    @Test void simultaneousApprovalsForDifferentItemsCannotExceedTheOrderBalance() throws Exception {
+        var refund = open(Ticket.Type.REFUND, 2);
+        var returned = open(Ticket.Type.RETURN, 1);
+        // Each approval fits by itself; their combined amount does not.
+        jdbc.update("UPDATE orders SET amount=3000 WHERE order_id=1");
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var start = new CountDownLatch(1);
+            var a = pool.submit(() -> { start.await(); try { approve(refund, "20", false); return true; }
+                catch (ResponseStatusException conflict) { return false; } });
+            var b = pool.submit(() -> { start.await(); try { approve(returned, "22", true); return true; }
+                catch (ResponseStatusException conflict) { return false; } });
+            start.countDown();
+            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
+            assertThat(data.orderRefunds(1)).isLessThanOrEqualTo(3000);
+            assertThat(count("ticket_refunds") + count("book_returns")).isEqualTo(1);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void approvalRacingCancellationClosesOnceWithoutDuplicatePayment() throws Exception {
+        var open = open(Ticket.Type.REFUND, 2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var start = new CountDownLatch(1);
+            var a = pool.submit(() -> { start.await(); try { approve(open, "20", false); return true; }
+                catch (ResponseStatusException conflict) { return false; } });
+            var b = pool.submit(() -> { start.await(); try { service.cancel(1, open.id(), open.version()); return true; }
+                catch (ResponseStatusException conflict) { return false; } });
+            start.countDown();
+            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);
+            var closed = service.get(1, open.id());
+            assertThat(closed.state()).isEqualTo(Ticket.State.CLOSED);
+            assertThat(count("ticket_refunds")).isEqualTo(closed.resolution() == Ticket.Resolution.APPROVED ? 1 : 0);
+        } finally { pool.shutdownNow(); }
+    }
+
     @Test void draftIsPrivateOpenCanBeEditedAndCancelledButClosedCannotReopen() {
         var draft = service.create(1, new TicketRequests.Create(Ticket.Type.GENERAL, "Help", "Question", null,null,null,null,null));
         assertThat(draft.state()).isEqualTo(Ticket.State.DRAFT);
