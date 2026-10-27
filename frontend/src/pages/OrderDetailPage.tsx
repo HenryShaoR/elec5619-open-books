@@ -264,6 +264,13 @@ export default function OrderDetailPage() {
                               Borrow
                             </span>
                           )}
+                          {book.copyIds && book.copyIds.length > 0 && (
+                            <span className="chip bg-paper-100 text-openbook-700 border border-openbook-line text-[10px] font-mono">
+                              {book.copyIds.length === 1
+                                ? `Copy #${book.copyIds[0]}`
+                                : `Copies #${book.copyIds.join(", #")}`}
+                            </span>
+                          )}
                           {(!book.bookCopyId ||
                             BookFormats.isDigital(book.bookType)) &&
                             (() => {
