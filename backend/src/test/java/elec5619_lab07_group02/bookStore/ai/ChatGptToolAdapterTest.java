@@ -1,0 +1,108 @@
+package elec5619_lab07_group02.bookStore.ai.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.openai.models.responses.FunctionTool;
+import com.openai.models.responses.ResponseFunctionToolCall;
+import com.openai.models.responses.ResponseInputItem;
+
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
+
+class ChatGptToolAdapterTest {
+
+	private ChatGptToolAdapter adapter;
+	private DummyTool dummyTool;
+
+	static class DummyInput {
+		private String query;
+		public DummyInput() {}
+		public DummyInput(String query) { this.query = query; }
+		public String getQuery() { return query; }
+		public void setQuery(String query) { this.query = query; }
+	}
+
+	static class DummyTool extends AiTool<DummyInput, String> {
+		@Override
+		public String getName() {
+			return "dummy_tool";
+		}
+
+		@Override
+		public String getDescription() {
+			return "A dummy test tool";
+		}
+
+		@Override
+		public Map<String, Object> getParameterSchema() {
+			return Map.of(
+					"type", "object",
+					"properties", Map.of("query", Map.of("type", "string")),
+					"required", List.of("query")
+			);
+		}
+
+		@Override
+		public Class<DummyInput> getInputType() {
+			return DummyInput.class;
+		}
+
+		@Override
+		public String execute(DummyInput input) {
+			return "Processed: " + (input != null ? input.getQuery() : null);
+		}
+	}
+
+	@BeforeEach
+	void setUp() {
+		adapter = new ChatGptToolAdapter();
+		dummyTool = new DummyTool();
+	}
+
+	@Test
+	void adaptsToolDeclarationSuccessfully() {
+		Optional<FunctionTool> toolOpt = adapter.toOpenAiTool(dummyTool);
+
+		assertThat(toolOpt).isPresent();
+		FunctionTool functionTool = toolOpt.get();
+		assertThat(functionTool.name()).isEqualTo("dummy_tool");
+		assertThat(functionTool.description()).contains("A dummy test tool");
+	}
+
+	@Test
+	void executesToolCallSuccessfully() {
+		ResponseFunctionToolCall toolCall = ResponseFunctionToolCall.builder()
+				.callId("call_abc_456")
+				.name("dummy_tool")
+				.arguments("{\"query\":\"hello openai\"}")
+				.build();
+
+		Optional<ToolExecutionResult<ResponseInputItem>> resultOpt = adapter.executeToolCall(toolCall, List.of(dummyTool));
+
+		assertThat(resultOpt).isPresent();
+		ToolExecutionResult<ResponseInputItem> result = resultOpt.get();
+		assertThat(result.toolName()).isEqualTo("dummy_tool");
+		assertThat(result.domainOutput()).isEqualTo("Processed: hello openai");
+		assertThat(result.vendorResponseItem().functionCallOutput()).isPresent();
+		assertThat(result.vendorResponseItem().functionCallOutput().get().callId()).contains("call_abc_456");
+	}
+
+	@Test
+	void returnsEmptyOnUnknownTool() {
+		ResponseFunctionToolCall unknownCall = ResponseFunctionToolCall.builder()
+				.callId("call_unknown")
+				.name("non_existent_tool")
+				.arguments("{}")
+				.build();
+
+		Optional<ToolExecutionResult<ResponseInputItem>> resultOpt = adapter.executeToolCall(unknownCall, List.of(dummyTool));
+		assertThat(resultOpt).isEmpty();
+	}
+}
+

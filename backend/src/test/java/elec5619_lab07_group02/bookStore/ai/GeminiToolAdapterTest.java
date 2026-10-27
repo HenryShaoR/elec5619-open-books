@@ -1,0 +1,109 @@
+package elec5619_lab07_group02.bookStore.ai.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.google.genai.types.FunctionCall;
+import com.google.genai.types.Part;
+import com.google.genai.types.Tool;
+
+import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
+
+class GeminiToolAdapterTest {
+
+	private GeminiToolAdapter adapter;
+	private DummyTool dummyTool;
+
+	static class DummyInput {
+		private String query;
+		public DummyInput() {}
+		public DummyInput(String query) { this.query = query; }
+		public String getQuery() { return query; }
+		public void setQuery(String query) { this.query = query; }
+	}
+
+	static class DummyTool extends AiTool<DummyInput, String> {
+		@Override
+		public String getName() {
+			return "dummy_tool";
+		}
+
+		@Override
+		public String getDescription() {
+			return "A dummy test tool";
+		}
+
+		@Override
+		public Map<String, Object> getParameterSchema() {
+			return Map.of(
+					"type", "object",
+					"properties", Map.of("query", Map.of("type", "string")),
+					"required", List.of("query")
+			);
+		}
+
+		@Override
+		public Class<DummyInput> getInputType() {
+			return DummyInput.class;
+		}
+
+		@Override
+		public String execute(DummyInput input) {
+			return "Processed: " + (input != null ? input.getQuery() : null);
+		}
+	}
+
+	@BeforeEach
+	void setUp() {
+		adapter = new GeminiToolAdapter();
+		dummyTool = new DummyTool();
+	}
+
+	@Test
+	void adaptsToolDeclarationSuccessfully() {
+		Tool geminiTool = adapter.toGeminiTool(List.of(dummyTool));
+
+		assertThat(geminiTool).isNotNull();
+		assertThat(geminiTool.functionDeclarations()).isPresent();
+		assertThat(geminiTool.functionDeclarations().get()).hasSize(1);
+		assertThat(geminiTool.functionDeclarations().get().get(0).name()).contains("dummy_tool");
+		assertThat(geminiTool.functionDeclarations().get().get(0).description()).contains("A dummy test tool");
+	}
+
+	@Test
+	void executesToolCallSuccessfully() {
+		FunctionCall functionCall = FunctionCall.builder()
+				.id("call_123")
+				.name("dummy_tool")
+				.args(Map.of("query", "hello gemini"))
+				.build();
+
+		Optional<ToolExecutionResult<Part>> resultOpt = adapter.executeToolCall(functionCall, List.of(dummyTool));
+
+		assertThat(resultOpt).isPresent();
+		ToolExecutionResult<Part> result = resultOpt.get();
+		assertThat(result.toolName()).isEqualTo("dummy_tool");
+		assertThat(result.domainOutput()).isEqualTo("Processed: hello gemini");
+		assertThat(result.vendorResponseItem().functionResponse()).isPresent();
+		assertThat(result.vendorResponseItem().functionResponse().get().name()).contains("dummy_tool");
+		assertThat(result.vendorResponseItem().functionResponse().get().id()).contains("call_123");
+	}
+
+	@Test
+	void returnsEmptyOnUnknownTool() {
+		FunctionCall unknownCall = FunctionCall.builder()
+				.name("non_existent_tool")
+				.args(Map.of())
+				.build();
+
+		Optional<ToolExecutionResult<Part>> resultOpt = adapter.executeToolCall(unknownCall, List.of(dummyTool));
+		assertThat(resultOpt).isEmpty();
+	}
+}
+
