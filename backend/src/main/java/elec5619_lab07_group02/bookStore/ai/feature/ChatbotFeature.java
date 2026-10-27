@@ -33,6 +33,8 @@ public class ChatbotFeature extends AiFeature<ChatbotInput, ChatbotOutput> {
 			2. Review the returned books. Select the best matches and ALWAYS call display_book_cards with the chosen book IDs so interactive cards appear in the user's chat window.
 			3. In your conversational text reply, explain warmly and concisely why you recommended those books.
 			4. If no books match or the user is greeting or asking general questions, reply politely and invite them to describe themes or genres they enjoy.
+			5. Output ONLY the plain text description.
+			6. Do NOT wrap the entire output in quotation marks.
 			""";
 
 	private final List<AiTool<?, ?>> tools;
