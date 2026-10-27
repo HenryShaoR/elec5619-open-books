@@ -51,6 +51,9 @@ export function SellerPayoutSetup({ accountId }: { accountId: number }) {
       setBusy(false);
     }
   }
+
+  if (status?.ready || (!status && !error)) return null;
+
   return (
     <section
       className="surface-card mt-6 p-5 sm:p-6"
@@ -63,9 +66,7 @@ export function SellerPayoutSetup({ accountId }: { accountId: number }) {
             id="seller-payout-heading"
             className="mt-1 font-serif text-xl font-bold text-openbook-900"
           >
-            {status?.ready
-              ? "Your payout account is ready"
-              : "Set up your personal payout account"}
+            Set up your personal payout account
           </h2>
           <p className="mt-2 text-sm text-openbook-600">
             When the bookstore approves your request, it buys your copy for the
@@ -81,14 +82,6 @@ export function SellerPayoutSetup({ accountId }: { accountId: number }) {
               to enable Connect in Stripe.
             </p>
           )}
-          {status?.ready && (
-            <p
-              role="status"
-              className="mt-2 text-sm font-semibold text-emerald-700"
-            >
-              Ready to receive test transfers.
-            </p>
-          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -99,20 +92,18 @@ export function SellerPayoutSetup({ accountId }: { accountId: number }) {
           >
             Refresh status
           </button>
-          {!status?.ready && (
-            <button
-              type="button"
-              disabled={busy || !status?.enabled}
-              onClick={() => void setup()}
-              className="btn btn-primary text-xs"
-            >
-              {busy
-                ? "Opening Stripe…"
-                : status?.connected
-                  ? "Continue Stripe setup"
-                  : "Set up Stripe payouts"}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={busy || !status?.enabled}
+            onClick={() => void setup()}
+            className="btn btn-primary text-xs"
+          >
+            {busy
+              ? "Opening Stripe…"
+              : status?.connected
+                ? "Continue Stripe setup"
+                : "Set up Stripe payouts"}
+          </button>
         </div>
       </div>
       {error && (
