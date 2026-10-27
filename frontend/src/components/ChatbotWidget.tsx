@@ -297,7 +297,6 @@ export function ChatbotWidget() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Ask for book recommendations or manage tickets..."
-                  disabled={isLoading}
                   className="flex-1 rounded-xl border border-openbook-line bg-paper-50 px-3.5 py-2 text-sm text-openbook-950 placeholder:text-black/40 focus:border-openbook-600 focus:bg-white focus:outline-none"
                 />
                 <button
