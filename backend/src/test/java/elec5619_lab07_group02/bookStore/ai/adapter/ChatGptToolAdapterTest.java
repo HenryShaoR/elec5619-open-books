@@ -105,4 +105,36 @@ class ChatGptToolAdapterTest {
 		Optional<ToolExecutionResult<ResponseInputItem>> resultOpt = adapter.executeToolCall(unknownCall, List.of(dummyTool));
 		assertThat(resultOpt).isEmpty();
 	}
+
+	@Test
+	void passesUserIdToToolExecution() {
+		UserScopedTool userTool = new UserScopedTool();
+		ResponseFunctionToolCall toolCall = ResponseFunctionToolCall.builder()
+				.callId("call_user_openai")
+				.name("user_tool")
+				.arguments("{\"query\":\"test openai\"}")
+				.build();
+
+		List<AiFunctionCall> frontendRpcs = new java.util.ArrayList<>();
+		Optional<ToolExecutionResult<ResponseInputItem>> result = adapter.executeToolCall(
+				toolCall, List.of(userTool), 42L, frontendRpcs);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().domainOutput()).isEqualTo("User: 42, query: test openai");
+	}
+
+	static class UserScopedTool extends AiTool<DummyInput, String> {
+		@Override
+		public String getName() { return "user_tool"; }
+		@Override
+		public String getDescription() { return "User tool"; }
+		@Override
+		public Map<String, Object> getParameterSchema() { return Map.of(); }
+		@Override
+		public Class<DummyInput> getInputType() { return DummyInput.class; }
+		@Override
+		public String execute(DummyInput input, Long userId, List<AiFunctionCall> frontendRpcs) {
+			return "User: " + userId + ", query: " + (input != null ? input.getQuery() : null);
+		}
+	}
 }

@@ -106,4 +106,36 @@ class GeminiToolAdapterTest {
 		Optional<ToolExecutionResult<Part>> resultOpt = adapter.executeToolCall(unknownCall, List.of(dummyTool));
 		assertThat(resultOpt).isEmpty();
 	}
+
+	@Test
+	void passesUserIdToToolExecution() {
+		UserScopedTool userTool = new UserScopedTool();
+		FunctionCall functionCall = FunctionCall.builder()
+				.id("call_user")
+				.name("user_tool")
+				.args(Map.of("query", "test"))
+				.build();
+
+		List<AiFunctionCall> frontendRpcs = new java.util.ArrayList<>();
+		Optional<ToolExecutionResult<Part>> result = adapter.executeToolCall(
+				functionCall, List.of(userTool), 42L, frontendRpcs);
+
+		assertThat(result).isPresent();
+		assertThat(result.get().domainOutput()).isEqualTo("User: 42, query: test");
+	}
+
+	static class UserScopedTool extends AiTool<DummyInput, String> {
+		@Override
+		public String getName() { return "user_tool"; }
+		@Override
+		public String getDescription() { return "User tool"; }
+		@Override
+		public Map<String, Object> getParameterSchema() { return Map.of(); }
+		@Override
+		public Class<DummyInput> getInputType() { return DummyInput.class; }
+		@Override
+		public String execute(DummyInput input, Long userId, List<AiFunctionCall> frontendRpcs) {
+			return "User: " + userId + ", query: " + (input != null ? input.getQuery() : null);
+		}
+	}
 }

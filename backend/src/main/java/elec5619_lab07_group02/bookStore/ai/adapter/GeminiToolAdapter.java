@@ -93,6 +93,19 @@ public class GeminiToolAdapter {
 			FunctionCall functionCall,
 			List<AiTool<?, ?>> tools,
 			List<AiFunctionCall> frontendRpcs) {
+		return executeToolCall(functionCall, tools, null, frontendRpcs);
+	}
+
+	/**
+	 * Executes a Gemini {@link FunctionCall} against the registered tools, passing the authenticated
+	 * {@code userId} and request-scoped {@code frontendRpcs} collecting parameter, and packages the
+	 * result into a Gemini {@link Part}.
+	 */
+	public Optional<ToolExecutionResult<Part>> executeToolCall(
+			FunctionCall functionCall,
+			List<AiTool<?, ?>> tools,
+			Long userId,
+			List<AiFunctionCall> frontendRpcs) {
 		if (functionCall == null || tools == null || tools.isEmpty()) {
 			return Optional.empty();
 		}
@@ -118,7 +131,7 @@ public class GeminiToolAdapter {
 
 		try {
 			Map<String, Object> args = functionCall.args().orElse(Map.of());
-			Object domainOutput = matchedTool.executeFromMap(args, frontendRpcs);
+			Object domainOutput = matchedTool.executeFromMap(args, userId, frontendRpcs);
 			Object serializedOutput = (domainOutput != null)
 					? objectMapper.convertValue(domainOutput, new TypeReference<Object>() {})
 					: "ok";

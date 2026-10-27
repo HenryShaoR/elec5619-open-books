@@ -90,6 +90,18 @@ public class ChatGptToolAdapter {
 			ResponseFunctionToolCall toolCall,
 			List<AiTool<?, ?>> tools,
 			List<AiFunctionCall> frontendRpcs) {
+		return executeToolCall(toolCall, tools, null, frontendRpcs);
+	}
+
+	/**
+	 * Executes an OpenAI {@link ResponseFunctionToolCall} against registered tools, passing the authenticated
+	 * {@code userId} and request-scoped {@code frontendRpcs} collecting parameter, and returns a {@link ResponseInputItem}.
+	 */
+	public Optional<ToolExecutionResult<ResponseInputItem>> executeToolCall(
+			ResponseFunctionToolCall toolCall,
+			List<AiTool<?, ?>> tools,
+			Long userId,
+			List<AiFunctionCall> frontendRpcs) {
 		if (toolCall == null || tools == null || tools.isEmpty()) {
 			return Optional.empty();
 		}
@@ -115,7 +127,7 @@ public class ChatGptToolAdapter {
 
 		try {
 			String argsJson = toolCall.arguments();
-			Object domainOutput = matchedTool.executeFromJson(argsJson, frontendRpcs);
+			Object domainOutput = matchedTool.executeFromJson(argsJson, userId, frontendRpcs);
 
 			String outputJson = objectMapper.writeValueAsString(Map.of("result", domainOutput != null ? domainOutput : "ok"));
 
