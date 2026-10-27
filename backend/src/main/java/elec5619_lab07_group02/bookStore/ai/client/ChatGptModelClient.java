@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +25,10 @@ import com.openai.models.responses.ResponseOutputText;
 import com.openai.models.responses.ResponseTextConfig;
 import com.openai.models.responses.WebSearchTool;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
+import elec5619_lab07_group02.bookStore.ai.AiMessage;
+import elec5619_lab07_group02.bookStore.ai.AiRequest;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
 import elec5619_lab07_group02.bookStore.ai.adapter.ChatGptToolAdapter;
 import elec5619_lab07_group02.bookStore.ai.adapter.ToolExecutionResult;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
@@ -76,11 +80,11 @@ public class ChatGptModelClient implements AiModelClient {
 	}
 
 	// Constructors for unit tests to inject a mock or configured Client
-	ChatGptModelClient(OpenAIClient client, String modelName) {
+	public ChatGptModelClient(OpenAIClient client, String modelName) {
 		this(client, modelName, new ChatGptToolAdapter());
 	}
 
-	ChatGptModelClient(OpenAIClient client, String modelName, ChatGptToolAdapter toolAdapter) {
+	public ChatGptModelClient(OpenAIClient client, String modelName, ChatGptToolAdapter toolAdapter) {
 		this.client = client;
 		this.modelName = (modelName == null || modelName.isBlank()) ? "gpt-6-luna" : modelName.trim();
 		this.toolAdapter = (toolAdapter != null) ? toolAdapter : new ChatGptToolAdapter();

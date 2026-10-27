@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import org.springframework.stereotype.Component;
 

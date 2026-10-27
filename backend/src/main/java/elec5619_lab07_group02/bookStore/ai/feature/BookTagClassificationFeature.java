@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.feature;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -13,6 +13,9 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import elec5619_lab07_group02.bookStore.ai.AiMessage;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
+import elec5619_lab07_group02.bookStore.ai.client.AiModelClient;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 
 /**
@@ -131,4 +134,3 @@ public class BookTagClassificationFeature extends AiFeature<BookTagClassificatio
 		return "application/json";
 	}
 }
-

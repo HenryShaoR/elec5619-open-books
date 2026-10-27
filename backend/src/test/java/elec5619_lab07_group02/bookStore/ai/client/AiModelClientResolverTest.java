@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -20,23 +20,27 @@ class AiModelClientResolverTest {
 	}
 
 	@Test
-	void resolvesGeminiWhenRequested() {
-		assertThat(resolver.resolve("gemini")).isSameAs(geminiClient);
-		assertThat(resolver.resolve("Gemini")).isSameAs(geminiClient);
-		assertThat(resolver.resolve("GEMINI")).isSameAs(geminiClient);
-	}
-
-	@Test
-	void resolvesChatGptWhenRequested() {
-		assertThat(resolver.resolve("chatgpt")).isSameAs(chatGptClient);
-		assertThat(resolver.resolve("ChatGPT")).isSameAs(chatGptClient);
-		assertThat(resolver.resolve("CHATGPT")).isSameAs(chatGptClient);
-	}
-
-	@Test
-	void defaultsToGeminiWhenNullOrUnrecognized() {
+	void defaultsToGeminiWhenNull() {
 		assertThat(resolver.resolve(null)).isSameAs(geminiClient);
-		assertThat(resolver.resolve("")).isSameAs(geminiClient);
+	}
+
+	@Test
+	void resolvesGeminiCaseInsensitively() {
+		assertThat(resolver.resolve("gemini")).isSameAs(geminiClient);
+		assertThat(resolver.resolve("GEMINI")).isSameAs(geminiClient);
+		assertThat(resolver.resolve(" Gemini ")).isSameAs(geminiClient);
+	}
+
+	@Test
+	void resolvesChatGptCaseInsensitively() {
+		assertThat(resolver.resolve("chatgpt")).isSameAs(chatGptClient);
+		assertThat(resolver.resolve("CHATGPT")).isSameAs(chatGptClient);
+		assertThat(resolver.resolve(" ChatGPT ")).isSameAs(chatGptClient);
+	}
+
+	@Test
+	void defaultsToGeminiOnUnknownProvider() {
 		assertThat(resolver.resolve("unknown")).isSameAs(geminiClient);
+		assertThat(resolver.resolve("claude")).isSameAs(geminiClient);
 	}
 }

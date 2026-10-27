@@ -1,7 +1,11 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.feature;
 
 import java.util.List;
 import java.util.Optional;
+
+import elec5619_lab07_group02.bookStore.ai.AiMessage;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
+import elec5619_lab07_group02.bookStore.ai.client.AiModelClient;
 
 /**
  * Refined Abstraction in the Bridge Pattern for generating a bookstore book synopsis.
@@ -103,4 +107,3 @@ public class BookDescriptionFeature extends AiFeature<BookDescriptionInput, Stri
 		return true;
 	}
 }
-

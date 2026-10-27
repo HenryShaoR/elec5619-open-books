@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +23,10 @@ import com.openai.models.responses.ResponseOutputMessage;
 import com.openai.models.responses.ResponseOutputText;
 import com.openai.services.blocking.ResponseService;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
+import elec5619_lab07_group02.bookStore.ai.AiMessage;
+import elec5619_lab07_group02.bookStore.ai.AiRequest;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 
 class ChatGptModelClientTest {

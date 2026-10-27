@@ -11,6 +11,11 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import elec5619_lab07_group02.bookStore.ai.client.AiModelClientResolver;
+import elec5619_lab07_group02.bookStore.ai.feature.BookDescriptionFeature;
+import elec5619_lab07_group02.bookStore.ai.feature.BookDescriptionInput;
+import elec5619_lab07_group02.bookStore.ai.feature.BookTagClassificationFeature;
+import elec5619_lab07_group02.bookStore.ai.feature.BookTagClassificationInput;
 import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.BookTag;
@@ -134,4 +139,3 @@ public class BookAiEnrichmentService {
 		}
 	}
 }
-

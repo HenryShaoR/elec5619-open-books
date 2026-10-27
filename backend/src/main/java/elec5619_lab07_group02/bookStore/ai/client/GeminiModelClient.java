@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +20,10 @@ import com.google.genai.types.GoogleSearch;
 import com.google.genai.types.Part;
 import com.google.genai.types.Tool;
 
+import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
+import elec5619_lab07_group02.bookStore.ai.AiMessage;
+import elec5619_lab07_group02.bookStore.ai.AiRequest;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
 import elec5619_lab07_group02.bookStore.ai.adapter.GeminiToolAdapter;
 import elec5619_lab07_group02.bookStore.ai.adapter.ToolExecutionResult;
 
@@ -70,11 +74,11 @@ public class GeminiModelClient implements AiModelClient {
 	}
 
 	// Constructors for unit tests to inject a mock or configured Client
-	GeminiModelClient(Client client, String modelName) {
+	public GeminiModelClient(Client client, String modelName) {
 		this(client, modelName, new GeminiToolAdapter());
 	}
 
-	GeminiModelClient(Client client, String modelName, GeminiToolAdapter toolAdapter) {
+	public GeminiModelClient(Client client, String modelName, GeminiToolAdapter toolAdapter) {
 		this.client = client;
 		this.modelName = (modelName == null || modelName.isBlank()) ? "gemini-3.5-flash-lite" : modelName.trim();
 		this.toolAdapter = (toolAdapter != null) ? toolAdapter : new GeminiToolAdapter();
