@@ -1,4 +1,4 @@
-package elec5619_lab07_group02.bookStore.ai.tool;
+package elec5619_lab07_group02.bookStore.ai.tool.dto;
 
 import java.util.List;
 
@@ -7,8 +7,8 @@ import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 
 /**
- * Normalized book details returned to the AI by {@link FindBooksByTagsTool},
- * cached in {@link BookToolCache}, and sent to the frontend for card rendering.
+ * Normalized book details returned to the AI by FindBooksByTagsTool,
+ * cached in BookToolCache, and sent to the frontend for card rendering.
  */
 public record BookToolResult(
 		Long id,

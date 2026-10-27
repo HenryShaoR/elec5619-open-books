@@ -1,9 +1,9 @@
-package elec5619_lab07_group02.bookStore.ai.tool;
+package elec5619_lab07_group02.bookStore.ai.tool.dto;
 
 import java.util.List;
 
 /**
- * Parameter input for {@link DisplayTicketCardsTool}.
+ * Parameter input for {@code DisplayTicketCardsTool}.
  */
 public record DisplayTicketCardsInput(List<Long> ticketIds) {
 

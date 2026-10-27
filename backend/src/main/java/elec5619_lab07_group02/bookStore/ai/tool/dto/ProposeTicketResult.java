@@ -1,7 +1,7 @@
-package elec5619_lab07_group02.bookStore.ai.tool;
+package elec5619_lab07_group02.bookStore.ai.tool.dto;
 
 /**
- * Result returned to the LLM when executing {@link ProposeTicketTool}.
+ * Result returned to the LLM when executing {@code ProposeTicketTool}.
  */
 public record ProposeTicketResult(
 		boolean valid,

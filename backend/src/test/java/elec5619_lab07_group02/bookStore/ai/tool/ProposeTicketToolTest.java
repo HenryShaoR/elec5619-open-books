@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import elec5619_lab07_group02.bookStore.ai.AiFunctionCall;
+import elec5619_lab07_group02.bookStore.ai.tool.dto.ProposeTicketInput;
+import elec5619_lab07_group02.bookStore.ai.tool.dto.ProposeTicketResult;
 import elec5619_lab07_group02.bookStore.repository.BookReturnRepository;
 import elec5619_lab07_group02.bookStore.ticket.Ticket;
 import elec5619_lab07_group02.bookStore.ticket.TicketDataRepository;

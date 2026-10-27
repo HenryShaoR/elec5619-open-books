@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import elec5619_lab07_group02.bookStore.ai.tool.dto.BookToolResult;
+import elec5619_lab07_group02.bookStore.ai.tool.dto.FindBooksByTagsInput;
 import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.BookTag;

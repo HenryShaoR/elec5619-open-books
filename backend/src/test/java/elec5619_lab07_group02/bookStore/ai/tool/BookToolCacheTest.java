@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import elec5619_lab07_group02.bookStore.ai.tool.dto.BookToolResult;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 import elec5619_lab07_group02.bookStore.util.FakeExpiringStore;
