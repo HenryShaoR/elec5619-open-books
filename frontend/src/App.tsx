@@ -14,6 +14,7 @@ import BookshelfPage from "./pages/BookshelfPage";
 import PersonalInfoPage from "./pages/PersonalInfoPage";
 import SignInPage from "./pages/SignInPage";
 import SellPage from "./pages/SellPage";
+import TicketsPage from "./pages/TicketsPage";
 import EbookReaderPage from "./pages/EbookReaderPage";
 import { AudioPlayerProvider } from "./context/AudioPlayerProvider";
 import MainLayout from "./components/layouts/MainLayout";
@@ -34,6 +35,8 @@ export default function App() {
           <Route path="/bookshelf" element={<BookshelfPage />} />
           <Route path="/profile" element={<PersonalInfoPage />} />
           <Route path="/sell" element={<SellPage />} />
+          <Route path="/tickets" element={<TicketsPage />} />
+          <Route path="/tickets/:id" element={<TicketsPage />} />
           <Route path="*" element={<Navigate to="/gallery" replace />} />
         </Route>
 

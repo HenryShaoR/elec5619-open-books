@@ -25,22 +25,11 @@ export interface SellListing {
   createdAt: string;
 }
 
-export interface SellCreatePayload {
-  isbn: string;
-  price: number;
-}
-
 export function lookupSellBook(isbn: string): Promise<SellCandidate> {
   return send<SellCandidate>(
     "GET",
     `/api/sell/lookup/${encodeURIComponent(isbn)}`,
   );
-}
-
-export function publishListing(
-  payload: SellCreatePayload,
-): Promise<SellListing> {
-  return send<SellListing>("POST", "/api/sell/listings", payload);
 }
 
 export function fetchMyListings(): Promise<SellListing[]> {
@@ -50,3 +39,13 @@ export function fetchMyListings(): Promise<SellListing[]> {
 export function withdrawListing(id: number): Promise<void> {
   return send<void>("DELETE", `/api/sell/listings/${id}`);
 }
+
+export interface SellerPayoutAccount {
+  enabled: boolean;
+  connected: boolean;
+  ready: boolean;
+}
+export const getSellerPayoutAccount = () =>
+  send<SellerPayoutAccount>("GET", "/api/sell/payout-account");
+export const startSellerOnboarding = () =>
+  send<{ url: string }>("POST", "/api/sell/payout-account/onboarding");

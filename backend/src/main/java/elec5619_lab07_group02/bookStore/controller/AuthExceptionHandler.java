@@ -22,7 +22,9 @@ import elec5619_lab07_group02.bookStore.exception.UserAdminException;
 /** Turns registration and sign-in failures into JSON the React app can render. */
 @RestControllerAdvice(assignableTypes = {
 		RegisterController.class, SessionController.class, PasswordResetController.class, TotpController.class,
-		UserAdminController.class, BookAdminController.class, OrderAdminController.class, BookReturnAdminController.class })
+		UserAdminController.class, BookAdminController.class, OrderAdminController.class,
+        elec5619_lab07_group02.bookStore.ticket.TicketController.class,
+        elec5619_lab07_group02.bookStore.ticket.AdminTicketController.class })
 public class AuthExceptionHandler {
 
 	@ExceptionHandler(RegistrationException.class)

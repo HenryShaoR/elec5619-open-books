@@ -131,7 +131,7 @@ class StripeGatewayTest {
         var gateway = new StripeGateway(client, "sk_test_dummy", "whsec_test", false);
         var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
                 new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", null,
-                "PROCESSING", 1, Instant.now());
+                "PROCESSING", 1, Instant.now(), Instant.now());
 
         assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("pending");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
@@ -151,7 +151,7 @@ class StripeGatewayTest {
                 "sk_test_dummy", "whsec_test", false);
         var refund = new BookReturnRepository.ReturnRefund(id, 50, 10, Instant.now(), Instant.now(),
                 new BigDecimal("20.00"), new BigDecimal("5.00"), 1, 1500, "aud", "ch_paid", "re_return",
-                "PROCESSING", 2, Instant.now());
+                "PROCESSING", 2, Instant.now(), Instant.now());
 
         assertThat(gateway.refundBookReturn(refund).status()).isEqualTo("succeeded");
         var request = ArgumentCaptor.forClass(StripeRequest.class);
@@ -159,4 +159,37 @@ class StripeGatewayTest {
         assertThat(request.getValue().method().name()).isEqualTo("GET");
         assertThat(request.getValue().url().toString()).endsWith("/v1/refunds/re_return");
     }
+    @Test void ticketRefundUsesExactChargeAmountAndStableKey() throws Exception {
+        var id = UUID.randomUUID();
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response("""
+            {"id":"re_ticket","object":"refund","charge":"ch_paid","amount":1234,
+             "currency":"aud","status":"pending","metadata":{"ticket_refund_id":"%s"}}
+            """.formatted(id)));
+        var gateway = new StripeGateway(StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build(),
+                "sk_test_dummy", "whsec_test", false);
+        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid",null,"PROCESSING",1,Instant.now(),Instant.now());
+        assertThat(gateway.refundTicket(refund).status()).isEqualTo("pending");
+        var request = ArgumentCaptor.forClass(StripeRequest.class);
+        verify(http).requestWithRetries(request.capture());
+        assertThat(request.getValue().options().getIdempotencyKey()).isEqualTo("ticket-refund-" + id);
+        assertThat(request.getValue().params()).containsEntry("charge","ch_paid").containsEntry("amount",1234L);
+    }
+    @Test void ticketRefundRetrievesKnownProviderIdAndRejectsMismatchedAmounts() throws Exception {
+        var id = UUID.randomUUID();
+        HttpClient http = mock(HttpClient.class);
+        when(http.requestWithRetries(any())).thenReturn(response("""
+            {"id":"re_ticket","object":"refund","charge":"ch_paid","amount":9999,
+             "currency":"aud","status":"succeeded","metadata":{"ticket_refund_id":"%s"}}
+            """.formatted(id)));
+        var gateway = new StripeGateway(StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build(),
+                "sk_test_dummy", "whsec_test", false);
+        var refund = new elec5619_lab07_group02.bookStore.ticket.TicketDataRepository.Refund(id,1,2,1234,"aud","ch_paid","re_ticket","PROCESSING",2,Instant.now(),Instant.now());
+        assertThatThrownBy(() -> gateway.refundTicket(refund)).isInstanceOf(IllegalStateException.class).hasMessageContaining("does not match");
+        var request = ArgumentCaptor.forClass(StripeRequest.class);
+        verify(http).requestWithRetries(request.capture());
+        assertThat(request.getValue().method().name()).isEqualTo("GET");
+        assertThat(request.getValue().url().toString()).endsWith("/v1/refunds/re_ticket");
+    }
+
 }

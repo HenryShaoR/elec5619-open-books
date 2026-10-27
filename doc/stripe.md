@@ -133,3 +133,7 @@ npm run lint
 A real Stripe sandbox Checkout/CLI walkthrough remains necessary before enabling live payments.
 
 References: [Stripe Java SDK](https://github.com/stripe/stripe-java), [Checkout Session creation and expiry](https://docs.stripe.com/api/checkout/sessions/create), [signed webhooks](https://docs.stripe.com/webhooks), [idempotent requests](https://docs.stripe.com/api/idempotent_requests).
+
+## Seller buyouts
+
+New Sell ticket approvals use Stripe Connect **test-mode transfers**, independently of checkout and refunds. See [Seller payouts](seller_payouts.md) for Express onboarding, funding requirements, immediate transfer attempts, and retry behavior.

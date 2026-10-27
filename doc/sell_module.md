@@ -1,8 +1,10 @@
-# Sell module (initial version)
+# Sell module
 
-This module lets a signed-in user list one second-hand physical copy of a book. It lives in
+This module lets a signed-in user offer one second-hand physical copy to the bookstore.
+The seller's requested payment and the bookstore's resale/rental prices are separate.
+See [Seller payouts](seller_payouts.md) for Stripe Connect setup and the buyout flow. It lives in
 `backend/.../bookStore/sell/`, `frontend/src/api/sell.ts`, and
-`frontend/src/pages/SellPage.tsx`. The page is exported for the storefront team to mount.
+`frontend/src/pages/SellPage.tsx`. The `/sell` page opens a Sell ticket form; admins approve it under **Sell Book**.
 
 ## API
 
@@ -14,16 +16,17 @@ read-only and needs no sign-in.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/sell/lookup/{isbn}` | Validate ISBN-10/13 and look up local catalogue, then OpenLibrary. |
-| POST | `/api/sell/listings` | Publish one second-hand copy. Body: `{ "isbn": "9780441172719", "price": 19.95 }`. Returns the new listing (201). An omitted `isNew` defaults to false; `isNew: true` is rejected. |
+| POST | `/api/tickets` | Create a Sell draft with `type: "SELL"`, subject, description, ISBN, and price. Submit it through the ticket API for admin approval. |
 | GET | `/api/sell/listings` | List the current user's active and inactive copies. |
 | DELETE | `/api/sell/listings/{id}` | Make only the current user's copy unavailable (204). The row is retained. |
 | GET | `/api/sell/public/editions/{editionId}/listings` | List available physical copies, including each `copyId` as response `id`, for the catalogue/cart. |
 
-`POST` performs its own ISBN lookup, so book metadata cannot be forged by the
+Ticket approval performs its own ISBN lookup, so book metadata cannot be forged by the
 browser. It reuses `BookEdition` for shared metadata and stores ownership,
-used condition, and asking price in `BookCopy`. No schema migration is required.
-Available copies already appear in the public catalogue.
-The seller's ISBN input is a search key. The server fills the catalogue edition's
+used condition, and the admin's resale/rental prices in `BookCopy`. V21 stores the approval request; V22 records the seller's requested payment and Connect destination.
+Only approved copies appear in the public catalogue; existing listings remain available.
+The former `POST /api/sell/listings` endpoint is removed. See [Tickets](tickets.md) for the API.
+New approved copies belong to the bookstore's approving administrator; the seller receives a test Stripe Connect transfer for the requested amount. Existing seller-owned listings remain unchanged. The seller's ISBN input is a search key. The server fills the catalogue edition's
 ISBN from the matched book record and generates a separate ID for the seller's
 listing; the seller does not choose either stored ID.
 
@@ -52,6 +55,5 @@ listing; the seller does not choose either stored ID.
 - One publish action lists one second-hand physical copy. It supports a buy
   price; listing edits, photos of a used copy, borrowing, and shipping details
   are not included.
-- Format classification rejects ISBNs recognized as eBooks; unknown Open Library formats are accepted as paper books. New editions use the generic `PHYSICAL` type.
-- An inactive copy is shown as "Inactive" because the current schema has only
-  an `available` flag. It cannot yet distinguish withdrawn from sold.
+- Format classification rejects ISBNs recognized as eBooks or audiobooks; unknown Open Library formats are accepted as paper books. New editions use the generic `PHYSICAL` type.
+- Copy status distinguishes Available, Removed, Rented, and Sold.
