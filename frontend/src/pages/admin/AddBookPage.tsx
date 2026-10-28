@@ -633,12 +633,12 @@ export default function AddBookPage() {
   const isLocalDb = selectedCandidate?.provider === "Local Database";
   const isManualEntry = selectedCandidate?.provider === "Manual Entry";
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/signin" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
   return (
     <>
-      <BackButton />
+      <BackButton to="/admin" />
 
       {/* Title */}
       <div className="mt-3">

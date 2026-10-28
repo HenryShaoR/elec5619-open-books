@@ -49,6 +49,7 @@ public class PaymentService {
 
     public CheckoutResponse resume(long buyerId, long orderId) {
         stripe.requireConfigured();
+        checkout.requireBuyerAllowed(buyerId);
         var a = paymentRepository.forOrder(orderId, buyerId);
         ensureSession(a.id());
         return response(paymentRepository.get(a.id()));

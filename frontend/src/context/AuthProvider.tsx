@@ -22,6 +22,9 @@ const STORAGE_KEY = "openbook.user";
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserResponse | null>(readStoredUser);
+  const [loading, setLoading] = useState<boolean>(
+    () => readStoredUser() === null,
+  );
   const { clear } = useCart();
 
   // Reconcile the remembered account against the session that actually
@@ -31,7 +34,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const settle = (account: UserResponse | null) => {
       if (cancelled) return;
+      if (account?.role === "ADMIN") {
+        clear();
+        try {
+          localStorage.removeItem("openbook.checkout.draft");
+        } catch {
+          // ignore
+        }
+      }
       setUser(account);
+      setLoading(false);
       write(account);
     };
 
@@ -42,12 +54,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [clear]);
 
-  const signIn = useCallback((account: UserResponse) => {
-    setUser(account);
-    write(account);
-  }, []);
+  const signIn = useCallback(
+    (account: UserResponse) => {
+      if (account.role === "ADMIN") {
+        clear();
+        try {
+          localStorage.removeItem("openbook.checkout.draft");
+        } catch {
+          // ignore
+        }
+      }
+      setUser(account);
+      setLoading(false);
+      write(account);
+    },
+    [clear],
+  );
 
   const signOut = useCallback(async () => {
     try {
@@ -59,13 +83,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // decides what happens on the next reload.
     } finally {
       setUser(null);
+      setLoading(false);
       write(null);
     }
   }, [clear]);
 
+  const stage = loading
+    ? "PENDING"
+    : !user
+      ? "GUEST"
+      : user.role === "ADMIN"
+        ? "ADMIN"
+        : "USER";
+
   const value = useMemo<AuthValue>(
-    () => ({ user, signIn, signOut }),
-    [user, signIn, signOut],
+    () => ({ user, loading, stage, signIn, signOut }),
+    [user, loading, stage, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

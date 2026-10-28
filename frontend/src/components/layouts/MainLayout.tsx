@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { Logo } from "../Logo";
+import { Loading } from "../Loading";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useAudioPlayer } from "../../hooks/useAudioPlayer";
@@ -41,7 +42,7 @@ function initial(username: string) {
 
 export default function MainLayout() {
   const { count } = useCart();
-  const { user, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -113,6 +114,19 @@ export default function MainLayout() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [menuOpen]);
+
+  if (loading && !user) {
+    return <Loading fullPage message="Loading…" />;
+  }
+
+  if (user?.role === "ADMIN") {
+    return (
+      <Navigate
+        to={pathname === "/profile" ? "/admin/profile" : "/admin"}
+        replace
+      />
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-paper-50 text-openbook-900">
@@ -227,17 +241,6 @@ export default function MainLayout() {
                       >
                         My Tickets
                       </Link>
-
-                      {user.role === "ADMIN" && (
-                        <Link
-                          to="/admin"
-                          role="menuitem"
-                          onClick={() => setMenuOpen(false)}
-                          className="mt-1 block rounded-lg px-3 py-2 text-[14px] font-medium text-openbook-700 transition-colors hover:bg-paper-100 hover:text-openbook-900"
-                        >
-                          Admin console
-                        </Link>
-                      )}
 
                       <button
                         type="button"

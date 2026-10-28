@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 import { ticketLabels, type Ticket } from "../../api/tickets";
+import { useAuth } from "../../hooks/useAuth";
 
 const money = new Intl.NumberFormat("en-AU", {
   style: "currency",
   currency: "AUD",
 });
 export function TicketDetails({ ticket }: { ticket: Ticket }) {
+  const { user } = useAuth();
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -179,7 +181,7 @@ export function TicketDetails({ ticket }: { ticket: Ticket }) {
             confirmed.
           </p>
         )}
-      {ticket.state === "CLOSED" && (
+      {ticket.state === "CLOSED" && user?.role !== "ADMIN" && (
         <p className="text-sm text-openbook-500">
           This ticket is closed. You can submit another eligible request from{" "}
           <Link className="underline" to="/purchase-history">

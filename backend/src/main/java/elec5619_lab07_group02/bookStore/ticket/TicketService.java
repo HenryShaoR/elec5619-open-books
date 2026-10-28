@@ -32,7 +32,7 @@ public class TicketService {
         this.handlers = handlers.stream().collect(Collectors.toMap(TicketHandler::type, Function.identity()));
     }
     public TicketResponse create(long userId, TicketRequests.Create request) {
-        User user = accounts.requireAccount(userId);
+        User user = requireCustomerAccount(userId, request.type());
         Ticket ticket = switch (request.type()) {
             case RETURN -> new BookReturnTicket();
             case REFUND -> new BookRefundTicket();
@@ -64,8 +64,8 @@ public class TicketService {
         return response(owned(userId, id, false));
     }
     public TicketResponse edit(long userId, long id, TicketRequests.Edit request) {
-        accounts.requireAccount(userId);
         Ticket ticket = owned(userId, id, true);
+        requireCustomerAccount(userId, ticket.type);
         version(ticket, request.version());
         if (ticket.state == Ticket.State.CLOSED) throw conflict("Closed tickets cannot be edited or reopened.");
         fields(ticket, request.subject(), request.description(), request.expectedAmount(), request.isbn(), request.price());
@@ -75,8 +75,8 @@ public class TicketService {
         return response(ticket);
     }
     public TicketResponse submit(long userId, long id, long version) {
-        accounts.requireAccount(userId);
         Ticket ticket = owned(userId, id, true);
+        requireCustomerAccount(userId, ticket.type);
         version(ticket, version);
         if (ticket.state != Ticket.State.DRAFT) throw conflict("Only Draft tickets can be submitted.");
         validate(ticket, true);
@@ -84,6 +84,18 @@ public class TicketService {
         ticket.submittedAt = ticket.updatedAt = Instant.now(clock);
         tickets.flush();
         return response(ticket);
+    }
+    private User requireCustomerAccount(long userId, Ticket.Type type) {
+        User user = accounts.requireAccount(userId);
+        if (user != null && user.getRole() == User.Role.ADMIN) {
+            if (type == Ticket.Type.SELL) {
+                throw elec5619_lab07_group02.bookStore.sell.SellException.adminCannotSell();
+            }
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Administrators cannot create user tickets.");
+        }
+        return user;
     }
     public TicketResponse cancel(long userId, long id, long version) {
         accounts.requireAccount(userId);

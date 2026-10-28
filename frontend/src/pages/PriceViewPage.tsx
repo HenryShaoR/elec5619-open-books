@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen } from "lucide-react";
 import { fetchBookById, type BookResponse } from "../api/books";
 import { Loading } from "../components/Loading";
 import { AdminTableShell } from "../components/admin/AdminTableShell";
+import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
 import { matchesSelection, remainingStock } from "../utils/cart";
 import { groupAvailableCopies } from "../utils/copies";
@@ -17,7 +18,11 @@ type PriceSort = {
 };
 
 export default function PriceViewPage() {
+  const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
+  if (user?.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
+  }
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 lg:px-16">
       <BackButton />

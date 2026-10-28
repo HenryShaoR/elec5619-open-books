@@ -50,12 +50,14 @@ export default function App() {
 
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPage />} />
+          <Route path="profile" element={<PersonalInfoPage />} />
           <Route path="books/add" element={<AddBookPage />} />
           <Route
             path="books/add/ebook"
             element={<Navigate to="/admin/books/add" replace />}
           />
           <Route path="books/:id/copies" element={<BookCopiesPage />} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Routes>
     </AudioPlayerProvider>

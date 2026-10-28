@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Loading } from "../components/Loading";
 import { fetchBooksByIds, type BookResponse } from "../api/books";
 import {
@@ -7,6 +7,7 @@ import {
   readCheckoutDraft,
   saveCheckoutDraft,
 } from "../api/checkout";
+import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
 import { getBookPriceInfo } from "../utils/pricing";
 import { getCartItemPrice } from "../utils/cart";
@@ -21,6 +22,7 @@ const currency = new Intl.NumberFormat("en-AU", {
 });
 
 export default function ShoppingCartPage() {
+  const { user } = useAuth();
   const { items, count, updateQuantity, remove, clear } = useCart();
   const navigate = useNavigate();
   const [loadedBooks, setLoadedBooks] = useState<BookResponse[]>([]);
@@ -46,7 +48,7 @@ export default function ShoppingCartPage() {
   }
 
   useEffect(() => {
-    if (!bookIdsKey) return;
+    if (!bookIdsKey || user?.role === "ADMIN") return;
 
     let active = true;
     const ids = bookIdsKey.split(",");
@@ -67,7 +69,7 @@ export default function ShoppingCartPage() {
     return () => {
       active = false;
     };
-  }, [bookIdsKey]);
+  }, [bookIdsKey, user?.role]);
 
   const cartBooks = items
     .map((item) => {
@@ -148,6 +150,10 @@ export default function ShoppingCartPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (user?.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
   }
 
   return (

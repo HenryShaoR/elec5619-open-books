@@ -1,9 +1,19 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo({
+  className = "",
+  to,
+}: {
+  className?: string;
+  to?: string;
+}) {
+  const { user } = useAuth();
+  const target = to ?? (user?.role === "ADMIN" ? "/admin" : "/gallery");
+
   return (
     <Link
-      to="/gallery"
+      to={target}
       aria-label="OpenBooks home"
       className={`flex items-center gap-2 group transition-opacity hover:opacity-90 ${className}`}
     >

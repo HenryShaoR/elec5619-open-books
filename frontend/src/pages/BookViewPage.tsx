@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, Navigate, useParams, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { StarRating } from "../components/StarRating";
@@ -45,6 +45,7 @@ const RATING_LABELS: Record<number, string> = {
 };
 
 export default function BookViewPage() {
+  const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const [prevId, setPrevId] = useState(id);
   const [book, setBook] = useState<BookResponse | null>(null);
@@ -56,7 +57,7 @@ export default function BookViewPage() {
   }
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || user?.role === "ADMIN") return;
 
     let active = true;
     fetchBookById(id)
@@ -79,7 +80,11 @@ export default function BookViewPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, user?.role]);
+
+  if (user?.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
+  }
 
   return (
     <div className="min-h-screen">

@@ -295,7 +295,7 @@ export default function BookCopiesPage() {
   return (
     <div className="space-y-6 max-w-8xl">
       {/* Top Navigation & Header */}
-      <BackButton />
+      <BackButton to="/admin" />
 
       {/* Book Summary Card */}
       {book ? (
