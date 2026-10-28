@@ -55,22 +55,12 @@ public class BookGraphQLController {
 
 	@QueryMapping
 	public BookResponse bookById(@Argument Long id) {
-		return bookService.findById(id)
-				.map(edition -> {
-					BookResponse response = BookResponse.from(edition);
-					List<BookResponse> recommended = bookService.findRecommendations(id, 5).stream()
-							.map(BookResponse::from)
-							.toList();
-					return response.withRecommendations(recommended);
-				})
-				.orElse(null);
+		return bookService.findResponseById(id).orElse(null);
 	}
 
 	@QueryMapping
 	public List<BookResponse> books(@Argument String search) {
-		return bookService.listAll(search).stream()
-				.map(BookResponse::from)
-				.toList();
+		return bookService.listResponses(search);
 	}
 
 	@QueryMapping
@@ -86,9 +76,9 @@ public class BookGraphQLController {
 		int s = (size != null && size > 0) ? size : 25;
 		Long userId = resolveUserId(context);
 		var result = Boolean.TRUE.equals(orderedOnly)
-				? bookService.listPaginated(search, format, sort, true, userId, p, s)
-				: bookService.listPaginated(search, format, sort, p, s);
-		return PageResponse.from(result, BookResponse::from);
+				? bookService.listPaginatedResponses(search, format, sort, true, userId, p, s)
+				: bookService.listPaginatedResponses(search, format, sort, p, s);
+		return PageResponse.from(result);
 	}
 
 	public PageResponse<BookResponse> booksPage(
@@ -144,9 +134,7 @@ public class BookGraphQLController {
 		if (ids == null || ids.isEmpty()) {
 			return List.of();
 		}
-		return bookService.findAllById(ids).stream()
-				.map(BookResponse::from)
-				.toList();
+		return bookService.findResponsesByIds(ids);
 	}
 
 	@QueryMapping

@@ -3,9 +3,12 @@ package elec5619_lab07_group02.bookStore.dto.response;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import org.hibernate.Hibernate;
 
 import elec5619_lab07_group02.bookStore.model.Author;
 import elec5619_lab07_group02.bookStore.model.BookCopy;
@@ -86,31 +89,17 @@ public record BookResponse(
 	}
 
 	public static BookResponse from(BookEdition edition) {
+		List<CopyGroupResponse> availableCopies = Hibernate.isInitialized(edition.getCopies())
+				? groupAvailableCopies(edition.getCopies())
+				: List.of();
+		return from(edition, availableCopies);
+	}
+
+	public static BookResponse from(BookEdition edition, List<CopyGroupResponse> availableCopies) {
 		String cover = edition.getCoverImage();
 		if (cover != null && cover.startsWith("/api/books/covers/") && !cover.contains("?")) {
 			long version = edition.getCreatedAt() != null ? edition.getCreatedAt().toEpochMilli() : 1L;
 			cover = cover + "?v=" + version;
-		}
-		
-		List<CopyGroupResponse> availableCopies = new ArrayList<>();
-		if (edition.getCopies() != null) {
-			// Group by isNew, buyPrice, rentPrice, and whether it's uploaded by ADMIN
-			Map<String, Long> groupedCopies = edition.getCopies().stream()
-					.filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
-					.collect(Collectors.groupingBy(
-							c -> c.isNew() + "|" + c.getBuyPrice() + "|" + c.getRentPrice() + "|" + 
-								 (c.getUploadedBy() != null && c.getUploadedBy().getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN),
-							Collectors.counting()
-					));
-
-			for (Map.Entry<String, Long> entry : groupedCopies.entrySet()) {
-				String[] parts = entry.getKey().split("\\|");
-				boolean isNew = Boolean.parseBoolean(parts[0]);
-				BigDecimal buyPrice = "null".equals(parts[1]) ? null : new BigDecimal(parts[1]);
-				BigDecimal rentPrice = "null".equals(parts[2]) ? null : new BigDecimal(parts[2]);
-				boolean isPlatform = Boolean.parseBoolean(parts[3]);
-				availableCopies.add(new CopyGroupResponse(isNew, buyPrice, rentPrice, isPlatform, entry.getValue()));
-			}
 		}
 
 		List<String> tags = (edition.getTags() != null)
@@ -132,9 +121,33 @@ public record BookResponse(
 				edition.getCreatedAt(),
 				edition.getPublisher(),
 				edition.getPublishDate(),
-				availableCopies,
+				availableCopies != null ? availableCopies : List.of(),
 				null,
 				null,
 				tags);
+	}
+
+	/** Groups already-loaded copies for callers that still hold entities. */
+	public static List<CopyGroupResponse> groupAvailableCopies(Collection<BookCopy> copies) {
+		if (copies == null || copies.isEmpty()) {
+			return List.of();
+		}
+		record CopyKey(boolean isNew, BigDecimal buyPrice, BigDecimal rentPrice, boolean platformUpload) {
+		}
+		Map<CopyKey, Long> grouped = copies.stream()
+				.filter(c -> c.getStatus() == BookCopy.Status.AVAILABLE)
+				.collect(Collectors.groupingBy(
+						c -> new CopyKey(
+								c.isNew(),
+								c.getBuyPrice(),
+								c.getRentPrice(),
+								c.getUploadedBy() != null
+										&& c.getUploadedBy().getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN),
+						Collectors.counting()));
+
+		List<CopyGroupResponse> groups = new ArrayList<>(grouped.size());
+		grouped.forEach((key, amount) -> groups.add(new CopyGroupResponse(
+				key.isNew(), key.buyPrice(), key.rentPrice(), key.platformUpload(), amount)));
+		return groups;
 	}
 }
