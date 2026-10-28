@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.generator.EventType;
@@ -91,6 +92,7 @@ public class BookEdition {
 	 * Eager because every screen that shows a book shows who wrote it, and a
 	 * lazy collection here would mean a query per row of the catalogue.
 	 */
+	@BatchSize(size = 50)
 	@ManyToMany(fetch = FetchType.EAGER)
 	@JoinTable(
 			name = "book_authors",
@@ -98,12 +100,14 @@ public class BookEdition {
 			inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private Set<Author> authors = new LinkedHashSet<>();
 
+	@BatchSize(size = 50)
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(name = "book_tags", joinColumns = @JoinColumn(name = "edition_id"))
 	@Column(name = "tag", length = 50, nullable = false)
 	@Enumerated(EnumType.STRING)
 	private Set<BookTag> tags = new LinkedHashSet<>();
 
+	@BatchSize(size = 50)
 	@OneToMany(mappedBy = "edition", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
 	private java.util.List<BookCopy> copies = new java.util.ArrayList<>();
 

@@ -65,7 +65,7 @@ class BookGraphQLControllerTest {
 		org.springframework.test.util.ReflectionTestUtils.setField(rec1, "id", 43L);
 
 		when(bookService.findById(42L)).thenReturn(Optional.of(edition));
-		when(bookService.listAll(null)).thenReturn(List.of(edition, rec1));
+		when(bookService.findRecommendations(42L, 5)).thenReturn(List.of(rec1));
 
 		BookResponse response = controller.bookById(42L);
 

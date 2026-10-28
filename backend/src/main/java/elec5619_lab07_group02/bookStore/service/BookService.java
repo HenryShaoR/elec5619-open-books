@@ -69,6 +69,15 @@ public class BookService {
 	}
 
 	@Transactional(readOnly = true)
+	public List<BookEdition> findRecommendations(Long excludeId, int limit) {
+		if (excludeId == null || limit <= 0) {
+			return List.of();
+		}
+		Pageable pageable = PageRequest.of(0, limit, Sort.by(Sort.Direction.DESC, "createdAt"));
+		return editions.findAvailableExcluding(excludeId, pageable);
+	}
+
+	@Transactional(readOnly = true)
 	public Optional<BookEdition> findById(Long id) {
 		return editions.findById(id);
 	}

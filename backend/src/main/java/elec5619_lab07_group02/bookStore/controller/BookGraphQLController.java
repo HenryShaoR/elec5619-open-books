@@ -58,9 +58,7 @@ public class BookGraphQLController {
 		return bookService.findById(id)
 				.map(edition -> {
 					BookResponse response = BookResponse.from(edition);
-					List<BookResponse> recommended = bookService.listAll(null).stream()
-							.filter(e -> !e.getId().equals(id))
-							.limit(5)
+					List<BookResponse> recommended = bookService.findRecommendations(id, 5).stream()
 							.map(BookResponse::from)
 							.toList();
 					return response.withRecommendations(recommended);
