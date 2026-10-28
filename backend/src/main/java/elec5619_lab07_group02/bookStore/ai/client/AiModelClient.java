@@ -1,6 +1,9 @@
-package elec5619_lab07_group02.bookStore.ai;
+package elec5619_lab07_group02.bookStore.ai.client;
 
 import java.util.Optional;
+
+import elec5619_lab07_group02.bookStore.ai.AiRequest;
+import elec5619_lab07_group02.bookStore.ai.AiResponse;
 
 /**
  * Implementor interface in the Bridge Pattern.
@@ -28,4 +31,3 @@ public interface AiModelClient {
 	 */
 	Optional<AiResponse> generate(AiRequest request);
 }
-

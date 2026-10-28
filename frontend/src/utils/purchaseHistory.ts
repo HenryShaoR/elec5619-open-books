@@ -3,6 +3,7 @@ import type { PurchaseHistory } from "../api/purchaseHistory";
 export interface PurchaseHistoryGroup extends PurchaseHistory {
   key: string;
   quantity: number;
+  copyIds: number[];
   borrowingRates: { price: number | null; quantity: number }[];
   unreturnedCopyIds: number[];
   returnedQuantity: number;
@@ -24,11 +25,15 @@ export function groupPurchasedBooks(
 
     if (existing) {
       existing.quantity += 1;
+      if (book.bookCopyId && !existing.copyIds.includes(book.bookCopyId)) {
+        existing.copyIds.push(book.bookCopyId);
+      }
     } else {
       groups.set(key, {
         ...book,
         key,
         quantity: 1,
+        copyIds: book.bookCopyId ? [book.bookCopyId] : [],
         borrowingRates: [],
         unreturnedCopyIds: [],
         returnedQuantity: 0,

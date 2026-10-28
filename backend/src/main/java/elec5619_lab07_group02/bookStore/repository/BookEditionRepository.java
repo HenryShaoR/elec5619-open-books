@@ -36,6 +36,9 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 		return findByIsbn13WithAuthors(target);
 	}
 
+	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors JOIN e.tags t WHERE t IN :tags")
+	java.util.List<BookEdition> findByTagsIn(@Param("tags") java.util.Collection<elec5619_lab07_group02.bookStore.model.BookTag> tags);
+
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)")
 	java.util.List<BookEdition> findAvailable(Sort sort);
 

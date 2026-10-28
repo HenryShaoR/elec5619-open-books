@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import elec5619_lab07_group02.bookStore.ai.feature.BookDescriptionFeature;
+import elec5619_lab07_group02.bookStore.ai.feature.BookTagClassificationFeature;
 import elec5619_lab07_group02.bookStore.model.BookEdition;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
@@ -125,4 +127,3 @@ class BookAiEnrichmentServiceTest {
 		verify(mockDescriptionFeature, never()).execute(any());
 	}
 }
-

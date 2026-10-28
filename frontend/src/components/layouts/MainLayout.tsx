@@ -11,6 +11,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
 import { useAudioPlayer } from "../../hooks/useAudioPlayer";
 import { AudioPlayerPill } from "../AudioPlayerPill";
+import { ChatbotWidget } from "../ChatbotWidget";
 import { Search, ShoppingBag, ScanBarcode } from "lucide-react";
 import { BarcodeScannerModal } from "../common/BarcodeScannerModal";
 
@@ -287,6 +288,7 @@ export default function MainLayout() {
         />
       </div>
       <AudioPlayerPill />
+      <ChatbotWidget />
     </div>
   );
 }
