@@ -47,7 +47,7 @@ class BookGraphQLControllerTest {
 	void booksReturnsBooksFromService() {
 		BookEdition edition = new BookEdition("Clean Code");
 		edition.setPrice(new BigDecimal("35.50"));
-		when(bookService.listAll("Clean")).thenReturn(List.of(edition));
+		when(bookService.listResponses("Clean")).thenReturn(List.of(BookResponse.from(edition)));
 
 		List<BookResponse> responses = controller.books("Clean");
 
@@ -64,8 +64,9 @@ class BookGraphQLControllerTest {
 		BookEdition rec1 = new BookEdition("Clean Architecture");
 		org.springframework.test.util.ReflectionTestUtils.setField(rec1, "id", 43L);
 
-		when(bookService.findById(42L)).thenReturn(Optional.of(edition));
-		when(bookService.listAll(null)).thenReturn(List.of(edition, rec1));
+		BookResponse responseWithRecommendations = BookResponse.from(edition)
+				.withRecommendations(List.of(BookResponse.from(rec1)));
+		when(bookService.findResponseById(42L)).thenReturn(Optional.of(responseWithRecommendations));
 
 		BookResponse response = controller.bookById(42L);
 
@@ -79,7 +80,7 @@ class BookGraphQLControllerTest {
 
 	@Test
 	void bookByIdReturnsNullWhenAbsent() {
-		when(bookService.findById(999L)).thenReturn(Optional.empty());
+		when(bookService.findResponseById(999L)).thenReturn(Optional.empty());
 
 		BookResponse response = controller.bookById(999L);
 
@@ -93,7 +94,8 @@ class BookGraphQLControllerTest {
 		BookEdition b2 = new BookEdition("Book 2");
 		org.springframework.test.util.ReflectionTestUtils.setField(b2, "id", 2L);
 
-		when(bookService.findAllById(List.of(1L, 2L))).thenReturn(List.of(b1, b2));
+		when(bookService.findResponsesByIds(List.of(1L, 2L)))
+				.thenReturn(List.of(BookResponse.from(b1), BookResponse.from(b2)));
 
 		List<BookResponse> responses = controller.booksByIds(List.of(1L, 2L));
 
@@ -112,8 +114,8 @@ class BookGraphQLControllerTest {
 	void booksPageReturnsPaginatedBooksFromService() {
 		BookEdition edition = new BookEdition("Clean Code");
 		edition.setPrice(new BigDecimal("35.50"));
-		when(bookService.listPaginated(eq("Clean"), eq("paper"), eq("price-low"), eq(0), eq(25)))
-				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+		when(bookService.listPaginatedResponses(eq("Clean"), eq("paper"), eq("price-low"), eq(0), eq(25)))
+				.thenReturn(new PageImpl<>(List.of(BookResponse.from(edition)), PageRequest.of(0, 25), 1));
 
 		PageResponse<BookResponse> response = controller.booksPage("Clean", "paper", "price-low", 0, 25);
 
@@ -129,8 +131,8 @@ class BookGraphQLControllerTest {
 		BookEdition edition = new BookEdition("Atomic Habits");
 		edition.setBookType("AUDIOBOOK");
 		edition.setPrice(new BigDecimal("29.99"));
-		when(bookService.listPaginated(eq(null), eq("audiobook"), eq("newest"), eq(0), eq(25)))
-				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+		when(bookService.listPaginatedResponses(eq(null), eq("audiobook"), eq("newest"), eq(0), eq(25)))
+				.thenReturn(new PageImpl<>(List.of(BookResponse.from(edition)), PageRequest.of(0, 25), 1));
 
 		PageResponse<BookResponse> response = controller.booksPage(null, "audiobook", "newest", 0, 25);
 
@@ -193,8 +195,8 @@ class BookGraphQLControllerTest {
 	void booksPageWithOrderedOnlyDelegatesWithUserId() {
 		BookEdition edition = new BookEdition("Clean Code");
 		edition.setPrice(new BigDecimal("35.50"));
-		when(bookService.listPaginated("Clean", "all", "newest", true, 99L, 0, 25))
-				.thenReturn(new PageImpl<>(List.of(edition), PageRequest.of(0, 25), 1));
+		when(bookService.listPaginatedResponses("Clean", "all", "newest", true, 99L, 0, 25))
+				.thenReturn(new PageImpl<>(List.of(BookResponse.from(edition)), PageRequest.of(0, 25), 1));
 
 		GraphQLContext context = GraphQLContext.of(Map.of("userId", 99L));
 		PageResponse<BookResponse> response = controller.booksPage("Clean", "all", "newest", true, 0, 25, context);

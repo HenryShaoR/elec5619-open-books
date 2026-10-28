@@ -42,6 +42,9 @@ public interface BookEditionRepository extends JpaRepository<BookEdition, Long> 
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE (e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)")
 	java.util.List<BookEdition> findAvailable(Sort sort);
 
+	@Query("SELECT e FROM BookEdition e WHERE e.id <> :id AND ((e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE))")
+	java.util.List<BookEdition> findAvailableExcluding(@Param("id") Long id, Pageable pageable);
+
 	@Query("SELECT DISTINCT e FROM BookEdition e LEFT JOIN FETCH e.authors WHERE ((e.bookType IN ('EBOOK', 'AUDIOBOOK') AND e.url IS NOT NULL) OR EXISTS (SELECT 1 FROM BookCopy c WHERE c.edition = e AND c.status = elec5619_lab07_group02.bookStore.model.BookCopy.Status.AVAILABLE)) AND (:search IS NULL OR :search = '' OR LOWER(e.title) LIKE LOWER(CONCAT('%', :search, '%')) OR e.isbn13 LIKE CONCAT('%', :search, '%') OR EXISTS (SELECT 1 FROM e.authors a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
 	java.util.List<BookEdition> searchAvailable(@Param("search") String search, Sort sort);
 

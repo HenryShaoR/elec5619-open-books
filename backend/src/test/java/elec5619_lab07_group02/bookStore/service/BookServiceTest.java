@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 
 import elec5619_lab07_group02.bookStore.model.BookEdition;
+import elec5619_lab07_group02.bookStore.repository.BookCopyRepository;
 import elec5619_lab07_group02.bookStore.repository.BookEditionRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,11 +26,14 @@ class BookServiceTest {
 	@Mock
 	private BookEditionRepository editions;
 
+	@Mock
+	private BookCopyRepository copies;
+
 	private BookService bookService;
 
 	@BeforeEach
 	void setUp() {
-		bookService = new BookService(editions);
+		bookService = new BookService(editions, copies);
 	}
 
 	@Test
