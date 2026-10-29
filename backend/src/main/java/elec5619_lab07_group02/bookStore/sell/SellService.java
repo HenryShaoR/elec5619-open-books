@@ -36,7 +36,7 @@ public class SellService {
 
 	@Transactional(readOnly = true)
 	public BookCandidateDto lookup(Long sellerId, String rawIsbn) {
-		loginService.requireAccount(sellerId);
+		requireSeller(sellerId);
 		String isbn = normalizeIsbn(rawIsbn);
 		requirePhysical(isbn);
 		return findCandidate(isbn);
@@ -63,13 +63,13 @@ public class SellService {
 
 	@Transactional(readOnly = true)
 	public List<SellListingResponse> mine(Long sellerId) {
-		loginService.requireAccount(sellerId);
+		requireSeller(sellerId);
 		return listings.findMine(sellerId).stream().map(SellListingResponse::from).toList();
 	}
 
 	@Transactional
 	public void withdraw(Long sellerId, Long listingId) {
-		loginService.requireAccount(sellerId);
+		requireSeller(sellerId);
 		BookCopy copy = listings.lockById(listingId).orElseThrow(SellException::listingNotFound);
 		if (!copy.getUploadedBy().getId().equals(sellerId)) {
 			throw SellException.notOwner();
@@ -78,6 +78,14 @@ public class SellService {
 			throw SellException.listingUnavailable();
 		}
 		copy.setStatus(BookCopy.Status.REMOVED);
+	}
+
+	private User requireSeller(Long sellerId) {
+		User seller = loginService.requireAccount(sellerId);
+		if (seller != null && seller.getRole() == User.Role.ADMIN) {
+			throw SellException.adminCannotSell();
+		}
+		return seller;
 	}
 
 	private BookCandidateDto findCandidate(String isbn) {

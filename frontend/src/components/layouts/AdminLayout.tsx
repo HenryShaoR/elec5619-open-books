@@ -1,11 +1,14 @@
 import { Link, Navigate, Outlet, useNavigate } from "react-router-dom";
 import { Logo } from "../Logo";
+import { Loading } from "../Loading";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function AdminLayout() {
-  const { user, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
 
+  if (loading && !user)
+    return <Loading fullPage message="Loading admin console…" />;
   if (!user) return <Navigate to="/signin" replace />;
   if (user.role !== "ADMIN") return <Navigate to="/" replace />;
 
@@ -22,14 +25,7 @@ export default function AdminLayout() {
 
           <div className="flex items-center gap-4 text-sm">
             <Link
-              to="/"
-              className="text-openbook-700 hover:text-openbook-900 font-medium transition-colors"
-            >
-              Back to Store
-            </Link>
-            <span className="h-4 w-px bg-openbook-line" />
-            <Link
-              to="/profile"
+              to="/admin/profile"
               className="text-openbook-700 hover:text-openbook-900 font-medium transition-colors"
             >
               Personal Info

@@ -348,4 +348,17 @@ class CheckoutServiceTest {
 
         verify(orders, never()).saveAndFlush(any());
     }
+
+    @Test
+    void adminCannotPurchaseOrBorrowBooks() {
+        ReflectionTestUtils.setField(buyer, "role", User.Role.ADMIN);
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(100L, true, 1, "buy", new BigDecimal("20.00"))
+        )), "admin-checkout-key"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("Administrators cannot purchase or borrow books");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
 }

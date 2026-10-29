@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { BookOpen, Search, Tag, ScanBarcode } from "lucide-react";
 import { BarcodeScannerModal } from "../components/common/BarcodeScannerModal";
 import { ApiError } from "../api/auth";
@@ -44,7 +44,7 @@ export default function SellPage() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!accountId) return;
+    if (!accountId || user?.role === "ADMIN") return;
     let active = true;
     fetchMyListings()
       .then((data) => {
@@ -60,7 +60,7 @@ export default function SellPage() {
     return () => {
       active = false;
     };
-  }, [accountId]);
+  }, [accountId, user?.role]);
 
   async function handleLookup(event?: FormEvent, targetIsbn?: string) {
     if (event) event.preventDefault();
@@ -135,6 +135,10 @@ export default function SellPage() {
         </div>
       </main>
     );
+  }
+
+  if (user.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
   }
 
   return (

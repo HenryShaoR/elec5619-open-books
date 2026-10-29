@@ -57,6 +57,17 @@ public class CheckoutService {
         this.live = live;
     }
 
+    @Transactional(readOnly = true)
+    public void requireBuyerAllowed(Long buyerId) {
+        User buyer = users.findById(buyerId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (buyer.getStatus() != User.Status.ACTIVE) throw new IllegalArgumentException("User is not active");
+        if (buyer.getRole() == User.Role.ADMIN) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Administrators cannot purchase or borrow books");
+        }
+    }
+
     /** Commit inventory and monetary snapshots before making any external call. */
     @Transactional
     public UUID reserve(Long buyerId, CheckoutRequest request, String key) {
@@ -68,6 +79,11 @@ public class CheckoutService {
         // Serialize requests from this buyer, including concurrent requests with different keys.
         User buyer = users.findByIdForUpdate(buyerId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (buyer.getStatus() != User.Status.ACTIVE) throw new IllegalArgumentException("User is not active");
+        if (buyer.getRole() == User.Role.ADMIN) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Administrators cannot purchase or borrow books");
+        }
         UUID existing = paymentRepository.existing(buyerId, key, hash);
         if (existing != null) return existing;
 

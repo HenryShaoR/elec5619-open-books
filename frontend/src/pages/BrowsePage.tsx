@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import {
   BookCard,
   AddToCartBtn,
@@ -8,6 +8,7 @@ import {
 import { Loading } from "../components/Loading";
 import { Pagination } from "../components/Pagination";
 import { fetchBooksPage, type BookResponse } from "../api/books";
+import { useAuth } from "../hooks/useAuth";
 import type { SortKey } from "../types/book";
 import { getBookPriceInfo } from "../utils/pricing.ts";
 import { BookFormats, type FormatFilterKey } from "../models/BookFormat.ts";
@@ -16,6 +17,7 @@ import { SORT_OPTIONS } from "../data/sortOptions.ts";
 import DropDownList from "../components/DropDownList.tsx";
 
 export default function BrowsePage() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const requestedFormat = searchParams.get("format");
@@ -43,6 +45,7 @@ export default function BrowsePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (user?.role === "ADMIN") return;
     let active = true;
 
     fetchBooksPage({
@@ -74,7 +77,7 @@ export default function BrowsePage() {
     return () => {
       active = false;
     };
-  }, [query, format, sort, parsedPage]);
+  }, [user?.role, query, format, sort, parsedPage]);
 
   const handlePageChange = (newPage: number) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -101,6 +104,10 @@ export default function BrowsePage() {
     nextParams.delete("page");
     setSearchParams(nextParams);
   };
+
+  if (user?.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
+  }
 
   return (
     <main className="mx-auto max-w-[1800px] px-6 py-8 sm:px-10 lg:px-16">

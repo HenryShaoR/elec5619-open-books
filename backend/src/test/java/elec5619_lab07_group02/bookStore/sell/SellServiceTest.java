@@ -142,6 +142,22 @@ class SellServiceTest {
 		assertThat(copy.getStatus()).isEqualTo(BookCopy.Status.REMOVED);
 	}
 
+	@Test
+	void adminCannotSellOrLookupBooks() {
+		User admin = admin();
+		when(loginService.requireAccount(9L)).thenReturn(admin);
+
+		assertThatThrownBy(() -> service.lookup(9L, "9780441172719"))
+				.isInstanceOf(SellException.class)
+				.hasMessageContaining("Administrators cannot sell books");
+		assertThatThrownBy(() -> service.mine(9L))
+				.isInstanceOf(SellException.class)
+				.hasMessageContaining("Administrators cannot sell books");
+		assertThatThrownBy(() -> service.withdraw(9L, 21L))
+				.isInstanceOf(SellException.class)
+				.hasMessageContaining("Administrators cannot sell books");
+	}
+
 	private static BookEdition edition() {
 		BookEdition edition = new BookEdition("Dune");
 		ReflectionTestUtils.setField(edition, "id", 3L);

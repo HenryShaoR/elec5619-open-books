@@ -37,4 +37,8 @@ public class SellException extends RuntimeException {
 	public static SellException notOwner() {
 		return new SellException(HttpStatus.FORBIDDEN, "You can only change your own listings.");
 	}
+
+	public static SellException adminCannotSell() {
+		return new SellException(HttpStatus.FORBIDDEN, "Administrators cannot sell books.");
+	}
 }

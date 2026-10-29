@@ -20,7 +20,10 @@ public class SellerConnectService {
     public record Status(boolean enabled, boolean connected, boolean ready) {}
     public record Onboarding(String url) {}
     public Status status(long userId) {
-        accounts.requireAccount(userId);
+        var user = accounts.requireAccount(userId);
+        if (user != null && user.getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN) {
+            throw SellException.adminCannotSell();
+        }
         if (!stripe.enabled()) return new Status(false, false, false);
         var account = records.account(userId);
         if (account.isEmpty() || account.get().accountId() == null) return new Status(true, false, false);
@@ -32,6 +35,9 @@ public class SellerConnectService {
     }
     public Onboarding onboarding(long userId) {
         var user = accounts.requireAccount(userId);
+        if (user != null && user.getRole() == elec5619_lab07_group02.bookStore.model.User.Role.ADMIN) {
+            throw SellException.adminCannotSell();
+        }
         stripe.requireTestMode();
         // Persist the request identity before any provider call; retries reuse it.
         var account = records.prepareAccount(userId);

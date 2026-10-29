@@ -233,7 +233,7 @@ export default function EbookReaderPage() {
 
   // Load Book metadata
   useEffect(() => {
-    if (!id || isNaN(editionId)) return;
+    if (!id || isNaN(editionId) || user?.role === "ADMIN") return;
     let active = true;
     fetchBookById(id)
       .then((data) => {
@@ -243,11 +243,11 @@ export default function EbookReaderPage() {
     return () => {
       active = false;
     };
-  }, [id, editionId]);
+  }, [id, editionId, user?.role]);
 
   // Initialize and load EPUB
   useEffect(() => {
-    if (!user || isNaN(editionId)) return;
+    if (!user || user.role === "ADMIN" || isNaN(editionId)) return;
 
     let active = true;
     let bookInstance: Book | null = null;
@@ -451,6 +451,9 @@ export default function EbookReaderPage() {
 
   if (!user) {
     return <Navigate to="/signin" state={{ from: location }} replace />;
+  }
+  if (user.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
   }
 
   const currentStyle = THEME_STYLES[theme];

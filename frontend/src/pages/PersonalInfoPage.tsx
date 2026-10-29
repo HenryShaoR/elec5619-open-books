@@ -285,7 +285,7 @@ export default function PersonalInfoPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-8 sm:px-10">
       <div className="mb-8 border-b border-openbook-line/80 pb-6">
-        <BackButton />
+        <BackButton to={user.role === "ADMIN" ? "/admin" : undefined} />
         <div className="mt-4">
           <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight text-openbook-900 sm:text-4xl">
             Personal Information
