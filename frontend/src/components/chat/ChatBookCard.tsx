@@ -15,7 +15,7 @@ export function ChatBookCard({ book, onNavigate }: ChatBookCardProps) {
     <Link
       to={`/gallery/view/${book.id}`}
       onClick={onNavigate}
-      className="group flex gap-3 rounded-xl border border-openbook-line bg-white p-2.5 transition-all hover:border-openbook-500 hover:bg-white hover:shadow-md"
+      className="group flex min-w-0 max-w-full gap-3 overflow-hidden rounded-xl border border-openbook-line bg-white p-2.5 transition-all hover:border-openbook-500 hover:bg-white hover:shadow-md"
     >
       <div className="h-16 w-12 shrink-0 overflow-hidden rounded-md bg-paper-200 shadow-xs">
         {book.coverImage ? (

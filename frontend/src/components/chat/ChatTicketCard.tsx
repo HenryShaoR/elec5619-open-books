@@ -227,10 +227,10 @@ export function ChatTicketCard({
   }
 
   return (
-    <div className="rounded-xl border border-openbook-line bg-white p-3.5 shadow-xs transition hover:border-openbook-400">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-xl border border-openbook-line bg-white p-3.5 shadow-xs transition hover:border-openbook-400 break-words">
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-openbook-line/60 pb-2.5">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="eyebrow flex items-center gap-1.5 text-[10px]">
             <TicketIcon className="h-3 w-3 text-openbook-600" />
             {ticketLabels[ticketType] || ticketType}
@@ -292,8 +292,8 @@ export function ChatTicketCard({
 
       {/* Form Fields: Editable for NEW, DRAFT, and OPEN states */}
       {state !== "CLOSED" ? (
-        <div className="mt-2.5 space-y-2 text-xs">
-          <label className="block">
+        <div className="mt-2.5 min-w-0 max-w-full space-y-2 text-xs">
+          <label className="block min-w-0">
             <span className="font-semibold text-openbook-800">Subject</span>
             <input
               type="text"
@@ -304,11 +304,11 @@ export function ChatTicketCard({
               }}
               maxLength={200}
               disabled={busy}
-              className="mt-1 w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+              className="mt-1 box-border w-full max-w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
             />
           </label>
 
-          <label className="block">
+          <label className="block min-w-0">
             <span className="font-semibold text-openbook-800">
               Description (optional)
             </span>
@@ -321,7 +321,7 @@ export function ChatTicketCard({
               maxLength={5000}
               disabled={busy}
               placeholder="Provide details about your request..."
-              className="mt-1 min-h-[56px] w-full rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50"
+              className="mt-1 box-border min-h-[56px] w-full max-w-full resize-y rounded-lg border border-openbook-line bg-paper-100/70 px-2.5 py-1.5 text-xs text-openbook-950 focus:border-openbook-600 focus:outline-none disabled:opacity-50 break-words [overflow-wrap:anywhere]"
             />
           </label>
 
@@ -478,16 +478,16 @@ export function ChatTicketCard({
         </div>
       ) : (
         /* Read-Only Mode for CLOSED State */
-        <div className="mt-2.5 space-y-2 text-xs">
+        <div className="mt-2.5 min-w-0 max-w-full space-y-2 text-xs">
           {description && (
-            <p className="whitespace-pre-wrap text-openbook-700 leading-relaxed">
+            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-openbook-700 leading-relaxed">
               {description}
             </p>
           )}
 
-          <div className="rounded-lg bg-paper-100 p-2.5 text-[11px] space-y-1">
+          <div className="rounded-lg bg-paper-100 p-2.5 text-[11px] space-y-1 min-w-0 max-w-full">
             {savedTicket?.resolution && (
-              <p className="font-semibold text-openbook-900">
+              <p className="font-semibold text-openbook-900 break-words [overflow-wrap:anywhere]">
                 Decision: {savedTicket.resolution}
               </p>
             )}
@@ -510,7 +510,7 @@ export function ChatTicketCard({
               </p>
             )}
             {savedTicket?.adminNote && (
-              <div className="mt-1 border-t border-openbook-line/60 pt-1 text-openbook-700">
+              <div className="mt-1 border-t border-openbook-line/60 pt-1 text-openbook-700 break-words [overflow-wrap:anywhere]">
                 <span className="font-semibold text-openbook-900">
                   Admin note:{" "}
                 </span>

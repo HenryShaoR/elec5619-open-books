@@ -68,7 +68,7 @@ export function ChatOrderCard({
           onSelect(order.orderId);
         }
       }}
-      className={`group relative flex flex-col gap-2 rounded-xl border border-openbook-line bg-white p-3 shadow-2xs transition-all ${
+      className={`group relative flex min-w-0 max-w-full flex-col gap-2 overflow-hidden rounded-xl border border-openbook-line bg-white p-3 shadow-2xs transition-all ${
         disabled
           ? "cursor-not-allowed opacity-60"
           : "cursor-pointer hover:border-openbook-500 hover:shadow-xs active:scale-[0.99]"
