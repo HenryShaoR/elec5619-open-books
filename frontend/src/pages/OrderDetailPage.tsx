@@ -175,6 +175,9 @@ export default function OrderDetailPage() {
   });
   const money = (cents: number) => currencyFormatter.format(cents / 100);
   const groupedBooks = payment ? groupPurchasedBooks(payment.books ?? []) : [];
+  const hasPhysicalBooks = groupedBooks.some(
+    (book) => book.bookCopyId != null && !BookFormats.isDigital(book.bookType),
+  );
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-10 sm:px-10">
@@ -205,7 +208,9 @@ export default function OrderDetailPage() {
       {payment && (
         <p className="mt-3 text-sm text-openbook-600" role="status">
           {paid
-            ? "Thank you. Your order has been paid."
+            ? hasPhysicalBooks
+              ? "Thank you. Your order has been paid. Physical books are available for in-store Click & Collect."
+              : "Thank you. Your order has been paid."
             : expired
               ? "This order has been cancelled and reserved copies have been released."
               : reviewing
@@ -325,12 +330,14 @@ export default function OrderDetailPage() {
                     {money(payment.subtotalCents)}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Shipping</span>
-                  <span className="tabular-nums font-medium text-openbook-900">
-                    {money(payment.shippingCents)}
-                  </span>
-                </div>
+                {hasPhysicalBooks && (
+                  <div className="flex justify-between">
+                    <span>Click & Collect</span>
+                    <span className="tabular-nums font-medium text-openbook-900">
+                      Free
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Tax</span>
                   <span className="tabular-nums font-medium text-openbook-900">

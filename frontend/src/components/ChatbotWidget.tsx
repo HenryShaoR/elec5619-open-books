@@ -8,8 +8,6 @@ import {
   Sparkles,
   RotateCcw,
   Loader2,
-  Bot,
-  User,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import type { Ticket } from "../api/tickets";

@@ -312,7 +312,6 @@ public class PaymentService {
                 url,
                 a.currency(),
                 a.subtotal(),
-                a.shipping(),
                 a.tax(),
                 a.amount(),
                 a.expiresAt(),

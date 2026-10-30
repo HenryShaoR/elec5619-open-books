@@ -160,10 +160,8 @@ public class CheckoutService {
         }
 
         BigDecimal subtotal = physicalSubtotal.add(digitalSubtotal);
-        BigDecimal shipping = physicalSubtotal.signum() > 0 && physicalSubtotal.compareTo(new BigDecimal("50.00")) < 0
-                ? new BigDecimal("4.99") : BigDecimal.ZERO;
         BigDecimal tax = subtotal.multiply(new BigDecimal("0.08")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal total = subtotal.add(shipping).add(tax).setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal total = subtotal.add(tax).setScale(2, RoundingMode.UNNECESSARY);
         if (total.compareTo(new BigDecimal("0.50")) < 0 || total.compareTo(new BigDecimal("999999.99")) > 0) {
             throw new IllegalArgumentException("Order total must be between AUD 0.50 and 999,999.99");
         }
@@ -193,7 +191,7 @@ public class CheckoutService {
             orderDigitalItems.saveAll(digitalLines);
         }
 
-        return paymentRepository.create(order.getId(), key, hash, cents(subtotal), cents(shipping), cents(tax), live, frontendBase);
+        return paymentRepository.create(order.getId(), key, hash, cents(subtotal), cents(tax), live, frontendBase);
     }
 
     private static long cents(BigDecimal amount) { return amount.movePointRight(2).longValueExact(); }

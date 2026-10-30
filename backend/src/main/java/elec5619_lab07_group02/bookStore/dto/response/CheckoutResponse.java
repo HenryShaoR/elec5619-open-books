@@ -6,5 +6,5 @@ import java.util.List;
 
 public record CheckoutResponse(Long orderId, BigDecimal totalAmount, String orderStatus,
         String paymentStatus, String checkoutUrl, String currency, long subtotalCents,
-        long shippingCents, long taxCents, long totalCents, Instant expiresAt,
+        long taxCents, long totalCents, Instant expiresAt,
         List<PurchaseHistoryResponse> books) {}

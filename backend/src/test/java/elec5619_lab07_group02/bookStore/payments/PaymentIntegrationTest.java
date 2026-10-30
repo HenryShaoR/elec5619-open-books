@@ -118,7 +118,7 @@ class PaymentIntegrationTest {
         assertThat(checkout.reserve(1L, cart("20"), "request-456")).isEqualTo(id);
         assertThat(checkout.reserve(1L, cart("20.00"), "request-123")).isEqualTo(id);
         assertThat(count("orders")).isEqualTo(1);
-        assertThat(paymentRepository.get(id).amount()).isEqualTo(2659);
+        assertThat(paymentRepository.get(id).amount()).isEqualTo(2160);
         assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
         assertThatThrownBy(() -> checkout.reserve(1L, cart("0.01"), "request-123"))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
@@ -343,7 +343,7 @@ class PaymentIntegrationTest {
         UUID id = reserve();
         Orders pending = order(id);
         assertThat(pending.getPaymentStatus()).isEqualTo(Orders.PaymentStatus.CREATING);
-        assertThat(pending.getAmount()).isEqualTo(2659);
+        assertThat(pending.getAmount()).isEqualTo(2160);
         assertThat(pending.getCurrency()).isEqualTo("aud");
         assertThat(pending.getCreatedAt()).isNotNull();
         assertThat(pending.getPaidAt()).isNull();

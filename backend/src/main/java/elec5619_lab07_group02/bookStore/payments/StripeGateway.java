@@ -66,7 +66,6 @@ public class StripeGateway {
                 .setSuccessUrl(a.successUrl()).setCancelUrl(a.cancelUrl())
                 .setExpiresAt(a.expiresAt().getEpochSecond())
                 .addLineItem(line("Books (purchase / borrowing)", a.subtotal(), a.currency()));
-        if (a.shipping() > 0) params.addLineItem(line("Shipping", a.shipping(), a.currency()));
         if (a.tax() > 0) params.addLineItem(line("Tax (8%)", a.tax(), a.currency()));
         return map(client.v1().checkout().sessions().create(params.build(), options(a.key())));
     }
