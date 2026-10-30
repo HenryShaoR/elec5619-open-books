@@ -62,3 +62,4 @@ class DisplayOrderCardsToolTest {
 		assertThat(call.parameters()).isEqualTo(List.of(order1, order2));
 	}
 }
+

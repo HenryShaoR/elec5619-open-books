@@ -64,7 +64,8 @@ public class ProposeTicketTool extends AiTool<ProposeTicketInput, ProposeTicketR
 	public String getDescription() {
 		return "Validates and proposes a customer support ticket (RETURN, REFUND, or GENERAL) and renders an interactive "
 				+ "proposal card in the user's chat window with Save Draft and Submit buttons. "
-				+ "For RETURN or REFUND tickets, requires orderId and bookCopyId (which users find on their Order Detail page). "
+				+ "For RETURN tickets, orderId and bookCopyId can be obtained by calling list_unreturned_books. "
+				+ "For REFUND tickets, orderId and bookCopyId can be obtained using list_user_orders / display_order_cards and get_order_books. "
 				+ "For REFUND tickets, expectedAmount is optional (user can enter it on the card). "
 				+ "Pre-owned book selling requests cannot be raised here; direct users to /sell.";
 	}
@@ -164,7 +165,7 @@ public class ProposeTicketTool extends AiTool<ProposeTicketInput, ProposeTicketR
 		Long bookCopyId = input.bookCopyId();
 		if (orderId == null || orderId <= 0 || bookCopyId == null || bookCopyId <= 0) {
 			return ProposeTicketResult.invalid("Both Order ID and Copy ID are required to raise a " + ticketType
-					+ " ticket. Please ask the user to provide both numbers, which are listed on their Order Detail page.");
+					+ " ticket. For returns, list_unreturned_books can resolve the IDs. For refunds, list_user_orders and get_order_books can resolve the IDs.");
 		}
 
 		TicketDataRepository.Item item;
@@ -172,7 +173,7 @@ public class ProposeTicketTool extends AiTool<ProposeTicketInput, ProposeTicketR
 			item = dataRepository.item(orderId, bookCopyId, false);
 		} catch (Exception e) {
 			return ProposeTicketResult.invalid("Could not find order #" + orderId + " with copy #" + bookCopyId
-					+ " in your purchase history. Please check the Order ID and Copy ID on your Order Detail page.");
+					+ " in your purchase history. Please verify the IDs via list_unreturned_books (for returns) or get_order_books (for refunds).");
 		}
 
 		if (item.ownerId() != userId) {

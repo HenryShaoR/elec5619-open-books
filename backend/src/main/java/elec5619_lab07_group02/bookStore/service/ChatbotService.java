@@ -16,9 +16,13 @@ import elec5619_lab07_group02.bookStore.ai.feature.ChatbotFeature;
 import elec5619_lab07_group02.bookStore.ai.feature.ChatbotInput;
 import elec5619_lab07_group02.bookStore.ai.feature.ChatbotOutput;
 import elec5619_lab07_group02.bookStore.ai.tool.DisplayBookCardsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.DisplayOrderCardsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.FindBooksByTagsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.GetOrderBooksTool;
+import elec5619_lab07_group02.bookStore.ai.tool.ListUnreturnedBooksTool;
+import elec5619_lab07_group02.bookStore.ai.tool.ListUserOrdersTool;
 import elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool;
 import elec5619_lab07_group02.bookStore.dto.request.ChatMessageDto;
 import elec5619_lab07_group02.bookStore.dto.request.ChatRequest;
@@ -45,6 +49,10 @@ public class ChatbotService {
 			ProposeTicketTool proposeTicketTool,
 			FindUserTicketsTool findUserTicketsTool,
 			DisplayTicketCardsTool displayTicketCardsTool,
+			ListUnreturnedBooksTool listUnreturnedBooksTool,
+			ListUserOrdersTool listUserOrdersTool,
+			DisplayOrderCardsTool displayOrderCardsTool,
+			GetOrderBooksTool getOrderBooksTool,
 			@Value("${app.ai.features.chatbot-provider:gemini}") String chatbotProvider) {
 		this(new ChatbotFeature(
 				resolver.resolve(chatbotProvider),
@@ -52,7 +60,11 @@ public class ChatbotService {
 				displayCardsTool,
 				proposeTicketTool,
 				findUserTicketsTool,
-				displayTicketCardsTool));
+				displayTicketCardsTool,
+				listUnreturnedBooksTool,
+				listUserOrdersTool,
+				displayOrderCardsTool,
+				getOrderBooksTool));
 	}
 
 	public ChatbotService(ChatbotFeature chatbotFeature) {

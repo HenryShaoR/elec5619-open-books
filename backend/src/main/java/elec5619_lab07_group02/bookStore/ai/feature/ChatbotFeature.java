@@ -11,9 +11,13 @@ import elec5619_lab07_group02.bookStore.ai.AiResponse;
 import elec5619_lab07_group02.bookStore.ai.client.AiModelClient;
 import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 import elec5619_lab07_group02.bookStore.ai.tool.DisplayBookCardsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.DisplayOrderCardsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.FindBooksByTagsTool;
 import elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool;
+import elec5619_lab07_group02.bookStore.ai.tool.GetOrderBooksTool;
+import elec5619_lab07_group02.bookStore.ai.tool.ListUnreturnedBooksTool;
+import elec5619_lab07_group02.bookStore.ai.tool.ListUserOrdersTool;
 import elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool;
 import elec5619_lab07_group02.bookStore.model.BookTag;
 
@@ -40,11 +44,19 @@ public class ChatbotFeature extends AiFeature<ChatbotInput, ChatbotOutput> {
 
 			2. Raising Support Tickets (RETURN, REFUND, GENERAL):
 			   - Users can raise a Return ticket (for borrowed physical books), a Refund ticket (for purchased physical books), or a General inquiry ticket.
-			   - For RETURN and REFUND tickets, you need both an Order ID and a Book Copy ID. If the user has not provided them, kindly ask for both and inform the user that they can find both numbers on their Order Detail page (/order-detail?order_id=...).
-			   - For REFUND tickets, users can optionally specify an expected refund amount, or leave it blank to fill it in directly on the card.
-			   - Once you have the necessary information, call propose_ticket with a concise subject and detailed description. The system will validate eligibility (checking ownership, borrow vs. buy mode, paid status, remaining refundable balance, and duplicate active tickets) and display an interactive card in the chat where the user can save a draft or submit the ticket.
-			   - If propose_ticket returns valid=false, explain the reason clearly to the user and suggest next steps.
-			   - Pre-owned book selling requests (SELL tickets) cannot be raised here. If a user asks to sell a book, politely direct them to the 'Sell a book' page at /sell.
+			   - When a user mentions returning a borrowed book:
+			     * ALWAYS call list_unreturned_books first to see what unreturned book(s) the user has.
+			     * From the result, obtain the exact orderId and bookCopyId for the book the user wants to return.
+			     * Then call propose_ticket with type="RETURN", orderId, bookCopyId, and an appropriate subject/description.
+			   - When a user mentions refunding a purchased book:
+			     * If the user provides an Order ID (e.g., "Order #8" or "8"), call get_order_books with that orderId to inspect the books in that order and identify the specific bookCopyId.
+			     * If the user does not know their Order ID or asks what orders they have, call list_user_orders and ALWAYS call display_order_cards with the retrieved order IDs so interactive order cards appear in their chat window for them to click.
+			     * Once you have the orderId and bookCopyId, call propose_ticket with type="REFUND", orderId, bookCopyId, an optional expectedAmount if provided by the user, and subject/description.
+			     * Note: Digital books (eBooks and audiobooks) cannot be returned or refunded.
+			   - For general inquiry tickets, call propose_ticket with type="GENERAL", subject, and description.
+			   - Once you call propose_ticket, the system validates eligibility and renders an interactive proposal card where the user can save a draft or submit the ticket.
+			   - If propose_ticket returns valid=false, explain the reason clearly to the user.
+			   - Pre-owned book selling requests (SELL tickets) cannot be raised here; politely direct users to /sell.
 
 			3. Following Up on Tickets (RETURN, REFUND, SELL, GENERAL):
 			   - When a user asks about their tickets (e.g. checking status, following up on a refund/return, checking a ticket ID, or asking what tickets they have), call find_user_tickets with any filters provided (ticketId, type, state).
@@ -79,15 +91,21 @@ public class ChatbotFeature extends AiFeature<ChatbotInput, ChatbotOutput> {
 			DisplayBookCardsTool displayCardsTool,
 			ProposeTicketTool proposeTicketTool,
 			FindUserTicketsTool findUserTicketsTool,
-			DisplayTicketCardsTool displayTicketCardsTool) {
-		this(modelClient, List.of(findBooksTool, displayCardsTool, proposeTicketTool, findUserTicketsTool, displayTicketCardsTool));
-	}
-
-	public ChatbotFeature(
-			AiModelClient modelClient,
-			FindBooksByTagsTool findBooksTool,
-			DisplayBookCardsTool displayCardsTool) {
-		this(modelClient, List.of(findBooksTool, displayCardsTool));
+			DisplayTicketCardsTool displayTicketCardsTool,
+			ListUnreturnedBooksTool listUnreturnedBooksTool,
+			ListUserOrdersTool listUserOrdersTool,
+			DisplayOrderCardsTool displayOrderCardsTool,
+			GetOrderBooksTool getOrderBooksTool) {
+		this(modelClient, List.of(
+				findBooksTool,
+				displayCardsTool,
+				proposeTicketTool,
+				findUserTicketsTool,
+				displayTicketCardsTool,
+				listUnreturnedBooksTool,
+				listUserOrdersTool,
+				displayOrderCardsTool,
+				getOrderBooksTool));
 	}
 
 	@Override
