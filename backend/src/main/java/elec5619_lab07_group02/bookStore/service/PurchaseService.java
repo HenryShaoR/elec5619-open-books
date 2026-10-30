@@ -60,6 +60,51 @@ public class PurchaseService {
         return userBorrowedBookRepository.findUnreturnedBooksByUserId(buyerId);
     }
 
+    @Transactional(readOnly = true)
+    public List<elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto> getOrderBooksForUser(Long buyerId, Long orderId) {
+        if (buyerId == null || orderId == null || ordersRepository == null) {
+            return List.of();
+        }
+
+        var orderOpt = ordersRepository.findById(orderId);
+        if (orderOpt.isEmpty() || !orderOpt.get().getUser().getId().equals(buyerId)) {
+            return List.of();
+        }
+
+        Orders order = orderOpt.get();
+        List<elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto> items = new ArrayList<>();
+
+        if (orderBooksRepository != null) {
+            for (OrderBooks ob : orderBooksRepository.findByOrder_Id(order.getId())) {
+                var edition = ob.getBookCopy().getEdition();
+                items.add(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                        ob.getBookCopy().getId(),
+                        edition.getTitle(),
+                        edition.getIsbn13() != null ? edition.getIsbn13() : "",
+                        edition.getBookType() != null ? edition.getBookType() : "PHYSICAL",
+                        ob.getTransactionMode(),
+                        ob.getActualPrice(),
+                        ob.getReturnTime() != null));
+            }
+        }
+
+        if (orderDigitalItemRepository != null) {
+            for (OrderDigitalItem odi : orderDigitalItemRepository.findByOrderId(order.getId())) {
+                var edition = odi.getEdition();
+                items.add(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                        null,
+                        edition.getTitle(),
+                        edition.getIsbn13() != null ? edition.getIsbn13() : "",
+                        odi.getFormat() != null ? odi.getFormat() : edition.getBookType(),
+                        "buy",
+                        odi.getActualPrice(),
+                        false));
+            }
+        }
+
+        return items;
+    }
+
     public List<OrderBooks> getPurchaseHistory(Long buyerId) {
         return orderBooksRepository.findByOrder_User_IdOrderByOrder_CreatedTimeDesc(buyerId);
     }
