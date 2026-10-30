@@ -28,6 +28,14 @@ export interface TicketProposal {
   expectedAmount?: number | null;
 }
 
+export interface OrderSummary {
+  orderId: number;
+  createdAt: string;
+  orderStatus: string;
+  totalAmount: number;
+  itemCount: number;
+}
+
 export interface AiFunctionCall {
   name: string;
   parameters: unknown;

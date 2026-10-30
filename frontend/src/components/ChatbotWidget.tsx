@@ -17,9 +17,11 @@ import {
   type AiFunctionCall,
   type BookToolResult,
   type TicketProposal,
+  type OrderSummary,
 } from "../api/chat";
 import { ChatBookCard } from "./chat/ChatBookCard";
 import { ChatTicketCard } from "./chat/ChatTicketCard";
+import { ChatOrderCard } from "./chat/ChatOrderCard";
 
 interface DisplayTurn {
   id: string;
@@ -63,9 +65,8 @@ export function ChatbotWidget() {
     setInput("");
   };
 
-  const handleSend = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = input.trim();
+  const sendUserMessage = async (messageText: string) => {
+    const trimmed = messageText.trim();
     if (!trimmed || isLoading) return;
 
     const userTurn: DisplayTurn = {
@@ -115,6 +116,11 @@ export function ChatbotWidget() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await sendUserMessage(input);
   };
 
   return (
@@ -268,6 +274,35 @@ export function ChatbotWidget() {
                                   <ChatTicketCard
                                     key={ticket.id}
                                     initialTicket={ticket}
+                                    onNavigate={() => setIsOpen(false)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // 4. Display Order Cards
+                        if (call.name === "display_order_cards") {
+                          const orders = (call.parameters ||
+                            []) as OrderSummary[];
+                          if (!Array.isArray(orders) || orders.length === 0)
+                            return null;
+
+                          return (
+                            <div key={idx} className="space-y-2">
+                              <span className="text-[11px] font-semibold text-openbook-700 tracking-wider uppercase">
+                                Your Orders ({orders.length})
+                              </span>
+                              <div className="space-y-2">
+                                {orders.map((order) => (
+                                  <ChatOrderCard
+                                    key={order.orderId}
+                                    order={order}
+                                    disabled={isLoading}
+                                    onSelect={(orderId) =>
+                                      sendUserMessage(`Order #${orderId}`)
+                                    }
                                     onNavigate={() => setIsOpen(false)}
                                   />
                                 ))}
