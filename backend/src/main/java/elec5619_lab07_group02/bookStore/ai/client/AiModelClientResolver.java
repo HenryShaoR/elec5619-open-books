@@ -13,10 +13,15 @@ public class AiModelClientResolver {
 
 	private final GeminiModelClient geminiClient;
 	private final ChatGptModelClient chatGptClient;
+	private final OpenRouterModelClient openRouterClient;
 
-	public AiModelClientResolver(GeminiModelClient geminiClient, ChatGptModelClient chatGptClient) {
+	public AiModelClientResolver(
+			GeminiModelClient geminiClient,
+			ChatGptModelClient chatGptClient,
+			OpenRouterModelClient openRouterClient) {
 		this.geminiClient = geminiClient;
 		this.chatGptClient = chatGptClient;
+		this.openRouterClient = openRouterClient;
 	}
 
 	public AiModelClient resolve(String provider) {
@@ -26,6 +31,8 @@ public class AiModelClientResolver {
 		switch (provider.trim().toLowerCase()) {
 			case "chatgpt":
 				return chatGptClient;
+			case "openrouter":
+				return openRouterClient;
 			case "gemini":
 			default:
 				return geminiClient;
