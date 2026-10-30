@@ -14,8 +14,10 @@ import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
 import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 
 import java.util.ArrayList;
+import elec5619_lab07_group02.bookStore.ai.tool.dto.UnreturnedBookDto;
 import elec5619_lab07_group02.bookStore.model.OrderDigitalItem;
 import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
+import elec5619_lab07_group02.bookStore.repository.UserBorrowedBookRepository;
 
 @Service
 public class PurchaseService {
@@ -23,21 +25,39 @@ public class PurchaseService {
     private final OrderBooksRepository orderBooksRepository;
     private final OrdersRepository ordersRepository;
     private final OrderDigitalItemRepository orderDigitalItemRepository;
+    private final UserBorrowedBookRepository userBorrowedBookRepository;
 
     public PurchaseService(
             OrderBooksRepository orderBooksRepository,
             OrdersRepository ordersRepository) {
-        this(orderBooksRepository, ordersRepository, null);
+        this(orderBooksRepository, ordersRepository, null, null);
+    }
+
+    public PurchaseService(
+            OrderBooksRepository orderBooksRepository,
+            OrdersRepository ordersRepository,
+            OrderDigitalItemRepository orderDigitalItemRepository) {
+        this(orderBooksRepository, ordersRepository, orderDigitalItemRepository, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public PurchaseService(
             OrderBooksRepository orderBooksRepository,
             OrdersRepository ordersRepository,
-            OrderDigitalItemRepository orderDigitalItemRepository) {
+            OrderDigitalItemRepository orderDigitalItemRepository,
+            UserBorrowedBookRepository userBorrowedBookRepository) {
         this.orderBooksRepository = orderBooksRepository;
         this.ordersRepository = ordersRepository;
         this.orderDigitalItemRepository = orderDigitalItemRepository;
+        this.userBorrowedBookRepository = userBorrowedBookRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UnreturnedBookDto> getUnreturnedBooks(Long buyerId) {
+        if (buyerId == null || userBorrowedBookRepository == null) {
+            return List.of();
+        }
+        return userBorrowedBookRepository.findUnreturnedBooksByUserId(buyerId);
     }
 
     public List<OrderBooks> getPurchaseHistory(Long buyerId) {
