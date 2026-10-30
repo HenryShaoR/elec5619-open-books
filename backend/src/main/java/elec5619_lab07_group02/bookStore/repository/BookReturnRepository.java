@@ -62,6 +62,7 @@ public class BookReturnRepository {
         jdbc.update("UPDATE order_books SET return_time = ? WHERE order_id = ? AND book_id = ?",
                 Timestamp.from(r.returnedAt()), r.orderId(), r.bookCopyId());
         jdbc.update("UPDATE book_copies SET status = 'AVAILABLE' WHERE copy_id = ?", r.bookCopyId());
+        jdbc.update("DELETE FROM user_borrowed_books WHERE order_id = ? AND book_copy_id = ?", r.orderId(), r.bookCopyId());
     }
 
     public List<ReturnRefund> claimRefunds() {

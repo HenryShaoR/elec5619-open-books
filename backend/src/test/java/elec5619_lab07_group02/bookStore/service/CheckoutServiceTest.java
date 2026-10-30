@@ -37,6 +37,8 @@ import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
 import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
 import elec5619_lab07_group02.bookStore.repository.UserDigitalLicenseRepository;
+import elec5619_lab07_group02.bookStore.model.UserBorrowedBook;
+import elec5619_lab07_group02.bookStore.repository.UserBorrowedBookRepository;
 import elec5619_lab07_group02.bookStore.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,8 +52,10 @@ class CheckoutServiceTest {
     @Mock private BookEditionRepository editions;
     @Mock private OrderDigitalItemRepository orderDigitalItems;
     @Mock private UserDigitalLicenseRepository userDigitalLicenses;
+    @Mock private UserBorrowedBookRepository userBorrowedBooks;
     @Captor private ArgumentCaptor<List<OrderBooks>> savedBooks;
     @Captor private ArgumentCaptor<List<OrderDigitalItem>> savedDigitalItems;
+    @Captor private ArgumentCaptor<UserBorrowedBook> savedBorrow;
 
     private CheckoutService service;
     private User buyer;
@@ -61,7 +65,7 @@ class CheckoutServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CheckoutService(copies, orders, books, users, paymentRepository, editions, orderDigitalItems, userDigitalLicenses, "http://localhost:5173", false);
+        service = new CheckoutService(copies, orders, books, users, paymentRepository, editions, orderDigitalItems, userDigitalLicenses, userBorrowedBooks, "http://localhost:5173", false);
         buyer = new User("reader@example.com", "hash", "salt", "reader");
         edition = new BookEdition("Dune");
         ReflectionTestUtils.setField(edition, "id", 100L);
@@ -360,5 +364,48 @@ class CheckoutServiceTest {
                 .hasMessageContaining("Administrators cannot purchase or borrow books");
 
         verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotBorrowMoreThanOneBookInSameCheckout() {
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(100L, true, 2, "borrow", new BigDecimal("20.00"))
+        )), "multi-borrow-key"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("You can only borrow one book at a time");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotBorrowWhenUserAlreadyHasUnreturnedBorrowedBook() {
+        when(userBorrowedBooks.existsByUserId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(100L, true, 1, "borrow", new BigDecimal("20.00"))
+        )), "existing-borrow-key"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("You already have an unreturned borrowed book");
+
+        verify(orders, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void successfulBorrowSavesUserBorrowedBook() {
+        when(orders.saveAndFlush(any(Orders.class))).thenAnswer(invocation -> {
+            Orders order = invocation.getArgument(0);
+            ReflectionTestUtils.setField(order, "id", 70L);
+            return order;
+        });
+
+        service.reserve(1L, new CheckoutRequest(List.of(
+                new CheckoutRequest.CheckoutItem(100L, true, 1, "borrow", new BigDecimal("20.00"))
+        )), "single-borrow-key");
+
+        verify(userBorrowedBooks).save(savedBorrow.capture());
+        UserBorrowedBook record = savedBorrow.getValue();
+        assertThat(record.getUserId()).isEqualTo(1L);
+        assertThat(record.getOrderId()).isEqualTo(70L);
+        assertThat(record.getBookCopyId()).isEqualTo(10L);
     }
 }
