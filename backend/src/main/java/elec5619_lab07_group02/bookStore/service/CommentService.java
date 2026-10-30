@@ -22,13 +22,6 @@ public class CommentService {
     private final UserRepository userRepository;
     private final UserBookshelfRepository userBookshelfRepository;
 
-    public CommentService(
-            CommentRepository commentRepository,
-            BookEditionRepository bookEditionRepository,
-            UserRepository userRepository) {
-        this(commentRepository, bookEditionRepository, userRepository, null);
-    }
-
     @org.springframework.beans.factory.annotation.Autowired
     public CommentService(
             CommentRepository commentRepository,

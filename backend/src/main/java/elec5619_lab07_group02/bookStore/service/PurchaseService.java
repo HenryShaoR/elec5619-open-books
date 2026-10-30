@@ -27,19 +27,6 @@ public class PurchaseService {
     private final OrderDigitalItemRepository orderDigitalItemRepository;
     private final UserBorrowedBookRepository userBorrowedBookRepository;
 
-    public PurchaseService(
-            OrderBooksRepository orderBooksRepository,
-            OrdersRepository ordersRepository) {
-        this(orderBooksRepository, ordersRepository, null, null);
-    }
-
-    public PurchaseService(
-            OrderBooksRepository orderBooksRepository,
-            OrdersRepository ordersRepository,
-            OrderDigitalItemRepository orderDigitalItemRepository) {
-        this(orderBooksRepository, ordersRepository, orderDigitalItemRepository, null);
-    }
-
     @org.springframework.beans.factory.annotation.Autowired
     public PurchaseService(
             OrderBooksRepository orderBooksRepository,

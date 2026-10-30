@@ -21,13 +21,17 @@ import elec5619_lab07_group02.bookStore.model.OrderBooks;
 import elec5619_lab07_group02.bookStore.model.Orders;
 import elec5619_lab07_group02.bookStore.model.User;
 import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
+import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
 import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
+import elec5619_lab07_group02.bookStore.repository.UserBorrowedBookRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PurchaseServiceTest {
 
     @Mock private OrderBooksRepository books;
     @Mock private OrdersRepository orders;
+    @Mock private OrderDigitalItemRepository digitalRepo;
+    @Mock private UserBorrowedBookRepository borrowedBooks;
 
     @Test
     void historyUsesOrderMetadataAndPaidPriceWhileKeepingExistingResponseFields() {
@@ -44,7 +48,7 @@ class PurchaseServiceTest {
         when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
         when(books.findByOrder_Id(50L)).thenReturn(List.of(item));
 
-        var service = new PurchaseService(books, orders);
+        var service = new PurchaseService(books, orders, digitalRepo, borrowedBooks);
         var history = service.getPurchaseOrders(1L);
 
         assertThat(history).hasSize(1);
@@ -78,7 +82,7 @@ class PurchaseServiceTest {
     void missingOrderDoesNotReadBookLines() {
         when(orders.findById(999L)).thenReturn(Optional.empty());
 
-        assertThat(new PurchaseService(books, orders).findOrderById(999L)).isEmpty();
+        assertThat(new PurchaseService(books, orders, digitalRepo, borrowedBooks).findOrderById(999L)).isEmpty();
 
         verifyNoInteractions(books);
     }
@@ -99,14 +103,11 @@ class PurchaseServiceTest {
         elec5619_lab07_group02.bookStore.model.OrderDigitalItem digitalItem =
                 new elec5619_lab07_group02.bookStore.model.OrderDigitalItem(order, ebook, new BigDecimal("12.99"), "EBOOK");
 
-        elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository digitalRepo =
-                org.mockito.Mockito.mock(elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository.class);
-
         when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
         when(books.findByOrder_Id(75L)).thenReturn(List.of());
         when(digitalRepo.findByOrderId(75L)).thenReturn(List.of(digitalItem));
 
-        var service = new PurchaseService(books, orders, digitalRepo);
+        var service = new PurchaseService(books, orders, digitalRepo, borrowedBooks);
         var history = service.getPurchaseOrders(1L);
 
         assertThat(history).hasSize(1);
@@ -138,14 +139,11 @@ class PurchaseServiceTest {
         elec5619_lab07_group02.bookStore.model.OrderDigitalItem digitalItem =
                 new elec5619_lab07_group02.bookStore.model.OrderDigitalItem(order, audiobook, new BigDecimal("24.99"), "AUDIOBOOK");
 
-        elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository digitalRepo =
-                org.mockito.Mockito.mock(elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository.class);
-
         when(orders.findByUserIdOrderByCreatedTimeDesc(1L)).thenReturn(List.of(order));
         when(books.findByOrder_Id(76L)).thenReturn(List.of());
         when(digitalRepo.findByOrderId(76L)).thenReturn(List.of(digitalItem));
 
-        var service = new PurchaseService(books, orders, digitalRepo);
+        var service = new PurchaseService(books, orders, digitalRepo, borrowedBooks);
         var history = service.getPurchaseOrders(1L);
 
         assertThat(history).hasSize(1);

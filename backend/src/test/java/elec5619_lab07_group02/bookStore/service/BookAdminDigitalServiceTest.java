@@ -43,12 +43,14 @@ class BookAdminDigitalServiceTest {
     @Mock S3StorageService storage;
     @Mock UserRepository users;
     @Mock BookFormatService formats;
+    @Mock elec5619_lab07_group02.bookStore.ai.BookAiEnrichmentService aiEnrichmentService;
+    @Mock BookCoverStorageService coverStorageService;
 
     private BookAdminService service;
 
     @BeforeEach
     void setUp() {
-        service = new BookAdminService(editions, copies, authors, provider, storage, users, formats);
+        service = new BookAdminService(editions, copies, authors, provider, storage, users, formats, aiEnrichmentService, coverStorageService);
     }
 
     private static DigitalBookUploadRequest metadata() {

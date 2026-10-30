@@ -61,20 +61,6 @@ public class CheckoutService {
         this.live = live;
     }
 
-    public CheckoutService(
-            BookCopyRepository copies,
-            OrdersRepository orders,
-            OrderBooksRepository books,
-            UserRepository users,
-            PaymentRepository paymentRepository,
-            BookEditionRepository editions,
-            OrderDigitalItemRepository orderDigitalItems,
-            UserDigitalLicenseRepository userDigitalLicenses,
-            String frontendBase,
-            boolean live) {
-        this(copies, orders, books, users, paymentRepository, editions, orderDigitalItems, userDigitalLicenses, null, frontendBase, live);
-    }
-
     @Transactional(readOnly = true)
     public void requireBuyerAllowed(Long buyerId) {
         User buyer = users.findById(buyerId).orElseThrow(() -> new IllegalArgumentException("User not found"));

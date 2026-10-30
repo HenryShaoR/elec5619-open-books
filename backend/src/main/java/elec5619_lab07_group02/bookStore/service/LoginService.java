@@ -52,18 +52,6 @@ public class LoginService {
 	private final TotpService totpService;
 	private final ExpiringStore expiringStore;
 
-	public LoginService(UserRepository users, PasswordHasher passwordHasher) {
-		this(users, passwordHasher, null, null, null);
-	}
-
-	public LoginService(
-			UserRepository users,
-			PasswordHasher passwordHasher,
-			UserTotpRepository userTotps,
-			TotpService totpService) {
-		this(users, passwordHasher, userTotps, totpService, null);
-	}
-
 	@Autowired
 	public LoginService(
 			UserRepository users,
