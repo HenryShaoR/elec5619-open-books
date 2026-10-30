@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -30,6 +31,7 @@ public class CheckoutService {
     private final BookEditionRepository editions;
     private final OrderDigitalItemRepository orderDigitalItems;
     private final UserDigitalLicenseRepository userDigitalLicenses;
+    private final UserBorrowedBookRepository userBorrowedBooks;
     private final String frontendBase;
     private final boolean live;
 
@@ -43,6 +45,7 @@ public class CheckoutService {
             BookEditionRepository editions,
             OrderDigitalItemRepository orderDigitalItems,
             UserDigitalLicenseRepository userDigitalLicenses,
+            UserBorrowedBookRepository userBorrowedBooks,
             @Value("${app.frontend-base-url:http://localhost:5173}") String frontendBase,
             @Value("${app.stripe.livemode:false}") boolean live) {
         this.copies = copies;
@@ -53,6 +56,7 @@ public class CheckoutService {
         this.editions = editions;
         this.orderDigitalItems = orderDigitalItems;
         this.userDigitalLicenses = userDigitalLicenses;
+        this.userBorrowedBooks = userBorrowedBooks;
         this.frontendBase = frontendBase;
         this.live = live;
     }
@@ -86,6 +90,11 @@ public class CheckoutService {
         }
         UUID existing = paymentRepository.existing(buyerId, key, hash);
         if (existing != null) return existing;
+
+        boolean hasBorrowItem = request.items().stream().anyMatch(i -> "borrow".equals(i.mode()));
+        if (hasBorrowItem && userBorrowedBooks != null && userBorrowedBooks.existsByUserId(buyerId)) {
+            throw new IllegalArgumentException("You already have an unreturned borrowed book. Please return it before borrowing another book.");
+        }
 
         List<Long> allEditionIds = request.items().stream()
                 .map(CheckoutRequest.CheckoutItem::editionId).distinct().sorted().toList();
@@ -173,7 +182,12 @@ public class CheckoutService {
             for (int i = 0; i < selected.size(); i++) {
                 var line = new OrderBooks(order, selected.get(i), prices.get(i));
                 line.setTransactionMode(modes.get(i));
-                if ("borrow".equals(modes.get(i))) line.setBorrowRentPrice(selected.get(i).getRentPrice());
+                if ("borrow".equals(modes.get(i))) {
+                    line.setBorrowRentPrice(selected.get(i).getRentPrice());
+                    if (userBorrowedBooks != null) {
+                        userBorrowedBooks.save(new UserBorrowedBook(buyerId, order.getId(), selected.get(i).getId(), Instant.now()));
+                    }
+                }
                 lines.add(line);
                 selected.get(i).setStatus("borrow".equals(modes.get(i)) ? BookCopy.Status.RENTED : BookCopy.Status.SOLD);
             }
@@ -200,6 +214,7 @@ public class CheckoutService {
         if (request == null || request.items() == null || request.items().isEmpty() || request.items().size() > 100)
             throw new IllegalArgumentException("Cart must contain 1–100 lines");
         int count = 0;
+        int borrowCount = 0;
         for (var item : request.items()) {
             if (item == null || item.editionId() == null || item.editionId() <= 0 || item.quantity() < 1 || item.quantity() > 100
                     || !("buy".equals(item.mode()) || "borrow".equals(item.mode())) || item.unitPrice() == null
@@ -207,6 +222,12 @@ public class CheckoutService {
                     || item.unitPrice().stripTrailingZeros().scale() > 2)
                 throw new IllegalArgumentException("Invalid checkout item");
             count += item.quantity();
+            if ("borrow".equals(item.mode())) {
+                borrowCount += item.quantity();
+            }
+        }
+        if (borrowCount > 1) {
+            throw new IllegalArgumentException("You can only borrow one book at a time");
         }
         if (count > 100) throw new IllegalArgumentException("A checkout supports at most 100 copies");
     }

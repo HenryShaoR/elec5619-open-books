@@ -10,13 +10,15 @@ class AiModelClientResolverTest {
 
 	private GeminiModelClient geminiClient;
 	private ChatGptModelClient chatGptClient;
+	private OpenRouterModelClient openRouterClient;
 	private AiModelClientResolver resolver;
 
 	@BeforeEach
 	void setUp() {
 		geminiClient = mock(GeminiModelClient.class);
 		chatGptClient = mock(ChatGptModelClient.class);
-		resolver = new AiModelClientResolver(geminiClient, chatGptClient);
+		openRouterClient = mock(OpenRouterModelClient.class);
+		resolver = new AiModelClientResolver(geminiClient, chatGptClient, openRouterClient);
 	}
 
 	@Test
@@ -36,6 +38,13 @@ class AiModelClientResolverTest {
 		assertThat(resolver.resolve("chatgpt")).isSameAs(chatGptClient);
 		assertThat(resolver.resolve("CHATGPT")).isSameAs(chatGptClient);
 		assertThat(resolver.resolve(" ChatGPT ")).isSameAs(chatGptClient);
+	}
+
+	@Test
+	void resolvesOpenRouterCaseInsensitively() {
+		assertThat(resolver.resolve("openrouter")).isSameAs(openRouterClient);
+		assertThat(resolver.resolve("OPENROUTER")).isSameAs(openRouterClient);
+		assertThat(resolver.resolve(" OpenRouter ")).isSameAs(openRouterClient);
 	}
 
 	@Test

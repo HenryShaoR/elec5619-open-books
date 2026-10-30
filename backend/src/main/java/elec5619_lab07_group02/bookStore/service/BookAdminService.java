@@ -77,17 +77,6 @@ public class BookAdminService {
 		this.coverStorageService = coverStorageService;
 	}
 
-	public BookAdminService(
-			BookEditionRepository editions,
-			BookCopyService bookCopyService,
-			AuthorService authorService,
-			BookProviderClient bookProviderClient,
-			S3StorageService s3StorageService,
-			UserRepository users,
-			BookFormatService formats) {
-		this(editions, bookCopyService, authorService, bookProviderClient, s3StorageService, users, formats, null, null);
-	}
-
 	@Transactional(readOnly = true)
 	public String classifyIsbn(String rawIsbn) {
 		String isbn = BookProviderClient.cleanIsbn(rawIsbn);

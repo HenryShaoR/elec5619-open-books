@@ -34,7 +34,7 @@ class ChatbotFeatureTest {
 		mockFindBooksTool = mock(FindBooksByTagsTool.class);
 		mockDisplayCardsTool = mock(DisplayBookCardsTool.class);
 
-		feature = new ChatbotFeature(mockModelClient, mockFindBooksTool, mockDisplayCardsTool);
+		feature = new ChatbotFeature(mockModelClient, List.of(mockFindBooksTool, mockDisplayCardsTool));
 	}
 
 	@Test
@@ -94,7 +94,7 @@ class ChatbotFeatureTest {
 	}
 
 	@Test
-	void passesUserIdAndAllFiveToolsToAiRequest() {
+	void passesUserIdAndAllNineToolsToAiRequest() {
 		when(mockModelClient.isAvailable()).thenReturn(true);
 		when(mockModelClient.generate(any(AiRequest.class)))
 				.thenReturn(Optional.of(new AiResponse("Ok", "model", List.of())));
@@ -105,6 +105,14 @@ class ChatbotFeatureTest {
 				mock(elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool.class);
 		elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool mockDisplayTicketsTool =
 				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.ListUnreturnedBooksTool mockListUnreturnedTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ListUnreturnedBooksTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.ListUserOrdersTool mockListOrdersTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ListUserOrdersTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.DisplayOrderCardsTool mockDisplayOrdersTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayOrderCardsTool.class);
+		elec5619_lab07_group02.bookStore.ai.tool.GetOrderBooksTool mockGetOrderBooksTool =
+				mock(elec5619_lab07_group02.bookStore.ai.tool.GetOrderBooksTool.class);
 
 		ChatbotFeature fullFeature = new ChatbotFeature(
 				mockModelClient,
@@ -112,7 +120,11 @@ class ChatbotFeatureTest {
 				mockDisplayCardsTool,
 				mockProposeTool,
 				mockFindTicketsTool,
-				mockDisplayTicketsTool);
+				mockDisplayTicketsTool,
+				mockListUnreturnedTool,
+				mockListOrdersTool,
+				mockDisplayOrdersTool,
+				mockGetOrderBooksTool);
 
 		ChatbotInput input = new ChatbotInput(100L, List.of(AiMessage.user("Help with ticket")));
 		fullFeature.execute(input);
@@ -122,9 +134,11 @@ class ChatbotFeatureTest {
 
 		AiRequest request = captor.getValue();
 		assertThat(request.userId()).isEqualTo(100L);
-		assertThat(request.tools()).hasSize(5);
-		assertThat(request.systemInstruction()).contains("Raising Support Tickets");
-		assertThat(request.systemInstruction()).contains("Following Up on Tickets");
+		assertThat(request.tools()).hasSize(9);
+		assertThat(request.systemInstruction()).contains("list_unreturned_books");
+		assertThat(request.systemInstruction()).contains("list_user_orders");
+		assertThat(request.systemInstruction()).contains("display_order_cards");
+		assertThat(request.systemInstruction()).contains("get_order_books");
 	}
 }
 

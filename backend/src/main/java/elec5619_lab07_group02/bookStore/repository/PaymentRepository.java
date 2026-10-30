@@ -270,6 +270,7 @@ public class PaymentRepository {
             """, a.orderId());
         jdbc.update("UPDATE orders SET order_status = 'CANCELLED' WHERE order_id = ? AND order_status = 'PENDING'", a.orderId());
         jdbc.update("UPDATE user_digital_licenses SET status = 'REVOKED' WHERE order_id = ?", a.orderId());
+        jdbc.update("DELETE FROM user_borrowed_books WHERE order_id = ?", a.orderId());
         state(a.id(), "EXPIRED");
     }
 

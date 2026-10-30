@@ -14,8 +14,10 @@ import elec5619_lab07_group02.bookStore.repository.OrdersRepository;
 import elec5619_lab07_group02.bookStore.repository.OrderBooksRepository;
 
 import java.util.ArrayList;
+import elec5619_lab07_group02.bookStore.ai.tool.dto.UnreturnedBookDto;
 import elec5619_lab07_group02.bookStore.model.OrderDigitalItem;
 import elec5619_lab07_group02.bookStore.repository.OrderDigitalItemRepository;
+import elec5619_lab07_group02.bookStore.repository.UserBorrowedBookRepository;
 
 @Service
 public class PurchaseService {
@@ -23,21 +25,71 @@ public class PurchaseService {
     private final OrderBooksRepository orderBooksRepository;
     private final OrdersRepository ordersRepository;
     private final OrderDigitalItemRepository orderDigitalItemRepository;
-
-    public PurchaseService(
-            OrderBooksRepository orderBooksRepository,
-            OrdersRepository ordersRepository) {
-        this(orderBooksRepository, ordersRepository, null);
-    }
+    private final UserBorrowedBookRepository userBorrowedBookRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PurchaseService(
             OrderBooksRepository orderBooksRepository,
             OrdersRepository ordersRepository,
-            OrderDigitalItemRepository orderDigitalItemRepository) {
+            OrderDigitalItemRepository orderDigitalItemRepository,
+            UserBorrowedBookRepository userBorrowedBookRepository) {
         this.orderBooksRepository = orderBooksRepository;
         this.ordersRepository = ordersRepository;
         this.orderDigitalItemRepository = orderDigitalItemRepository;
+        this.userBorrowedBookRepository = userBorrowedBookRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UnreturnedBookDto> getUnreturnedBooks(Long buyerId) {
+        if (buyerId == null || userBorrowedBookRepository == null) {
+            return List.of();
+        }
+        return userBorrowedBookRepository.findUnreturnedBooksByUserId(buyerId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto> getOrderBooksForUser(Long buyerId, Long orderId) {
+        if (buyerId == null || orderId == null || ordersRepository == null) {
+            return List.of();
+        }
+
+        var orderOpt = ordersRepository.findById(orderId);
+        if (orderOpt.isEmpty() || !orderOpt.get().getUser().getId().equals(buyerId)) {
+            return List.of();
+        }
+
+        Orders order = orderOpt.get();
+        List<elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto> items = new ArrayList<>();
+
+        if (orderBooksRepository != null) {
+            for (OrderBooks ob : orderBooksRepository.findByOrder_Id(order.getId())) {
+                var edition = ob.getBookCopy().getEdition();
+                items.add(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                        ob.getBookCopy().getId(),
+                        edition.getTitle(),
+                        edition.getIsbn13() != null ? edition.getIsbn13() : "",
+                        edition.getBookType() != null ? edition.getBookType() : "PHYSICAL",
+                        ob.getTransactionMode(),
+                        ob.getActualPrice(),
+                        ob.getReturnTime() != null));
+            }
+        }
+
+        if (orderDigitalItemRepository != null) {
+            for (OrderDigitalItem odi : orderDigitalItemRepository.findByOrderId(order.getId())) {
+                var edition = odi.getEdition();
+                items.add(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                        null,
+                        edition.getTitle(),
+                        edition.getIsbn13() != null ? edition.getIsbn13() : "",
+                        odi.getFormat() != null ? odi.getFormat() : edition.getBookType(),
+                        "buy",
+                        odi.getActualPrice(),
+                        false));
+            }
+        }
+
+        return items;
     }
 
     public List<OrderBooks> getPurchaseHistory(Long buyerId) {

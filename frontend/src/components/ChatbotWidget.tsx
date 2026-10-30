@@ -17,9 +17,11 @@ import {
   type AiFunctionCall,
   type BookToolResult,
   type TicketProposal,
+  type OrderSummary,
 } from "../api/chat";
 import { ChatBookCard } from "./chat/ChatBookCard";
 import { ChatTicketCard } from "./chat/ChatTicketCard";
+import { ChatOrderCard } from "./chat/ChatOrderCard";
 
 interface DisplayTurn {
   id: string;
@@ -63,9 +65,8 @@ export function ChatbotWidget() {
     setInput("");
   };
 
-  const handleSend = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = input.trim();
+  const sendUserMessage = async (messageText: string) => {
+    const trimmed = messageText.trim();
     if (!trimmed || isLoading) return;
 
     const userTurn: DisplayTurn = {
@@ -115,6 +116,11 @@ export function ChatbotWidget() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await sendUserMessage(input);
   };
 
   return (
@@ -175,24 +181,24 @@ export function ChatbotWidget() {
           </div>
 
           {/* Messages Body */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-4 text-sm">
             {turns.map((turn) => (
               <div
                 key={turn.id}
-                className={`flex gap-2.5 ${
+                className={`flex min-w-0 max-w-full gap-2.5 ${
                   turn.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
                 <div
-                  className={`space-y-2.5 ${
+                  className={`space-y-2.5 min-w-0 ${
                     turn.role === "user"
-                      ? "max-w-[85%] rounded-2xl rounded-tr-xs bg-openbook-700 px-4 py-2.5 text-white shadow-xs"
-                      : "px-2"
+                      ? "max-w-[85%] rounded-2xl rounded-tr-xs bg-openbook-700 px-4 py-2.5 text-white shadow-xs break-words"
+                      : "w-full max-w-full px-1"
                   }`}
                 >
                   {turn.content && (
                     turn.role === "user" ? (
-                      <p className="whitespace-pre-wrap leading-relaxed">
+                      <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
                         {turn.content}
                       </p>
                     ) : (
@@ -206,7 +212,7 @@ export function ChatbotWidget() {
 
                   {/* Render Book & Ticket Cards if present */}
                   {turn.functionCalls && turn.functionCalls.length > 0 && (
-                    <div className="mt-2 space-y-3 border-t border-openbook-line/60 pt-2">
+                    <div className="mt-2 min-w-0 max-w-full space-y-3 border-t border-openbook-line/60 pt-2">
                       {turn.functionCalls.map((call, idx) => {
                         // 1. Book Cards
                         if (call.name === "display_book_cards") {
@@ -216,7 +222,7 @@ export function ChatbotWidget() {
                             return null;
 
                           return (
-                            <div key={idx} className="space-y-2">
+                            <div key={idx} className="min-w-0 max-w-full space-y-2">
                               <span className="text-[11px] font-semibold text-openbook-700 tracking-wider uppercase">
                                 Recommended Books ({books.length})
                               </span>
@@ -239,7 +245,7 @@ export function ChatbotWidget() {
                           if (!proposal) return null;
 
                           return (
-                            <div key={idx} className="space-y-1.5">
+                            <div key={idx} className="min-w-0 max-w-full space-y-1.5">
                               <span className="text-[11px] font-semibold text-openbook-700 tracking-wider uppercase">
                                 Ticket Request Preview
                               </span>
@@ -259,15 +265,44 @@ export function ChatbotWidget() {
                             return null;
 
                           return (
-                            <div key={idx} className="space-y-2">
+                            <div key={idx} className="min-w-0 max-w-full space-y-2">
                               <span className="text-[11px] font-semibold text-openbook-700 tracking-wider uppercase">
                                 Your Tickets ({tickets.length})
                               </span>
-                              <div className="space-y-2.5">
+                              <div className="min-w-0 max-w-full space-y-2.5">
                                 {tickets.map((ticket) => (
                                   <ChatTicketCard
                                     key={ticket.id}
                                     initialTicket={ticket}
+                                    onNavigate={() => setIsOpen(false)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // 4. Display Order Cards
+                        if (call.name === "display_order_cards") {
+                          const orders = (call.parameters ||
+                            []) as OrderSummary[];
+                          if (!Array.isArray(orders) || orders.length === 0)
+                            return null;
+
+                          return (
+                            <div key={idx} className="min-w-0 max-w-full space-y-2">
+                              <span className="text-[11px] font-semibold text-openbook-700 tracking-wider uppercase">
+                                Your Orders ({orders.length})
+                              </span>
+                              <div className="min-w-0 max-w-full space-y-2">
+                                {orders.map((order) => (
+                                  <ChatOrderCard
+                                    key={order.orderId}
+                                    order={order}
+                                    disabled={isLoading}
+                                    onSelect={(orderId) =>
+                                      sendUserMessage(`Order #${orderId}`)
+                                    }
                                     onNavigate={() => setIsOpen(false)}
                                   />
                                 ))}

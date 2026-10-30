@@ -39,10 +39,6 @@ public class BookGraphQLController {
 	private final CommentService commentService;
 	private final UserBookshelfRepository userBookshelfRepository;
 
-	public BookGraphQLController(BookService bookService, CommentService commentService) {
-		this(bookService, commentService, null);
-	}
-
 	@org.springframework.beans.factory.annotation.Autowired
 	public BookGraphQLController(
 			BookService bookService,
