@@ -26,15 +26,13 @@ import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
  * Concrete adapter for Google Gemini models.
  *
  * <p>Translates abstract {@link AiTool} definitions into {@link com.google.genai.types.Tool}
- * and executes incoming Gemini {@link FunctionCall} invocations against the registered tools,
+ * and executes incoming Gemini {@link FunctionCall} invocations against registered tools,
  * returning a Gemini {@link Part} with {@link FunctionResponse}.
  */
 @Component
-public class GeminiToolAdapter {
+public class GeminiToolAdapter extends AiToolAdapter<FunctionCall, Part> {
 
 	private static final Logger log = LoggerFactory.getLogger(GeminiToolAdapter.class);
-
-	private final ObjectMapper objectMapper;
 
 	public GeminiToolAdapter() {
 		this(AiTool.createDefaultObjectMapper());
@@ -42,7 +40,7 @@ public class GeminiToolAdapter {
 
 	@Autowired
 	public GeminiToolAdapter(ObjectMapper objectMapper) {
-		this.objectMapper = (objectMapper != null) ? objectMapper : AiTool.createDefaultObjectMapper();
+		super(objectMapper);
 	}
 
 	/**
@@ -76,93 +74,60 @@ public class GeminiToolAdapter {
 				.build();
 	}
 
-	/**
-	 * Executes a Gemini {@link FunctionCall} against the registered tools and packages the result into a Gemini {@link Part}.
-	 */
-	public Optional<ToolExecutionResult<Part>> executeToolCall(
-			FunctionCall functionCall,
-			List<AiTool<?, ?>> tools) {
-		return executeToolCall(functionCall, tools, new ArrayList<>());
+	@Override
+	protected String extractCallName(FunctionCall functionCall) {
+		return (functionCall != null) ? functionCall.name().orElse(null) : null;
 	}
 
-	/**
-	 * Executes a Gemini {@link FunctionCall} against the registered tools, passing the request-scoped
-	 * {@code frontendRpcs} collecting parameter, and packages the result into a Gemini {@link Part}.
-	 */
-	public Optional<ToolExecutionResult<Part>> executeToolCall(
+	@Override
+	protected Object invokeTool(
+			AiTool<?, ?> tool,
 			FunctionCall functionCall,
-			List<AiTool<?, ?>> tools,
-			List<AiFunctionCall> frontendRpcs) {
-		return executeToolCall(functionCall, tools, null, frontendRpcs);
-	}
-
-	/**
-	 * Executes a Gemini {@link FunctionCall} against the registered tools, passing the authenticated
-	 * {@code userId} and request-scoped {@code frontendRpcs} collecting parameter, and packages the
-	 * result into a Gemini {@link Part}.
-	 */
-	public Optional<ToolExecutionResult<Part>> executeToolCall(
-			FunctionCall functionCall,
-			List<AiTool<?, ?>> tools,
 			Long userId,
-			List<AiFunctionCall> frontendRpcs) {
-		if (functionCall == null || tools == null || tools.isEmpty()) {
-			return Optional.empty();
+			List<AiFunctionCall> frontendRpcs) throws Exception {
+		Map<String, Object> args = functionCall.args().orElse(Map.of());
+		return tool.executeFromMap(args, userId, frontendRpcs);
+	}
+
+	@Override
+	protected Part buildSuccessResponse(
+			String callName,
+			FunctionCall functionCall,
+			Object domainOutput) throws Exception {
+		Object serializedOutput = (domainOutput != null)
+				? objectMapper.convertValue(domainOutput, new TypeReference<Object>() {})
+				: "ok";
+
+		String callId = functionCall.id().orElse(null);
+		FunctionResponse.Builder responseBuilder = FunctionResponse.builder()
+				.name(callName)
+				.response(Map.of("result", serializedOutput));
+
+		if (callId != null && !callId.isBlank()) {
+			responseBuilder.id(callId);
 		}
 
-		String callName = functionCall.name().orElse(null);
-		if (callName == null || callName.isBlank()) {
-			return Optional.empty();
+		return Part.builder()
+				.functionResponse(responseBuilder.build())
+				.build();
+	}
+
+	@Override
+	protected Part buildErrorResponse(
+			String callName,
+			FunctionCall functionCall,
+			Exception exception) {
+		String callId = functionCall.id().orElse(null);
+		FunctionResponse.Builder responseBuilder = FunctionResponse.builder()
+				.name(callName)
+				.response(Map.of("error", exception.getMessage() != null ? exception.getMessage() : "Execution failed"));
+
+		if (callId != null && !callId.isBlank()) {
+			responseBuilder.id(callId);
 		}
 
-		String normalizedName = callName.contains(":")
-				? callName.substring(callName.lastIndexOf(':') + 1)
-				: callName;
-
-		AiTool<?, ?> matchedTool = tools.stream()
-				.filter(t -> normalizedName.equalsIgnoreCase(t.getName()))
-				.findFirst()
-				.orElse(null);
-
-		if (matchedTool == null) {
-			log.warn("Gemini requested execution of unknown tool: '{}'", callName);
-			return Optional.empty();
-		}
-
-		try {
-			Map<String, Object> args = functionCall.args().orElse(Map.of());
-			Object domainOutput = matchedTool.executeFromMap(args, userId, frontendRpcs);
-			Object serializedOutput = (domainOutput != null)
-					? objectMapper.convertValue(domainOutput, new TypeReference<Object>() {})
-					: "ok";
-
-			String callId = functionCall.id().orElse(null);
-			FunctionResponse.Builder responseBuilder = FunctionResponse.builder()
-					.name(callName)
-					.response(Map.of("result", serializedOutput));
-
-			if (callId != null && !callId.isBlank()) {
-				responseBuilder.id(callId);
-			}
-
-			Part part = Part.builder()
-					.functionResponse(responseBuilder.build())
-					.build();
-
-			return Optional.of(new ToolExecutionResult<>(callName, part, domainOutput));
-		} catch (Exception e) {
-			log.error("Error executing tool '{}' for Gemini: {}", callName, e.getMessage(), e);
-			String callId = functionCall.id().orElse(null);
-			FunctionResponse.Builder responseBuilder = FunctionResponse.builder()
-					.name(callName)
-					.response(Map.of("error", e.getMessage() != null ? e.getMessage() : "Execution failed"));
-			if (callId != null && !callId.isBlank()) {
-				responseBuilder.id(callId);
-			}
-			Part part = Part.builder()
-					.functionResponse(responseBuilder.build())
-					.build();
-			return Optional.of(new ToolExecutionResult<>(callName, part, null));
-		}
+		return Part.builder()
+				.functionResponse(responseBuilder.build())
+				.build();
 	}
 }
