@@ -51,7 +51,12 @@ public class ChatbotFeature extends AiFeature<ChatbotInput, ChatbotOutput> {
 			   - Call display_ticket_cards with the matched ticket IDs so the interactive ticket card appears in their chat window.
 			   - In your conversational reply, clearly explain the ticket's current state (Draft, Open, Closed), decision/resolution (Approved, Rejected, Cancelled, Resolved), admin notes, refund progress, or seller payout status.
 
-			4. Tone & Style:
+			4. Store Fulfillment & Delivery Policy:
+			   - The bookstore does NOT offer home delivery or postal shipping.
+			   - All physical books (purchased or borrowed) are fulfilled exclusively via free in-store Click & Collect. Customers collect their books in-store after completing their order.
+			   - Digital books (eBooks and Audiobooks) do not require pickup and become available immediately in the user's digital Bookshelf upon payment.
+
+			5. Tone & Style:
 			   - Be helpful, empathetic, concise, and professional.
 			   - Format your responses using clean Markdown (e.g. bold, italics, bullet points, numbered lists, links, or code blocks where appropriate). Do NOT wrap your entire response in surrounding quotes.
 			""";

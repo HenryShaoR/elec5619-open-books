@@ -25,13 +25,13 @@ public class PaymentRepository {
     public record Attempt(UUID id, long orderId, long userId, String status, long amount,
             String currency, boolean livemode, String key, String sessionId, String intentId,
             String url, String successUrl, String cancelUrl, Instant expiresAt, Instant createdAt,
-            String orderStatus, long subtotal, long shipping, long tax) {}
+            String orderStatus, long subtotal, long tax) {}
     public record Inbox(String id, String type, String payload, int attempts) {}
     public record Refund(UUID id, UUID attemptId, String sessionId, String intentId, long amount,
             String providerId, int attempts, Instant createdAt) {}
 
     private static final String ATTEMPT_SQL = """
-        SELECT p.*, o.user_id, o.order_status, o.subtotal_cents, o.shipping_cents, o.tax_cents
+        SELECT p.*, o.user_id, o.order_status, o.subtotal_cents, o.tax_cents
         FROM payment_attempts p JOIN orders o ON o.order_id = p.order_id
         """;
 
@@ -41,7 +41,7 @@ public class PaymentRepository {
                 rs.getString("idempotency_key"), rs.getString("session_id"), rs.getString("payment_intent_id"),
                 rs.getString("checkout_url"), rs.getString("success_url"), rs.getString("cancel_url"),
                 rs.getTimestamp("expires_at").toInstant(), rs.getTimestamp("created_at").toInstant(),
-                rs.getString("order_status"), rs.getLong("subtotal_cents"), rs.getLong("shipping_cents"), rs.getLong("tax_cents"));
+                rs.getString("order_status"), rs.getLong("subtotal_cents"), rs.getLong("tax_cents"));
     }
 
     public Attempt get(UUID id) {
@@ -102,7 +102,7 @@ public class PaymentRepository {
         var books = booksForOrder(orderId);
         var rows = jdbc.query("""
             SELECT order_id, total_amount, order_status, status, currency,
-                   subtotal_cents, shipping_cents, tax_cents, amount
+                   subtotal_cents, tax_cents, amount
             FROM orders WHERE order_id = ? AND user_id = ?
             """, (rs, row) -> {
                 var totalAmount = rs.getBigDecimal("total_amount");
@@ -124,9 +124,6 @@ public class PaymentRepository {
                 long subtotalCents = rs.getObject("subtotal_cents", Long.class) != null
                         ? rs.getLong("subtotal_cents")
                         : (booksSubtotalCents > 0 ? booksSubtotalCents : totalCents);
-                long shippingCents = rs.getObject("shipping_cents", Long.class) != null
-                        ? rs.getLong("shipping_cents")
-                        : 0L;
                 long taxCents = rs.getObject("tax_cents", Long.class) != null
                         ? rs.getLong("tax_cents")
                         : 0L;
@@ -139,7 +136,6 @@ public class PaymentRepository {
                         null,
                         currency,
                         subtotalCents,
-                        shippingCents,
                         taxCents,
                         totalCents,
                         null,
@@ -181,18 +177,17 @@ public class PaymentRepository {
             String key,
             String hash,
             long subtotal,
-            long shipping,
             long tax,
             boolean live,
             String frontendBase) {
         UUID id = UUID.randomUUID();
         Instant expiry = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
-        long amount = Math.addExact(Math.addExact(subtotal, shipping), tax);
+        long amount = Math.addExact(subtotal, tax);
         jdbc.update("""
             UPDATE orders SET checkout_key = ?, cart_hash = ?, currency = 'aud', subtotal_cents = ?,
-            shipping_cents = ?, tax_cents = ?, reservation_until = ?, payment_id = ?,
+            tax_cents = ?, reservation_until = ?, payment_id = ?,
             amount = ?, status = 'CREATING', created_at = now() WHERE order_id = ?
-            """, key, hash, subtotal, shipping, tax, java.sql.Timestamp.from(expiry), id.toString(), amount, orderId);
+            """, key, hash, subtotal, tax, java.sql.Timestamp.from(expiry), id.toString(), amount, orderId);
         String returnUrl = frontendBase.replaceAll("/+$", "") + "/order-detail?order_id=" + orderId;
         jdbc.update("""
             INSERT INTO payment_attempts(id, order_id, amount_cents, currency, livemode, idempotency_key,

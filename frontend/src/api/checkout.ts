@@ -16,7 +16,6 @@ export type CheckoutResponse = {
   checkoutUrl: string | null;
   currency: string;
   subtotalCents: number;
-  shippingCents: number;
   taxCents: number;
   totalCents: number;
   expiresAt: string | null;

@@ -87,16 +87,11 @@ export default function ShoppingCartPage() {
     (total, item) => total + getCartItemPrice(item, item.book) * item.quantity,
     0,
   );
-  const physicalSubtotal = cartBooks
-    .filter((item) => !BookFormats.isDigital(item.book.bookType))
-    .reduce(
-      (total, item) =>
-        total + getCartItemPrice(item, item.book) * item.quantity,
-      0,
-    );
-  const shipping = physicalSubtotal > 0 && physicalSubtotal < 50 ? 4.99 : 0;
+  const hasPhysicalBooks = cartBooks.some(
+    (item) => !BookFormats.isDigital(item.book.bookType),
+  );
   const tax = Math.round(subtotal * 0.08 * 100) / 100;
-  const total = subtotal + shipping + tax;
+  const total = subtotal + tax;
 
   async function handleCheckout() {
     if (submitting || loading) return;
@@ -352,12 +347,17 @@ export default function ShoppingCartPage() {
                 label={`Subtotal (${count} items)`}
                 value={currency.format(subtotal)}
               />
-              <SummaryRow
-                label="Shipping"
-                value={shipping === 0 ? "Free" : currency.format(shipping)}
-              />
+              {hasPhysicalBooks && (
+                <SummaryRow label="Click & Collect" value="Free" />
+              )}
               <SummaryRow label="Estimated tax" value={currency.format(tax)} />
             </dl>
+
+            {hasPhysicalBooks && (
+              <p className="mt-4 rounded-lg border border-openbook-line bg-paper-100/60 p-2.5 text-xs text-openbook-600">
+                Physical books are available for in-store Click & Collect only.
+              </p>
+            )}
 
             <div className="mt-5 flex items-center justify-between border-t border-openbook-line pt-4">
               <span className="font-serif text-base font-bold text-openbook-900">

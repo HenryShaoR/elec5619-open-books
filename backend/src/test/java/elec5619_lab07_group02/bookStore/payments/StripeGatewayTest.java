@@ -56,8 +56,8 @@ class StripeGatewayTest {
         var client = StripeClient.builder().setApiKey("sk_test_dummy").setHttpClient(http).build();
         var gateway = new StripeGateway(client, "sk_test_dummy", "whsec_test", false);
         UUID id = UUID.randomUUID(); Instant expiry = Instant.now().plusSeconds(3600);
-        var attempt = new PaymentRepository.Attempt(id, 1L, 2L, "CREATING", 2659, "aud", false, "stable-key", null, null,
-                null, "https://bookstore.test/success", "https://bookstore.test/cancel", expiry, Instant.now(), "PENDING", 2000, 499, 160);
+        var attempt = new PaymentRepository.Attempt(id, 1L, 2L, "CREATING", 2160, "aud", false, "stable-key", null, null,
+                null, "https://bookstore.test/success", "https://bookstore.test/cancel", expiry, Instant.now(), "PENDING", 2000, 160);
         gateway.create(attempt);
         var request = ArgumentCaptor.forClass(StripeRequest.class);
         verify(http).requestWithRetries(request.capture());
@@ -68,9 +68,9 @@ class StripeGatewayTest {
         assertThat(params.get("metadata")).isEqualTo(Map.of("order_id", "1", "payment_attempt_id", id.toString()));
         @SuppressWarnings("unchecked")
         var lines = (java.util.List<Map<String, Object>>) params.get("line_items");
-        assertThat(lines).hasSize(3);
+        assertThat(lines).hasSize(2);
         assertThat(lines.stream().map(line -> ((Number) ((Map<?, ?>) line.get("price_data")).get("unit_amount")).longValue()))
-                .containsExactly(2000L, 499L, 160L);
+                .containsExactly(2000L, 160L);
     }
     private StripeResponse response(String body) {
         return new StripeResponse(200, HttpHeaders.of(Map.of()), body);

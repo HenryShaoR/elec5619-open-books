@@ -89,7 +89,7 @@ class CheckoutServiceTest {
         )), "request-123");
 
         verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(50L), org.mockito.ArgumentMatchers.eq("request-123"),
-                any(), org.mockito.ArgumentMatchers.eq(4000L), org.mockito.ArgumentMatchers.eq(499L),
+                any(), org.mockito.ArgumentMatchers.eq(4000L),
                 org.mockito.ArgumentMatchers.eq(320L), org.mockito.ArgumentMatchers.eq(false), any());
         verify(books).saveAll(savedBooks.capture());
         List<OrderBooks> items = savedBooks.getValue();
@@ -97,7 +97,7 @@ class CheckoutServiceTest {
         assertThat(items.get(0).getOrder().getUser()).isSameAs(buyer);
         assertThat(items.get(0).getOrder().getPaymentId()).isNull();
         assertThat(items.get(0).getOrder().getOrderStatus()).isEqualTo(Orders.Status.PENDING);
-        assertThat(items.get(0).getOrder().getTotalAmount()).isEqualByComparingTo("48.19");
+        assertThat(items.get(0).getOrder().getTotalAmount()).isEqualByComparingTo("43.20");
         assertThat(items.get(1).getOrder()).isSameAs(items.get(0).getOrder());
         assertThat(items.get(0).getId()).isEqualTo(new OrderBooksId(10L, 50L));
         assertThat(items.get(1).getId()).isEqualTo(new OrderBooksId(11L, 50L));
@@ -192,9 +192,9 @@ class CheckoutServiceTest {
                 new CheckoutRequest.CheckoutItem(200L, false, 1, "buy", new BigDecimal("15.00"))
         )), "ebook-key-1");
 
-        // Subtotal: 15.00 (1500 cents), Shipping: 0.00 (0 cents), Tax: 1.20 (120 cents), Total: 16.20 (1620 cents)
+        // Subtotal: 15.00 (1500 cents), Tax: 1.20 (120 cents), Total: 16.20 (1620 cents)
         verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(60L), org.mockito.ArgumentMatchers.eq("ebook-key-1"),
-                any(), org.mockito.ArgumentMatchers.eq(1500L), org.mockito.ArgumentMatchers.eq(0L),
+                any(), org.mockito.ArgumentMatchers.eq(1500L),
                 org.mockito.ArgumentMatchers.eq(120L), org.mockito.ArgumentMatchers.eq(false), any());
 
         verify(orderDigitalItems).saveAll(savedDigitalItems.capture());
@@ -279,9 +279,9 @@ class CheckoutServiceTest {
                 new CheckoutRequest.CheckoutItem(201L, false, 1, "buy", new BigDecimal("20.00"))
         )), "audiobook-key-1");
 
-        // Subtotal: 20.00 (2000 cents), Shipping: 0.00 (0 cents), Tax: 1.60 (160 cents), Total: 21.60 (2160 cents)
+        // Subtotal: 20.00 (2000 cents), Tax: 1.60 (160 cents), Total: 21.60 (2160 cents)
         verify(paymentRepository).create(org.mockito.ArgumentMatchers.eq(61L), org.mockito.ArgumentMatchers.eq("audiobook-key-1"),
-                any(), org.mockito.ArgumentMatchers.eq(2000L), org.mockito.ArgumentMatchers.eq(0L),
+                any(), org.mockito.ArgumentMatchers.eq(2000L),
                 org.mockito.ArgumentMatchers.eq(160L), org.mockito.ArgumentMatchers.eq(false), any());
 
         verify(orderDigitalItems).saveAll(savedDigitalItems.capture());

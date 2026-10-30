@@ -247,6 +247,8 @@ class ChatGptModelClientTest {
 			@Override
 			public String getDescription() { return "Test tool"; }
 			@Override
+			public Map<String, Object> getParameterSchema() { return Map.of(); }
+			@Override
 			public Class<Map<String, Object>> getInputType() { return (Class) Map.class; }
 			@Override
 			public Void execute(Map<String, Object> input, List<AiFunctionCall> frontendRpcs) {
