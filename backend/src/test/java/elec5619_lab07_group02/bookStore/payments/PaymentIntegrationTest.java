@@ -84,6 +84,8 @@ class PaymentIntegrationTest {
     @MockitoBean StripeGateway stripe;
     @Autowired BookReturnRepository returnRepository;
     @MockitoBean Clock clock;
+    @Autowired elec5619_lab07_group02.bookStore.repository.UserBookshelfRepository shelves;
+    @Autowired elec5619_lab07_group02.bookStore.repository.BookEditionRepository editions;
     private static final Instant RETURN_NOW = Instant.now();
 
     @AfterAll static void stopContainer() { if (postgres != null) postgres.stop(); }
@@ -112,6 +114,128 @@ class PaymentIntegrationTest {
 
     String string(String sql) { return jdbc.queryForObject(sql, String.class); }
     long count(String table) { return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class); }
+
+    @Test void bookshelfRepositoryChecksBothBuyerAndEdition() {
+        jdbc.update("INSERT INTO user_bookshelf(user_id, edition_id) VALUES (1, 1)");
+        assertThat(shelves.existsByUserIdAndEditionId(1L, 1L)).isTrue();
+        assertThat(shelves.existsByUserIdAndEditionId(2L, 1L)).isFalse();
+        assertThat(shelves.findEditionIdsByUserIdAndEditionIdIn(1L, List.of(1L, 2L))).containsExactly(1L);
+    }
+
+    @Test void isbnLookupNormalizesIsbn10AndRejectsBlankInput() {
+        jdbc.update("UPDATE book_edition SET isbn13 = '9780441172719'");
+        assertThat(editions.findByIsbnAny(null)).isEmpty();
+        assertThat(editions.findByIsbnAny(" ")).isEmpty();
+        assertThat(editions.findByIsbnAny("---")).isEmpty();
+        assertThat(editions.findByIsbnAny("0-441-17271-7")).get().extracting(e -> e.getTitle()).isEqualTo("Dune");
+    }
+
+    @Test void legacyOrderStatusKeepsHistoricalAmountsAndEnforcesOwnership() {
+        jdbc.update("INSERT INTO orders(user_id,total_amount,order_status) VALUES (1,21.60,'PAID')");
+        jdbc.update("INSERT INTO order_books(order_id,book_id,actual_price) VALUES (1,1,20)");
+        var result = payments.status(1L, 1L);
+        assertThat(result.paymentStatus()).isEqualTo("SUCCEEDED");
+        assertThat(result.totalCents()).isEqualTo(2160);
+        assertThat(result.subtotalCents()).isEqualTo(2000);
+        assertThat(result.taxCents()).isZero();
+        assertThat(result.currency()).isEqualTo("aud");
+        assertThat(result.books()).singleElement().extracting(b -> b.bookTitle()).isEqualTo("Dune");
+        assertThatThrownBy(() -> payments.status(2L, 1L)).hasMessageContaining("404");
+    }
+
+    @Test void checkoutAndResumeReuseSavedProviderSession() throws Exception {
+        when(stripe.create(any())).thenAnswer(call -> session(((PaymentRepository.Attempt)call.getArgument(0)).id(), "cs_saved", false));
+        var created = payments.checkout(1L, cart("20.00"), "checkout-test");
+        var resumed = payments.resume(1L, created.orderId());
+        assertThat(resumed.orderId()).isEqualTo(created.orderId());
+        assertThat(resumed.checkoutUrl()).isEqualTo("https://checkout.stripe.com/test");
+        verify(stripe, times(1)).create(any());
+    }
+
+    @Test void cancelBeforeSessionCreationReleasesReservedCopies() {
+        UUID id = reserve();
+        var result = payments.cancel(1L, paymentRepository.get(id).orderId());
+        assertThat(result.orderStatus()).isEqualTo("CANCELLED");
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("AVAILABLE");
+    }
+
+    @Test void unresolvedOldSessionCreationRequiresReviewInsteadOfReleasingInventory() throws Exception {
+        UUID id = reserve();
+        jdbc.update("UPDATE payment_attempts SET expires_at = now() + INTERVAL '20 minutes' WHERE id = ?", id);
+        payments.ensureSession(id);
+        assertThat(paymentRepository.get(id).status()).isEqualTo("REVIEW");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
+        verify(stripe, never()).create(any());
+    }
+
+    @Test void cancellationRetrievesCurrentSessionIfProviderExpiryRaces() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_saved", false), null);
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.expire("cs_saved")).thenThrow(new com.stripe.exception.ApiConnectionException("Race"));
+        when(stripe.retrieve("cs_saved")).thenReturn(session(id, "cs_saved", true));
+        assertThat(payments.cancel(1L, paymentRepository.get(id).orderId()).orderStatus()).isEqualTo("PAID");
+        assertThat(string("SELECT status FROM book_copies")).isEqualTo("SOLD");
+    }
+
+    @Test void cancellationOutagePreservesReservationForSafeRetry() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_saved", false), null);
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.expire("cs_saved")).thenThrow(new com.stripe.exception.ApiConnectionException("Outage"));
+        when(stripe.retrieve("cs_saved")).thenThrow(new com.stripe.exception.ApiConnectionException("Outage"));
+        assertThatThrownBy(() -> payments.cancel(1L, paymentRepository.get(id).orderId())).hasMessageContaining("503");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
+    }
+
+    @Test void completeUnpaidSessionWaitsForAsynchronousPayment() {
+        UUID id = reserve();
+        var s = session(id, "cs_async", false);
+        payments.apply(new StripeGateway.Checkout(s.id(), s.url(), "complete", "unpaid", s.amount(), s.currency(),
+                s.livemode(), s.intentId(), s.orderId(), s.attemptId(), s.expiresAt(), s.referenceId(), s.mode(), null, null), null);
+        assertThat(paymentRepository.get(id).status()).isEqualTo("PROCESSING");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PENDING");
+    }
+
+    @Test void workerRetriesFailedWebhookAndMarksUnrelatedEventsComplete() {
+        paymentRepository.ingest("evt_bad", "checkout.session.completed", "malformed json");
+        paymentRepository.ingest("evt_other", "customer.created", "{}");
+        when(stripe.configured()).thenReturn(true);
+        new PaymentWorker(paymentRepository, stripe, payments, tx).processEvents();
+        assertThat(string("SELECT status FROM stripe_webhook_events WHERE event_id='evt_bad'")).isEqualTo("PENDING");
+        assertThat(string("SELECT status FROM stripe_webhook_events WHERE event_id='evt_other'")).isEqualTo("PROCESSED");
+    }
+
+    @Test void workerReconcilesAttemptWithoutSession() throws Exception {
+        UUID id = reserve();
+        jdbc.update("UPDATE payment_attempts SET next_check_at = now() - INTERVAL '1 minute'");
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.create(any())).thenReturn(session(id, "cs_recovered", false));
+        new PaymentWorker(paymentRepository, stripe, payments, tx).reconcile();
+        assertThat(paymentRepository.get(id).sessionId()).isEqualTo("cs_recovered");
+    }
+
+    @Test void oldUnconfirmedRefundRequiresReviewWithoutCallingStripe() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_first", true), null);
+        payments.apply(session(id, "cs_duplicate", true), null);
+        jdbc.update("UPDATE payment_refunds SET created_at = now() - INTERVAL '24 hours'");
+        when(stripe.configured()).thenReturn(true);
+        new PaymentWorker(paymentRepository, stripe, payments, tx).refunds();
+        assertThat(string("SELECT status FROM payment_refunds")).isEqualTo("REVIEW");
+        verify(stripe, never()).refund(any());
+    }
+
+    @Test void refundProviderFailureLeavesDurableRetryState() throws Exception {
+        UUID id = reserve();
+        payments.apply(session(id, "cs_first", true), null);
+        payments.apply(session(id, "cs_duplicate", true), null);
+        when(stripe.configured()).thenReturn(true);
+        when(stripe.refund(any())).thenThrow(new com.stripe.exception.ApiConnectionException("Outage"));
+        new PaymentWorker(paymentRepository, stripe, payments, tx).refunds();
+        assertThat(string("SELECT status FROM payment_refunds")).isEqualTo("REQUESTED");
+        assertThat(paymentRepository.get(id).orderStatus()).isEqualTo("PAID");
+    }
 
     @Test void retriesAndDifferentKeysForSameCartReuseOneAttempt() {
         UUID id = reserve();

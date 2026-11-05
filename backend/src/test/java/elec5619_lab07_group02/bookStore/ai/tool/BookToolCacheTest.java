@@ -32,6 +32,21 @@ class BookToolCacheTest {
 	}
 
 	@Test
+	void fallbackFailureReturnsEmptyInsteadOfBreakingToolExecution() {
+		when(editions.findById(41L)).thenThrow(new IllegalStateException("Unavailable"));
+		assertThat(new BookToolCache(store, editions).resolveById(41L)).isEmpty();
+		assertThat(new BookToolCache(store, null).resolveById(41L)).isEmpty();
+	}
+
+	@Test
+	void bookToolResultHandlesAbsentEditionAndVersionsLocalCovers() {
+		assertThat(BookToolResult.from(null)).isNull();
+		BookEdition edition = new BookEdition("Dune");
+		edition.setCoverImage("/api/books/covers/dune.jpg");
+		assertThat(BookToolResult.from(edition).coverImage()).isEqualTo("/api/books/covers/dune.jpg?v=1");
+	}
+
+	@Test
 	void cachesAndRetrievesBookFromStore() {
 		BookToolResult book = new BookToolResult(
 				42L,

@@ -64,6 +64,21 @@ class OpenRouterModelClientTest {
 	}
 
 	@Test
+	void apiKeyEnablesClientWithoutSendingARequest() {
+		var configured = new OpenRouterModelClient("test-api-key", "test-model");
+		assertThat(configured.isAvailable()).isTrue();
+		assertThat(configured.generate(null)).isEmpty();
+		var disabled = new OpenRouterModelClient("", "test-model");
+		assertThat(disabled.generate(AiRequest.singleTurn(null, "Hello"))).isEmpty();
+	}
+
+	@Test
+	void emptyProviderChoicesReturnNoAnswer() {
+		when(mockResponseSpec.body(ChatCompletionResponse.class)).thenReturn(new ChatCompletionResponse("id", "model", List.of()));
+		assertThat(client.generate(AiRequest.singleTurn(null, "Hello"))).isEmpty();
+	}
+
+	@Test
 	void availabilityReflectsConfiguration() {
 		assertThat(client.isAvailable()).isTrue();
 

@@ -34,6 +34,25 @@ import elec5619_lab07_group02.bookStore.ai.tool.AiTool;
 class ChatGptModelClientTest {
 
 	@Test
+	void apiKeyEnablesSdkClientWithoutCallingProvider() {
+		var client = new ChatGptModelClient("test-api-key", "test-model");
+		try {
+			assertThat(client.isAvailable()).isTrue();
+			assertThat(client.generate(null)).isEmpty();
+		} finally {
+			((OpenAIClient)org.springframework.test.util.ReflectionTestUtils.getField(client, "client")).close();
+		}
+	}
+
+	@Test
+	void nullProviderResponseReturnsEmpty() {
+		OpenAIClient api = mock(OpenAIClient.class);
+		ResponseService responses = mock(ResponseService.class);
+		when(api.responses()).thenReturn(responses);
+		assertThat(new ChatGptModelClient(api, "test-model").generate(AiRequest.singleTurn(null, "Hello"))).isEmpty();
+	}
+
+	@Test
 	void providerNameIsChatGPT() {
 		ChatGptModelClient client = new ChatGptModelClient("", "gpt-6-luna");
 		assertThat(client.getProviderName()).isEqualTo("ChatGPT");

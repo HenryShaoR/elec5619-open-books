@@ -34,6 +34,14 @@ class TicketToolCacheTest {
 		cache = new TicketToolCache(store, ticketService);
 	}
 
+	@Test
+	void missingContextOrServiceFailureReturnsEmpty() {
+		assertThat(cache.resolveById(null, 7L)).isEmpty();
+		assertThat(new TicketToolCache(store, null).resolveById(1L, 7L)).isEmpty();
+		when(ticketService.get(1L, 7L)).thenThrow(new IllegalStateException("Unavailable"));
+		assertThat(cache.resolveById(1L, 7L)).isEmpty();
+	}
+
 	private TicketResponse sampleTicket(Long id, Ticket.Type type, Ticket.State state) {
 		return new TicketResponse(
 				id, type, state, null,

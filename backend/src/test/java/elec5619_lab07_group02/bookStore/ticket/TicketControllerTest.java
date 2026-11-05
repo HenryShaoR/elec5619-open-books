@@ -36,6 +36,41 @@ class TicketControllerTest {
             .andExpect(status().isUnauthorized());
         verifyNoInteractions(tickets);
     }
+    @Test void signedInUsersCanListReadEditSubmitAndCancelTheirOwnTickets() throws Exception {
+        mvc.perform(get("/api/tickets").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)).andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/11").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)).andExpect(status().isOk());
+        mvc.perform(put("/api/tickets/11").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"version\":2,\"subject\":\"Updated\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/tickets/11/submit").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"version\":2}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/tickets/11/cancel").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"version\":2}"))
+            .andExpect(status().isOk());
+        verify(tickets).mine(7L);
+        verify(tickets).get(7L,11L);
+        verify(tickets).edit(eq(7L),eq(11L),argThat(body -> body.version()==2 && body.subject().equals("Updated")));
+        verify(tickets).submit(7L,11L,2L);
+        verify(tickets).cancel(7L,11L,2L);
+    }
+    @Test void adminsCanListReadPreviewAndResolveWithoutStartingSellerPayments() throws Exception {
+        var admin = mock(User.class);
+        when(access.require(any())).thenReturn(admin);
+        var resolved = mock(TicketResponse.class);
+        when(resolved.type()).thenReturn(Ticket.Type.GENERAL);
+        when(tickets.resolve(eq(11L),eq(admin),any())).thenReturn(resolved);
+        mvc.perform(get("/api/admin/tickets?type=GENERAL&state=OPEN")).andExpect(status().isOk());
+        mvc.perform(get("/api/admin/tickets/11")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/tickets/11/preview")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/tickets/11/resolve").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"version\":2,\"resolution\":\"RESOLVED\"}"))
+            .andExpect(status().isOk());
+        verify(tickets).adminList(Ticket.Type.GENERAL,Ticket.State.OPEN);
+        verify(tickets).adminGet(11L);
+        verify(tickets).preview(11L);
+        verifyNoInteractions(sellerPayments);
+    }
     @Test void requesterIsTakenFromSessionAndNeverFromPayload() throws Exception {
         mvc.perform(post("/api/tickets").requestAttr(SessionInterceptor.USER_ID_ATTRIBUTE,7L)
             .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"GENERAL\",\"subject\":\"Help\",\"description\":\"Question\",\"requesterId\":99}"))

@@ -40,6 +40,22 @@ class ProposeTicketToolTest {
 	}
 
 	@Test
+	void invalidInputOrTypeCannotProduceAProposal() {
+		assertThat(tool.execute(null, 1L, new ArrayList<>()).valid()).isFalse();
+		assertThat(tool.execute(new ProposeTicketInput("INVALID", "Help", "Details", null, null, null), 1L, new ArrayList<>()).message())
+				.contains("Invalid ticket type");
+		assertThat(tool.execute(new ProposeTicketInput("GENERAL", "Help", "Details", null, null, null), new ArrayList<>()).valid()).isFalse();
+	}
+
+	@Test
+	void generalProposalTruncatesFieldsToTicketLimits() {
+		var result = tool.execute(new ProposeTicketInput("GENERAL", "S".repeat(210), "D".repeat(5100), null, null, null), 1L, new ArrayList<>());
+		assertThat(result.valid()).isTrue();
+		assertThat(result.proposal().subject()).hasSize(200);
+		assertThat(result.proposal().description()).hasSize(5000);
+	}
+
+	@Test
 	void providesCorrectNameAndSchema() {
 		assertThat(tool.getName()).isEqualTo("propose_ticket");
 		assertThat(tool.getDescription()).contains("proposes a customer support ticket");

@@ -62,3 +62,22 @@ jacocoTestReport {
 		html.required = true
 	}
 }
+
+// Check each source file so well-tested files cannot hide gaps elsewhere.
+jacocoTestCoverageVerification {
+	dependsOn test
+	violationRules {
+		rule {
+			element = 'SOURCEFILE'
+			limit {
+				counter = 'LINE'
+				value = 'COVEREDRATIO'
+				minimum = 0.85
+			}
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn jacocoTestCoverageVerification
+}
