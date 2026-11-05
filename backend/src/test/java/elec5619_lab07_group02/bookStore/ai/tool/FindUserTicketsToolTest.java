@@ -34,6 +34,23 @@ class FindUserTicketsToolTest {
 		tool = new FindUserTicketsTool(ticketService, cache);
 	}
 
+	@Test
+	void specificTicketMustMatchRequestedTypeAndState() {
+		when(ticketService.get(1L, 5L)).thenReturn(sampleTicket(5L, Ticket.Type.RETURN, Ticket.State.OPEN));
+		assertThat(tool.execute(new FindUserTicketsInput(5L, "REFUND", null), 1L, new ArrayList<>())).isEmpty();
+		assertThat(tool.execute(new FindUserTicketsInput(5L, null, "CLOSED"), 1L, new ArrayList<>())).isEmpty();
+		org.mockito.Mockito.verifyNoInteractions(cache);
+	}
+
+	@Test
+	void serviceFailuresDoNotExposeTicketsOrSeedCache() {
+		when(ticketService.get(1L, 5L)).thenThrow(new IllegalStateException("Unavailable"));
+		when(ticketService.mine(1L)).thenThrow(new IllegalStateException("Unavailable"));
+		assertThat(tool.execute(new FindUserTicketsInput(5L, null, null), 1L, new ArrayList<>())).isEmpty();
+		assertThat(tool.execute(new FindUserTicketsInput(null, null, null), 1L, new ArrayList<>())).isEmpty();
+		org.mockito.Mockito.verifyNoInteractions(cache);
+	}
+
 	private TicketResponse sampleTicket(Long id, Ticket.Type type, Ticket.State state) {
 		return new TicketResponse(
 				id, type, state, null,

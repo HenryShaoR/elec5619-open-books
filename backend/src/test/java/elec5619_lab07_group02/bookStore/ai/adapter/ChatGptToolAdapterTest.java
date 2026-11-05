@@ -68,6 +68,24 @@ class ChatGptToolAdapterTest {
 	}
 
 	@Test
+	void malformedToolArgumentsReturnStructuredErrorWithOriginalCallId() {
+		var call = ResponseFunctionToolCall.builder().callId("call_bad").name("dummy_tool").arguments("invalid json").build();
+		var result = adapter.executeToolCall(call, List.of(dummyTool)).orElseThrow();
+		var response = result.vendorResponseItem().functionCallOutput().orElseThrow();
+		assertThat(response.callId()).contains("call_bad");
+		assertThat(response.output().asString()).contains("error", "Failed to parse tool arguments");
+	}
+
+	@Test
+	void missingOrInvalidToolDeclarationIsSkipped() {
+		assertThat(adapter.toOpenAiTool(null)).isEmpty();
+		var invalid = org.mockito.Mockito.mock(AiTool.class);
+		org.mockito.Mockito.when(invalid.getName()).thenReturn("broken");
+		org.mockito.Mockito.when(invalid.getParameterSchema()).thenThrow(new IllegalStateException("Invalid schema"));
+		assertThat(adapter.toOpenAiTool(invalid)).isEmpty();
+	}
+
+	@Test
 	void adaptsToolDeclarationSuccessfully() {
 		Optional<FunctionTool> toolOpt = adapter.toOpenAiTool(dummyTool);
 

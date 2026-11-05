@@ -44,6 +44,31 @@ class BookGraphQLControllerTest {
 	}
 
 	@Test
+	void emptyBatchAndMissingBookCommentsDoNotQueryRepositories() {
+		assertThat(controller.hasOrdered(List.of(), null)).isEmpty();
+		assertThat(controller.bookComments(null, null, null, null).content()).isEmpty();
+		assertThat(controller.comments(null).content()).isEmpty();
+		org.mockito.Mockito.verifyNoInteractions(commentService, userBookshelfRepository);
+	}
+
+	@Test
+	void bookshelfIdentityCanComeFromSessionGraphQlContextOrServletRequest() {
+		BookResponse book = BookResponse.from(new BookEdition("Book"));
+		when(userBookshelfRepository.findEditionIdsByUserIdAndEditionIdIn(eq(7L), any())).thenReturn(List.of());
+		GraphQLContext context = GraphQLContext.of(Map.of(elec5619_lab07_group02.bookStore.security.SessionInterceptor.USER_ID_ATTRIBUTE, 7L));
+		assertThat(controller.hasOrdered(List.of(book), context)).containsEntry(book, false);
+		var request = new org.springframework.mock.web.MockHttpServletRequest();
+		request.setAttribute(elec5619_lab07_group02.bookStore.security.SessionInterceptor.USER_ID_ATTRIBUTE, 7L);
+		org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+				new org.springframework.web.context.request.ServletRequestAttributes(request));
+		try {
+			assertThat(controller.hasOrdered(List.of(book), null)).containsEntry(book, false);
+		} finally {
+			org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+		}
+	}
+
+	@Test
 	void booksReturnsBooksFromService() {
 		BookEdition edition = new BookEdition("Clean Code");
 		edition.setPrice(new BigDecimal("35.50"));

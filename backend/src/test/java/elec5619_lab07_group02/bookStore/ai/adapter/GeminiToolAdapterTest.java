@@ -68,6 +68,23 @@ class GeminiToolAdapterTest {
 	}
 
 	@Test
+	void invalidToolArgumentsReturnStructuredErrorWithCallId() {
+		var call = FunctionCall.builder().id("call_bad").name("dummy_tool").args(Map.of("unknownField", "invalid")).build();
+		var result = adapter.executeToolCall(call, List.of(dummyTool)).orElseThrow();
+		var response = result.vendorResponseItem().functionResponse().orElseThrow();
+		assertThat(response.id()).contains("call_bad");
+		assertThat(response.response().orElseThrow()).containsKey("error");
+	}
+
+	@Test
+	void missingAndInvalidToolDeclarationsAreSkipped() {
+		assertThat(adapter.toGeminiTool(List.of()).functionDeclarations()).isEmpty();
+		var invalid = org.mockito.Mockito.mock(AiTool.class);
+		org.mockito.Mockito.when(invalid.getParameterSchema()).thenThrow(new IllegalStateException("Invalid schema"));
+		assertThat(adapter.toGeminiTool(List.of(invalid)).functionDeclarations().orElseThrow()).isEmpty();
+	}
+
+	@Test
 	void adaptsToolDeclarationSuccessfully() {
 		Tool geminiTool = adapter.toGeminiTool(List.of(dummyTool));
 

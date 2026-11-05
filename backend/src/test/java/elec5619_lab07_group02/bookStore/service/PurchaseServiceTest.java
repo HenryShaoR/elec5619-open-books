@@ -34,6 +34,63 @@ class PurchaseServiceTest {
     @Mock private UserBorrowedBookRepository borrowedBooks;
 
     @Test
+    void orderItemsRequireBuyerOwnershipBeforeReadingPhysicalOrDigitalLines() {
+        var service = new PurchaseService(books, orders, digitalRepo, borrowedBooks);
+        assertThat(service.getOrderBooksForUser(null, 41L)).isEmpty();
+        assertThat(service.getOrderBooksForUser(7L, null)).isEmpty();
+        verifyNoInteractions(orders, books, digitalRepo);
+        when(orders.findById(41L)).thenReturn(Optional.empty());
+        assertThat(service.getOrderBooksForUser(7L, 41L)).isEmpty();
+        User owner = new User("owner@example.com", "hash", "salt", "owner");
+        ReflectionTestUtils.setField(owner, "id", 8L);
+        when(orders.findById(41L)).thenReturn(Optional.of(new Orders(owner, BigDecimal.TEN, Orders.Status.PAID)));
+        assertThat(service.getOrderBooksForUser(7L, 41L)).isEmpty();
+        verifyNoInteractions(books, digitalRepo);
+    }
+
+    @Test
+    void ownedOrderCombinesReturnedPhysicalAndDigitalItemsWithMetadataDefaults() {
+        User buyer = new User("reader@example.com", "hash", "salt", "reader");
+        ReflectionTestUtils.setField(buyer, "id", 7L);
+        Orders order = new Orders(buyer, new BigDecimal("30.00"), Orders.Status.PAID);
+        ReflectionTestUtils.setField(order, "id", 41L);
+        BookEdition paper = new BookEdition("Paper");
+        BookCopy copy = new BookCopy(paper, buyer, true, BigDecimal.TEN, BigDecimal.ONE);
+        ReflectionTestUtils.setField(copy, "id", 11L);
+        OrderBooks line = new OrderBooks(order, copy, BigDecimal.TEN);
+        line.setTransactionMode("borrow");
+        line.setReturnTime(Instant.parse("2026-01-02T00:00:00Z"));
+        BookEdition ebook = new BookEdition("Ebook");
+        ebook.setIsbn13("9780441172719");
+        ebook.setBookType("AUDIOBOOK");
+        var digital = new elec5619_lab07_group02.bookStore.model.OrderDigitalItem(order, ebook, new BigDecimal("20.00"), "AUDIOBOOK");
+        when(orders.findById(41L)).thenReturn(Optional.of(order));
+        when(books.findByOrder_Id(41L)).thenReturn(List.of(line));
+        when(digitalRepo.findByOrderId(41L)).thenReturn(List.of(digital));
+
+        var items = new PurchaseService(books, orders, digitalRepo, borrowedBooks).getOrderBooksForUser(7L, 41L);
+
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0)).isEqualTo(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                11L, "Paper", "", "PHYSICAL", "borrow", BigDecimal.TEN, true));
+        assertThat(items.get(1)).isEqualTo(new elec5619_lab07_group02.bookStore.ai.tool.dto.OrderBookItemDto(
+                null, "Ebook", "9780441172719", "AUDIOBOOK", "buy", new BigDecimal("20.00"), false));
+    }
+
+    @Test
+    void unreturnedBooksAndLegacyHistoryAreScopedToBuyer() {
+        var service = new PurchaseService(books, orders, digitalRepo, borrowedBooks);
+        assertThat(service.getUnreturnedBooks(null)).isEmpty();
+        verifyNoInteractions(borrowedBooks);
+        when(borrowedBooks.findUnreturnedBooksByUserId(7L)).thenReturn(List.of());
+        when(books.findByOrder_User_IdOrderByOrder_CreatedTimeDesc(7L)).thenReturn(List.of());
+        assertThat(service.getUnreturnedBooks(7L)).isEmpty();
+        assertThat(service.getPurchaseHistory(7L)).isEmpty();
+        org.mockito.Mockito.verify(borrowedBooks).findUnreturnedBooksByUserId(7L);
+        org.mockito.Mockito.verify(books).findByOrder_User_IdOrderByOrder_CreatedTimeDesc(7L);
+    }
+
+    @Test
     void historyUsesOrderMetadataAndPaidPriceWhileKeepingExistingResponseFields() {
         User buyer = new User("reader@example.com", "hash", "salt", "reader");
         BookEdition edition = new BookEdition("Dune");

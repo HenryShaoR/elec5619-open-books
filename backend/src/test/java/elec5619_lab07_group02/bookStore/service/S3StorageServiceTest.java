@@ -49,6 +49,42 @@ class S3StorageServiceTest {
 	}
 
 	@Test
+	void configuredEndpointBuildsClientAndSignsPrivateAssetUrlsWithoutNetworkCalls() {
+		var service = new S3StorageService("test-key", "test-secret", "auto", "books", "https://storage.example", "");
+		try {
+			assertThat(service.isConfigured()).isTrue();
+			assertThat(service.generatePresignedGetUrl("ebooks/book.epub", Duration.ofMinutes(1), null))
+					.get().asString().contains("storage.example/books/ebooks/book.epub", "X-Amz-Signature");
+		} finally {
+			((S3Client)ReflectionTestUtils.getField(service, "s3Client")).close();
+			((S3Presigner)ReflectionTestUtils.getField(service, "s3Presigner")).close();
+		}
+	}
+
+	@Test
+	void privateUploadAndDeletionUseBucketKeysRatherThanPublicUrls() {
+		byte[] bytes = {1, 2, 3};
+		assertThat(configuredService.uploadPrivateBytes("ebooks/book.epub", bytes, "application/epub+zip"))
+				.isEqualTo("ebooks/book.epub");
+		verify(mockS3Client).putObject(org.mockito.ArgumentMatchers.argThat((PutObjectRequest request) ->
+				request.bucket().equals("open-book") && request.key().equals("ebooks/book.epub")
+				&& request.contentType().equals("application/epub+zip")), any(RequestBody.class));
+		configuredService.deletePrivateObject("ebooks/book.epub");
+		verify(mockS3Client).deleteObject(org.mockito.ArgumentMatchers.argThat(
+				(software.amazon.awssdk.services.s3.model.DeleteObjectRequest request) -> request.key().equals("ebooks/book.epub")));
+	}
+
+	@Test
+	void providerErrorsReturnEmptyUrlsAndFalseExistence() {
+		when(mockS3Client.headObject(any(HeadObjectRequest.class))).thenThrow(new IllegalStateException("Unavailable"));
+		when(mockS3Presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenThrow(new IllegalStateException("Unavailable"));
+		when(mockS3Presigner.presignPutObject(any(PutObjectPresignRequest.class))).thenThrow(new IllegalStateException("Unavailable"));
+		assertThat(configuredService.doesObjectExist("ebooks/book.epub")).isFalse();
+		assertThat(configuredService.generatePresignedGetUrl("ebooks/book.epub", null, null)).isEmpty();
+		assertThat(configuredService.generatePresignedPutUrl("ebooks/book.epub", null, null)).isEmpty();
+	}
+
+	@Test
 	void unconfiguredServiceReportsNotConfigured() {
 		assertThat(unconfiguredService.isConfigured()).isFalse();
 		String result = unconfiguredService.uploadImageFromUrl("https://example.com/cover.jpg", "9781234567890");

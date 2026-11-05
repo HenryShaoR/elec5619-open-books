@@ -34,6 +34,38 @@ class ChatbotServiceTest {
 	}
 
 	@Test
+	void filtersInvalidTurnsAndSkipsFeatureWhenNothingRemains() {
+		assertThat(service.chat(new ChatRequest(List.of(
+				new ChatMessageDto("user", null), new ChatMessageDto("user", " \t "))))).isEmpty();
+		org.mockito.Mockito.verifyNoInteractions(mockFeature);
+	}
+
+	@Test
+	void featureFailureReturnsEmptyForSafeControllerFallback() {
+		when(mockFeature.execute(any())).thenThrow(new IllegalStateException("Provider unavailable"));
+		assertThat(service.chat(new ChatRequest(List.of(new ChatMessageDto("user", "Hello"))))).isEmpty();
+	}
+
+	@Test
+	void configuredConstructorResolvesSelectedProvider() {
+		var resolver = mock(elec5619_lab07_group02.bookStore.ai.client.AiModelClientResolver.class);
+		var client = mock(elec5619_lab07_group02.bookStore.ai.client.AiModelClient.class);
+		when(resolver.resolve("gemini")).thenReturn(client);
+		var configured = new ChatbotService(resolver,
+				mock(elec5619_lab07_group02.bookStore.ai.tool.FindBooksByTagsTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayBookCardsTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ProposeTicketTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.FindUserTicketsTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayTicketCardsTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ListUnreturnedBooksTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.ListUserOrdersTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.DisplayOrderCardsTool.class),
+				mock(elec5619_lab07_group02.bookStore.ai.tool.GetOrderBooksTool.class), "gemini");
+		assertThat(configured.chat(new ChatRequest(List.of(new ChatMessageDto(null, "Hello"))))).isEmpty();
+		verify(resolver).resolve("gemini");
+	}
+
+	@Test
 	void returnsEmptyOnNullOrEmptyRequest() {
 		assertThat(service.chat(null)).isEmpty();
 		assertThat(service.chat(new ChatRequest(List.of()))).isEmpty();
