@@ -1,35 +1,89 @@
 package elec5619_lab07_group02.bookStore.ticket;
 
 import java.util.List;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
 import elec5619_lab07_group02.bookStore.exception.LoginException;
 import elec5619_lab07_group02.bookStore.security.SessionInterceptor;
 
-@RestController @RequestMapping("/api/tickets")
+@RestController
+@RequestMapping("/api/tickets")
 public class TicketController {
-    private final TicketService tickets;
-    public TicketController(TicketService tickets) { this.tickets = tickets; }
-    @PostMapping @ResponseStatus(HttpStatus.CREATED)
-    public TicketResponse create(@Valid @RequestBody TicketRequests.Create body, HttpServletRequest request) {
-        return tickets.create(user(request), body);
+
+    private final TicketService ticketService;
+
+    public TicketController(TicketService ticketService) {
+        this.ticketService = ticketService;
     }
-    @GetMapping public List<TicketResponse> mine(HttpServletRequest request) { return tickets.mine(user(request)); }
-    @GetMapping("/{id}") public TicketResponse get(@PathVariable long id, HttpServletRequest request) { return tickets.get(user(request), id); }
-    @PutMapping("/{id}") public TicketResponse edit(@PathVariable long id, @Valid @RequestBody TicketRequests.Edit body, HttpServletRequest request) {
-        return tickets.edit(user(request), id, body);
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public TicketResponse createTicket(
+            @Valid @RequestBody TicketRequests.Create createRequest,
+            HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.create(userId, createRequest);
     }
-    @PostMapping("/{id}/submit") public TicketResponse submit(@PathVariable long id, @Valid @RequestBody TicketRequests.Version body, HttpServletRequest request) {
-        return tickets.submit(user(request), id, body.version());
+
+    @GetMapping
+    public List<TicketResponse> listMyTickets(HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.mine(userId);
     }
-    @PostMapping("/{id}/cancel") public TicketResponse cancel(@PathVariable long id, @Valid @RequestBody TicketRequests.Version body, HttpServletRequest request) {
-        return tickets.cancel(user(request), id, body.version());
+
+    @GetMapping("/{id}")
+    public TicketResponse getTicket(
+            @PathVariable("id") long ticketId,
+            HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.get(userId, ticketId);
     }
-    private static long user(HttpServletRequest request) {
-        Long id = (Long) request.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
-        if (id == null) throw LoginException.notSignedIn();
-        return id;
+
+    @PutMapping("/{id}")
+    public TicketResponse editTicket(
+            @PathVariable("id") long ticketId,
+            @Valid @RequestBody TicketRequests.Edit editRequest,
+            HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.edit(userId, ticketId, editRequest);
+    }
+
+    @PostMapping("/{id}/submit")
+    public TicketResponse submitTicket(
+            @PathVariable("id") long ticketId,
+            @Valid @RequestBody TicketRequests.Version versionRequest,
+            HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.submit(userId, ticketId, versionRequest.version());
+    }
+
+    @PostMapping("/{id}/cancel")
+    public TicketResponse cancelTicket(
+            @PathVariable("id") long ticketId,
+            @Valid @RequestBody TicketRequests.Version versionRequest,
+            HttpServletRequest request) {
+        long userId = requireUserId(request);
+        return ticketService.cancel(userId, ticketId, versionRequest.version());
+    }
+
+    // SessionInterceptor sets this attribute after validating the session cookie.
+    private static long requireUserId(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute(SessionInterceptor.USER_ID_ATTRIBUTE);
+        if (userId == null) {
+            throw LoginException.notSignedIn();
+        }
+        return userId;
     }
 }

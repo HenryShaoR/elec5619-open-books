@@ -1,27 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { BookOpen, Search, Tag, ScanBarcode } from "lucide-react";
+import { BookOpen, Search, ScanBarcode } from "lucide-react";
 import { BarcodeScannerModal } from "../components/common/BarcodeScannerModal";
 import { ApiError } from "../api/auth";
-import {
-  fetchMyListings,
-  lookupSellBook,
-  withdrawListing,
-  type SellCandidate,
-  type SellListing,
-} from "../api/sell";
-import { ConfirmModal } from "../components/ConfirmModal";
+import { lookupSellBook, type SellCandidate } from "../api/sell";
 import { useAuth } from "../hooks/useAuth";
 import { BackButton } from "../components/BackButton";
 import { normalizeToIsbn13 } from "../utils/isbn";
 import { SellerPayoutSetup } from "../components/tickets/SellerPayoutSetup";
 import { TicketFormModal } from "../components/tickets/TicketFormModal";
-import type { TicketInput } from "../api/tickets";
-
-const money = new Intl.NumberFormat("en-AU", {
-  style: "currency",
-  currency: "AUD",
-});
+import { SellTicketsPanel } from "../components/tickets/SellTicketsPanel";
+import { listTickets, type Ticket, type TicketInput } from "../api/tickets";
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -33,34 +22,39 @@ export default function SellPage() {
   const [isbn, setIsbn] = useState("");
   const [candidate, setCandidate] = useState<SellCandidate | null>(null);
   const [price, setPrice] = useState("");
-  const [listings, setListings] = useState<SellListing[]>([]);
-  const [loadingListings, setLoadingListings] = useState(true);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(true);
+  const [ticketsError, setTicketsError] = useState("");
+  const [revision, setRevision] = useState(0);
   const [lookingUp, setLookingUp] = useState(false);
   const [ticketForm, setTicketForm] = useState<TicketInput | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [withdrawingId, setWithdrawingId] = useState<number | null>(null);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     if (!accountId || user?.role === "ADMIN") return;
     let active = true;
-    fetchMyListings()
+    listTickets()
       .then((data) => {
-        if (active) setListings(data);
+        if (active) {
+          setTickets(data);
+          setTicketsError("");
+        }
       })
       .catch((err) => {
         if (active)
-          setError(errorMessage(err, "Could not load your listings."));
+          setTicketsError(
+            errorMessage(err, "Could not load your sell tickets."),
+          );
       })
       .finally(() => {
-        if (active) setLoadingListings(false);
+        if (active) setLoadingTickets(false);
       });
     return () => {
       active = false;
     };
-  }, [accountId, user?.role]);
+  }, [accountId, user?.role, revision]);
 
   async function handleLookup(event?: FormEvent, targetIsbn?: string) {
     if (event) event.preventDefault();
@@ -97,25 +91,10 @@ export default function SellPage() {
     });
   }
 
-  async function handleWithdraw() {
-    if (confirmId === null) return;
-    const id = confirmId;
-    setWithdrawingId(id);
-    setError("");
-    try {
-      await withdrawListing(id);
-      setListings((current) =>
-        current.map((listing) =>
-          listing.id === id ? { ...listing, status: "REMOVED" } : listing,
-        ),
-      );
-      setNotice("The listing is no longer visible in the store.");
-      setConfirmId(null);
-    } catch (err) {
-      setError(errorMessage(err, "Could not unlist this book."));
-    } finally {
-      setWithdrawingId(null);
-    }
+  function refreshTickets() {
+    setLoadingTickets(true);
+    setTicketsError("");
+    setRevision((value) => value + 1);
   }
 
   if (!user) {
@@ -300,109 +279,29 @@ export default function SellPage() {
           )}
         </section>
 
-        {/* Step 2: My listings */}
-        <section className="surface-card p-6 sm:p-7 shadow-card">
-          <div className="flex items-center justify-between gap-3 border-b border-openbook-line pb-4">
-            <div>
-              <p className="eyebrow">Inventory</p>
-              <h2 className="mt-1 font-serif text-2xl font-bold text-openbook-900">
-                Existing seller listings
-              </h2>
-            </div>
-            <span className="chip bg-paper-100 text-openbook-700 ring-1 ring-openbook-line">
-              {listings.filter((item) => item.status === "AVAILABLE").length}{" "}
-              active
-            </span>
-          </div>
-
-          {loadingListings ? (
-            <p className="py-8 text-center text-sm text-openbook-600">
-              Loading your listings…
-            </p>
-          ) : listings.length === 0 ? (
-            <div className="my-8 rounded-xl border border-dashed border-openbook-line bg-paper-50 p-8 text-center">
-              <Tag className="mx-auto h-8 w-8 text-paper-300" />
-              <p className="mt-3 text-sm font-semibold text-openbook-800">
-                You have no existing seller listings.
-              </p>
-              <p className="mt-1 text-xs text-openbook-500">
-                New bookstore purchase requests and payments appear in My
-                Tickets.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-5 space-y-3">
-              {listings.map((listing) => (
-                <article
-                  key={listing.id}
-                  className="flex gap-4 rounded-xl border border-openbook-line bg-white p-3.5 shadow-2xs transition-colors hover:border-openbook-300"
-                >
-                  <div className="flex h-24 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-paper-100 border border-openbook-line">
-                    {listing.coverImage ? (
-                      <img
-                        src={listing.coverImage}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <BookOpen className="h-6 w-6 text-paper-300" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      to={`/gallery/view/${listing.editionId}`}
-                      className="font-serif text-sm font-bold text-openbook-900 hover:text-openbook-700 hover:underline truncate block"
-                    >
-                      {listing.title}
-                    </Link>
-                    <p className="mt-1 text-xs font-semibold tabular-nums text-openbook-800">
-                      {listing.isNew ? "Brand New" : "Pre-Owned"} ·{" "}
-                      {money.format(listing.price)}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span
-                        className={`chip text-[10px] ${
-                          listing.status === "AVAILABLE"
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : listing.status === "REMOVED"
-                              ? "bg-red-50 text-red-700 border border-red-200"
-                              : listing.status === "RENTED"
-                                ? "bg-sky-50 text-sky-800 border border-sky-200"
-                                : "bg-paper-100 text-openbook-600 border border-openbook-line"
-                        }`}
-                      >
-                        {listing.status === "AVAILABLE"
-                          ? "Available"
-                          : listing.status === "REMOVED"
-                            ? "Removed"
-                            : listing.status === "RENTED"
-                              ? "Rented"
-                              : "Sold"}
-                      </span>
-                      {listing.status === "AVAILABLE" && (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmId(listing.id)}
-                          className="cursor-pointer text-xs font-medium text-red-600 hover:underline"
-                        >
-                          Unlist
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+        <SellTicketsPanel
+          tickets={tickets}
+          loading={loadingTickets}
+          error={ticketsError}
+          onRefresh={refreshTickets}
+        />
       </div>
 
       {ticketForm && (
         <TicketFormModal
           initial={ticketForm}
-          onClose={() => setTicketForm(null)}
+          onClose={() => {
+            setTicketForm(null);
+            refreshTickets();
+          }}
           onSaved={(ticket) => {
             setTicketForm(null);
+            setTickets((current) => [
+              ticket,
+              ...current.filter((item) => item.id !== ticket.id),
+            ]);
+            setTicketsError("");
+            setRevision((value) => value + 1);
             setNotice(
               `Sell ticket #${ticket.id} ${ticket.state === "DRAFT" ? "saved as a draft" : "submitted for admin approval"}.`,
             );
@@ -412,15 +311,6 @@ export default function SellPage() {
           }}
         />
       )}
-      <ConfirmModal
-        isOpen={confirmId !== null}
-        title="Unlist this book?"
-        message="This copy will stop appearing in the store."
-        confirmText="Unlist"
-        isLoading={withdrawingId !== null}
-        onConfirm={() => void handleWithdraw()}
-        onClose={() => setConfirmId(null)}
-      />
     </main>
   );
 }
