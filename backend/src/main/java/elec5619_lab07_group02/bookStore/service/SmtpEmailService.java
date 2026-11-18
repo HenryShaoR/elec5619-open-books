@@ -10,7 +10,6 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
 
 import elec5619_lab07_group02.bookStore.config.AppProperties;
 import elec5619_lab07_group02.bookStore.util.EmailContent;
@@ -25,7 +24,6 @@ import jakarta.mail.internet.MimeMessage;
  * hundreds of milliseconds at best and can hang until the configured timeout,
  * which is far too long to hold a registration request open.
  */
-@Service
 public class SmtpEmailService implements EmailService {
 
 	private static final Logger log = LoggerFactory.getLogger(SmtpEmailService.class);

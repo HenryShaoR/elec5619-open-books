@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record AppProperties(
 		String frontendBaseUrl, Mail mail, Verification verification, Session session) {
 
-	public record Mail(String from, String fromName) {
+	public record Mail(String from, String fromName, String resendApiKey) {
 	}
 
 	/** One TTL and one length for every emailed code, whatever it is for. */
